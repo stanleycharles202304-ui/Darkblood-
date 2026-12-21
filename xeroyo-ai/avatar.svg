@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Xeroyo avatar">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="35%" r="70%">
+      <stop offset="0%" stop-color="#3d0b14"/>
+      <stop offset="100%" stop-color="#07030a"/>
+    </radialGradient>
+    <linearGradient id="helm" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3a3f4d"/>
+      <stop offset="100%" stop-color="#11131a"/>
+    </linearGradient>
+    <linearGradient id="visor" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#5a0012"/>
+      <stop offset="50%" stop-color="#ff2440"/>
+      <stop offset="100%" stop-color="#5a0012"/>
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="4" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <circle cx="128" cy="128" r="124" fill="url(#bg)" stroke="#c0142f" stroke-width="4"/>
+  <!-- shoulders -->
+  <path d="M40 236 C52 196 86 180 128 180 C170 180 204 196 216 236 Z" fill="#14161d" stroke="#2c303b" stroke-width="2"/>
+  <!-- neck -->
+  <rect x="108" y="160" width="40" height="26" rx="6" fill="#1b1e27"/>
+  <!-- helmet -->
+  <path d="M68 116 C68 70 94 44 128 44 C162 44 188 70 188 116 C188 146 172 170 128 172 C84 170 68 146 68 116 Z" fill="url(#helm)" stroke="#4a5060" stroke-width="2"/>
+  <!-- antenna fins -->
+  <path d="M74 96 L54 74 L78 84 Z" fill="#2a2e39"/>
+  <path d="M182 96 L202 74 L178 84 Z" fill="#2a2e39"/>
+  <!-- visor -->
+  <path d="M80 106 C80 96 88 92 98 92 L158 92 C168 92 176 96 176 106 L176 122 C176 132 168 136 158 136 L98 136 C88 136 80 132 80 122 Z" fill="#0a0b0f" stroke="#2f3440" stroke-width="2"/>
+  <rect x="88" y="108" width="80" height="10" rx="5" fill="url(#visor)" filter="url(#glow)"/>
+  <!-- X emblem on forehead -->
+  <g filter="url(#glow)" stroke="#ff2440" stroke-width="7" stroke-linecap="round">
+    <line x1="116" y1="58" x2="140" y2="82"/>
+    <line x1="140" y1="58" x2="116" y2="82"/>
+  </g>
+  <!-- mouth grille -->
+  <g stroke="#3d4352" stroke-width="3" stroke-linecap="round">
+    <line x1="112" y1="150" x2="144" y2="150"/>
+    <line x1="116" y1="158" x2="140" y2="158"/>
+  </g>
+  <!-- chest X -->
+  <text x="128" y="226" font-family="Arial Black, Arial, sans-serif" font-size="22" font-weight="900" fill="#ff2440" text-anchor="middle" letter-spacing="3">XEROYO</text>
+</svg>
