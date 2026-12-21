@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; frame-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http://localhost:* http://127.0.0.1:*; media-src 'self' blob:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; frame-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0a0509">
 <meta name="description" content="Xeroyo: a free AI assistant that runs on your own device.">
@@ -25,7 +25,7 @@
       <img src="icons/xeroyo.svg" alt="" class="brand-logo">
       <div>
         <div class="brand-name">Xeroyo</div>
-        <div class="brand-sub">Free AI · runs on your device</div>
+        <div class="brand-sub">Free AI · PC, iPhone &amp; iPad</div>
       </div>
     </div>
     <button class="btn btn-primary btn-block" id="newChatBtn"><i data-icon="plus"></i>New chat</button>
@@ -57,12 +57,14 @@
       <div class="welcome" id="welcome">
         <div class="hero-avatar"><img src="icons/xeroyo.svg" alt="Xeroyo"></div>
         <h1>Hey, I'm <span class="accent">Xeroyo</span>.</h1>
-        <p class="lead">Free and private. I run on your own device: code, designs, writing, pictures and web pages.</p>
+        <p class="lead">Free on your PC, iPhone and iPad. I chat, write code, design websites, create and read pictures, and read web pages.</p>
         <div class="cards">
           <button class="card" data-prompt="Design a beautiful, modern landing page for a coffee shop called Ember. Dark theme, big hero, menu section, reviews and a footer. One HTML file."><i data-icon="palette"></i><b>Design a website</b><span>Get a live preview you can download</span></button>
           <button class="card" data-prompt="Write a Python script that renames every photo in a folder using the date it was taken. Explain how to run it."><i data-icon="code"></i><b>Write code</b><span>Any language, explained step by step</span></button>
+          <button class="card" data-prompt="Draw a futuristic red sports car driving through a neon city at night, cinematic, ultra detailed" data-mode="image"><i data-icon="wand-sparkles"></i><b>Create a picture</b><span>Describe it, get an image in seconds</span></button>
           <button class="card" data-action="image"><i data-icon="image"></i><b>Read a picture</b><span>Attach a photo or screenshot and ask</span></button>
           <button class="card" data-prompt="Read https://en.wikipedia.org/wiki/Artificial_intelligence and give me the 5 most important points."><i data-icon="globe"></i><b>Read a web page</b><span>Paste any link and ask about it</span></button>
+          <button class="card" data-prompt="Explain how black holes work like I'm 12, with a fun example."><i data-icon="book-open"></i><b>Explain anything</b><span>Simple answers to hard questions</span></button>
         </div>
       </div>
     </div>
@@ -73,6 +75,7 @@
         <textarea id="input" rows="1" placeholder="Message Xeroyo…" aria-label="Message"></textarea>
         <div class="composer-row">
           <button class="icon-btn" id="attachBtn" title="Attach pictures" aria-label="Attach pictures"><i data-icon="paperclip"></i></button>
+          <button class="icon-btn" id="imageBtn" title="Create a picture" aria-label="Create a picture mode"><i data-icon="wand-sparkles"></i></button>
           <button class="icon-btn" id="micBtn" title="Talk instead of typing" aria-label="Voice input"><i data-icon="mic"></i></button>
           <span class="hint" id="hint">Enter to send · Shift+Enter for a new line</span>
           <div class="grow"></div>
@@ -105,9 +108,20 @@
     </div>
 
     <label class="field-label">Brain</label>
-    <div class="seg" id="engineSeg">
-      <label><input type="radio" name="engine" value="webllm"><span><i data-icon="zap"></i>In this browser</span></label>
+    <div class="seg seg-3" id="engineSeg">
+      <label><input type="radio" name="engine" value="webllm"><span><i data-icon="zap"></i>On this device</span></label>
+      <label><input type="radio" name="engine" value="online"><span><i data-icon="globe"></i>Free online</span></label>
       <label><input type="radio" name="engine" value="ollama"><span><i data-icon="cpu"></i>Ollama</span></label>
+    </div>
+
+    <div id="onlineFields">
+      <p class="help">Works on every iPhone, iPad and PC, with nothing to download. Your messages go to the online service. The free default is Pollinations; you can also use any OpenAI-compatible service, such as OpenRouter or Groq.</p>
+      <label class="field-label" for="onlineUrl">Service address</label>
+      <input id="onlineUrl" placeholder="https://text.pollinations.ai/openai">
+      <label class="field-label" for="onlineModel">Model</label>
+      <input id="onlineModel" placeholder="openai">
+      <label class="field-label" for="onlineKey">API key (optional)</label>
+      <input id="onlineKey" type="password" autocomplete="off" placeholder="Not needed for the free default">
     </div>
 
     <div id="webllmFields">
@@ -131,6 +145,25 @@
 
     <label class="field-label" for="persona">Personality</label>
     <textarea id="persona" rows="5"></textarea>
+
+    <label class="field-label">Picture maker</label>
+    <div class="seg seg-3" id="imageSeg">
+      <label><input type="radio" name="imageEngine" value="pollinations"><span><i data-icon="sparkles"></i>Free online</span></label>
+      <label><input type="radio" name="imageEngine" value="sdwebui"><span><i data-icon="cpu"></i>On my PC</span></label>
+      <label><input type="radio" name="imageEngine" value="off"><span><i data-icon="x"></i>Off</span></label>
+    </div>
+    <div id="sdFields">
+      <label class="field-label" for="sdUrl">Stable Diffusion WebUI / Forge address</label>
+      <input id="sdUrl" placeholder="http://127.0.0.1:7860">
+      <p class="help">Start it with <code>--api --cors-allow-origins=*</code>. Pictures are made fully on your PC.</p>
+    </div>
+    <p class="help" id="pollHelp">Made by the free Pollinations service (FLUX model). Your picture description is sent to it.</p>
+    <label class="field-label" for="imageSize">Picture shape</label>
+    <select id="imageSize">
+      <option value="1024x1024">Square (1024 × 1024)</option>
+      <option value="768x1344">Portrait / phone wallpaper (768 × 1344)</option>
+      <option value="1344x768">Landscape / desktop wallpaper (1344 × 768)</option>
+    </select>
 
     <label class="switch"><input type="checkbox" id="readLinks"><span></span>Read links I paste. <small id="readLinksHelp"></small></label>
 

@@ -1,6 +1,6 @@
 // Xeroyo service worker: keeps the app itself available offline.
 // The AI models are cached separately by the AI engine.
-const VERSION = "xeroyo-v2.0.0";
+const VERSION = "xeroyo-v2.1.0";
 const SHELL = [
   "./", "index.html", "styles.css", "app.js", "preview.html", "manifest.webmanifest",
   "vendor/web-llm.js", "vendor/marked.esm.js", "vendor/purify.es.mjs",

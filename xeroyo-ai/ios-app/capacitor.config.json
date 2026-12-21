@@ -1,0 +1,12 @@
+{
+  "appId": "ai.xeroyo.app",
+  "appName": "Xeroyo AI",
+  "webDir": "www",
+  "backgroundColor": "#0a0509",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#0a0509",
+    "limitsNavigationsToAppBoundDomains": false,
+    "allowsLinkPreview": false
+  }
+}

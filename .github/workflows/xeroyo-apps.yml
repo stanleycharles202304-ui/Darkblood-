@@ -1,0 +1,97 @@
+name: Xeroyo apps (Windows + iPhone/iPad)
+
+# Builds the downloadable apps:
+#   - Windows: installer (.exe) and a portable .exe
+#   - iPhone/iPad: Xeroyo-AI-iOS.ipa (unsigned; install with Sideloadly or AltStore)
+# Every push or pull request that touches xeroyo-ai/ builds them (download from the run's "Artifacts").
+# Pushing a tag like xeroyo-v2.1.0 also publishes them on the Releases page.
+on:
+  push:
+    branches: [main]
+    tags: ["xeroyo-v*"]
+    paths: ["xeroyo-ai/**", ".github/workflows/xeroyo-apps.yml"]
+  pull_request:
+    paths: ["xeroyo-ai/**", ".github/workflows/xeroyo-apps.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: xeroyo-ai/desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: xeroyo-ai/desktop/package-lock.json
+      - run: npm ci
+      - run: npm run dist
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Xeroyo-AI-Windows
+          path: xeroyo-ai/desktop/dist/*.exe
+          if-no-files-found: error
+
+  ios:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: xeroyo-ai/ios-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: xeroyo-ai/ios-app/package-lock.json
+      - run: npm ci
+      - name: Copy the app into the iOS project
+        run: npm run sync
+      - name: Build (unsigned)
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tail -n 40
+          test -d build/Build/Products/Release-iphoneos/App.app
+      - name: Package .ipa
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -qry Xeroyo-AI-iOS.ipa Payload
+          ls -la Xeroyo-AI-iOS.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Xeroyo-AI-iOS
+          path: xeroyo-ai/ios-app/Xeroyo-AI-iOS.ipa
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/xeroyo-v')
+    needs: [windows, ios]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" files/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Xeroyo AI ${GITHUB_REF_NAME#xeroyo-v}" \
+            --notes "**Windows PC:** download \`Xeroyo-AI-…-win-x64.exe\` (installer) or \`Xeroyo-AI-…-portable.exe\` (no install). If SmartScreen appears, click More info → Run anyway.
+
+          **iPhone / iPad (iOS 16+):** download \`Xeroyo-AI-iOS.ipa\` and install it with Sideloadly or AltStore using your Apple ID. Or, with no install at all, open the Xeroyo web link in Safari and tap Share → Add to Home Screen."

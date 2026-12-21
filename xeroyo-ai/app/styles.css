@@ -142,7 +142,7 @@ svg.icon { width: 18px; height: 18px; flex: none; stroke-width: 2; }
 .welcome h1 { font-size: clamp(28px, 4.5vw, 40px); margin: 0 0 8px; letter-spacing: -.5px; }
 .accent { background: linear-gradient(90deg, #ff2d55, #ff8aa0); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .lead { color: var(--muted); margin: 0 auto 28px; max-width: 520px; }
-.cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; text-align: left; }
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; text-align: left; }
 .card {
   display: grid; grid-template-columns: auto 1fr; column-gap: 12px; row-gap: 2px; align-items: center;
   padding: 16px; border-radius: var(--radius); background: rgba(22, 13, 19, .75);
@@ -268,7 +268,7 @@ svg.icon { width: 18px; height: 18px; flex: none; stroke-width: 2; }
 .modal-head h2 { display: flex; align-items: center; gap: 10px; font-size: 19px; margin: 0; }
 .modal-head h2 svg { color: var(--accent); }
 .field-label { display: block; color: var(--muted); font-size: 12.5px; font-weight: 600; margin: 14px 0 6px; }
-.modal select, .modal input:not([type]), .modal textarea {
+.modal select, .modal input:not([type]), .modal input[type=password], .modal textarea {
   width: 100%; padding: 10px 12px; border-radius: 12px; background: var(--bg-2);
   border: 1px solid var(--line-2); outline: 0; resize: vertical;
 }
@@ -337,3 +337,25 @@ svg.icon { width: 18px; height: 18px; flex: none; stroke-width: 2; }
 ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .14); border-radius: 10px; border: 2px solid transparent; background-clip: padding-box; }
 ::-webkit-scrollbar-thumb:hover { background-color: rgba(255, 255, 255, .26); }
 .hint { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+/* ---------- picture maker ---------- */
+.seg.seg-3 { grid-template-columns: repeat(3, 1fr); }
+.seg.seg-3 span { font-size: 13px; padding: 9px 6px; }
+#imageBtn.active { color: #fff; background: linear-gradient(135deg, #ff2d55, #c3123a); }
+.composer.image-mode { border-color: rgba(255, 45, 85, .55); box-shadow: var(--shadow), 0 0 0 4px rgba(255, 45, 85, .12), 0 0 40px rgba(255, 45, 85, .18); }
+.mode-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: #fff; background: var(--accent); padding: 3px 10px; border-radius: 999px; margin-left: 6px; }
+.mode-chip svg { width: 13px; height: 13px; }
+.gen { margin: 4px 0 0; max-width: 560px; }
+.gen-frame { position: relative; border-radius: 18px; overflow: hidden; border: 1px solid var(--line-2); background: #07040a; box-shadow: 0 20px 50px rgba(0, 0, 0, .5); }
+.gen-frame img { display: block; width: 100%; height: auto; cursor: zoom-in; }
+.gen-loading {
+  aspect-ratio: var(--ratio, 1); display: grid; place-items: center; align-content: center; gap: 12px; color: var(--muted); font-size: 14px;
+  background: linear-gradient(110deg, #120a10 30%, #2a1220 50%, #120a10 70%); background-size: 250% 100%; animation: shimmer 1.6s linear infinite;
+}
+.gen-loading svg { width: 34px; height: 34px; color: var(--accent); animation: spin 2.4s linear infinite; }
+@keyframes shimmer { to { background-position: -150% 0; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+.gen-caption { color: var(--muted); font-size: 13px; margin-top: 8px; font-style: italic; }
+.lightbox { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, .9); display: grid; place-items: center; padding: 24px; cursor: zoom-out; }
+.lightbox img { max-width: 100%; max-height: 100%; border-radius: 12px; box-shadow: var(--shadow); }
+@media (max-width: 1100px) { .cards { grid-template-columns: repeat(2, 1fr); } }

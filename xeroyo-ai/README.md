@@ -2,94 +2,84 @@
 
 <img src="app/icons/icon-512.png" width="160" alt="Xeroyo">
 
-**Xeroyo is a free AI assistant that runs on your own device.** It needs no account, no API key and no subscription.
-It downloads an open-source AI model once, then thinks on your own graphics chip, so your chats stay on your device.
+**Xeroyo is a free AI assistant for Windows PCs, iPhones and iPads.** It needs no account and no subscription.
 
-![Xeroyo on a PC and an iPhone](docs/showcase.jpg)
+![Xeroyo on a Windows PC, iPhone and iPad](docs/showcase.jpg)
 
 ## What Xeroyo can do
 
 | | |
 |---|---|
-| 💬 **Chat and write** | Answers, explanations, stories, emails and essays, plus translation and step-by-step math |
+| 💬 **Chat and write** | Answers, explanations, stories, emails, essays, translation, step-by-step math |
 | 🧑‍💻 **Code** | Writes, explains and fixes code in any language, with one-click **Copy** |
-| 🎨 **Design** | Makes websites, app screens and posters as one HTML file. Click **Preview** to see them live, or **Download** to keep them |
+| 🎨 **Design** | Makes websites, app screens and posters as one HTML file. **Preview** shows them live and **Download** saves them |
+| ✨ **Create pictures** | Tap the magic wand ✨, or start a message with “Draw…” or “Create a picture of…” |
 | 🖼️ **Read pictures** | Attach, paste or drag in photos and screenshots and ask about them |
-| 🌐 **Read web pages** | Paste any link and it reads the page for you |
+| 🌐 **Read web pages** | Paste any link and it reads the page |
 | 🎙️ **Voice** | Talk instead of typing, and have answers read aloud |
-| 🗂️ **Chats** | Keeps your chat history on your device, with a new chat whenever you want |
+| 🗂️ **Chats** | Keeps your chat history on your device |
 
-## Get it
+## Download
 
-### 💻 PC: Windows, Mac or Linux (desktop app)
-Download the installer from the repository's **Releases** page, or from the latest
-**Actions → "Xeroyo desktop app"** run (under *Artifacts*):
+### 💻 Windows PC
+From the repository's **Releases** page (or the latest **Actions → “Xeroyo apps”** run, under *Artifacts*):
 
-| Computer | File |
+| File | What it is |
 |---|---|
-| Windows | `Xeroyo-AI-…-win-x64.exe` (installer) or `Xeroyo-AI-…-portable.exe` (no install) |
-| Mac (Apple Silicon) | `Xeroyo-AI-…-mac-arm64.dmg` |
-| Mac (Intel) | `Xeroyo-AI-…-mac-x64.dmg` |
-| Linux | `.AppImage` or `.deb` |
+| `Xeroyo-AI-2.1.0-win-x64.exe` | Installer for normal Windows PCs: adds a desktop shortcut and a Start menu entry |
+| `Xeroyo-AI-2.1.0-win-arm64.exe` | Installer for ARM Windows laptops (for example Snapdragon) |
+| `Xeroyo-AI-2.1.0-portable.exe` | No install: just double-click it |
 
-The apps aren't code-signed yet, so the first time you open them:
-- **Windows:** if SmartScreen appears, click *More info → Run anyway*.
-- **Mac:** right-click the app, choose *Open*, then click *Open* again.
-
-The desktop app reads web pages directly, with no outside reader service in between.
+Works on Windows 10 and 11. The app isn't code-signed yet, so the first time Windows SmartScreen may say
+“Windows protected your PC”: click **More info → Run anyway**.
 
 ### 📱 iPhone and iPad
-Xeroyo installs as a home-screen app straight from Safari. No App Store is needed.
-1. Open the Xeroyo web link in **Safari** (see *Put it online* below).
+You can get Xeroyo on iPhone and iPad in two ways:
+
+**A. The Xeroyo app (`Xeroyo-AI-iOS.ipa`, iOS 16 or newer)**
+It isn't on the App Store; that needs a paid Apple Developer account. Install it yourself with your own Apple ID:
+1. On a PC, install **Sideloadly** (sideloadly.io) or **AltStore** (altstore.io).
+2. Plug in your iPhone or iPad, drag `Xeroyo-AI-iOS.ipa` into Sideloadly, sign in with your Apple ID and click **Start**.
+3. On the iPhone: **Settings → General → VPN & Device Management**, tap your Apple ID, then tap **Trust**.
+   On iOS 16 and newer, also turn on **Settings → Privacy & Security → Developer Mode**.
+4. With a free Apple ID the app must be re-installed every 7 days (AltStore can do it automatically).
+
+**B. No install: the web app (iOS 15.4 or newer)**
+1. Open the Xeroyo web link in **Safari** (see *Put the web app online* below).
 2. Tap **Share** (□↑), then **Add to Home Screen**.
-3. Open Xeroyo from your home screen. It runs full-screen like a normal app.
+3. Xeroyo opens full-screen from your home screen, like an app.
 
-The built-in brain needs **iOS 26 or newer**, which supports WebGPU. Phones have less memory, so use the
-**Qwen 3.5 0.8B** or **Llama 3.2 1B** model (Xeroyo picks one automatically on iPhone).
-
-### 🌍 Any browser
-Open the web link in Chrome or Edge on a PC, or in Chrome on Android. Click **Install app** in the sidebar
-to add it to your desktop or home screen.
-
-### Put it online (one-time setup)
-1. In the GitHub repository go to **Settings → Pages**, and set **Source** to **GitHub Actions**.
-2. Merge the code into `main`. The **"Xeroyo web app"** workflow publishes it to
-   `https://<your-github-name>.github.io/Darkblood-/`.
-
-## Using it
-1. Click **Wake Xeroyo**. The first time, it downloads the model (about 1–6 GB). After that it loads from your device and works offline.
-2. Type, talk 🎙️, attach a picture 📎 or paste a link.
-3. Open ⚙ **Settings** to change the model or Xeroyo's personality.
-
-### Brains (pick in Settings)
-| Model | Download | Good for |
+### Which brain to use (⚙ Settings → Brain)
+| Brain | Works on | Notes |
 |---|---|---|
-| Qwen 3.5 4B (PC default) | ≈3.9 GB | everything |
-| Qwen 3.5 9B | ≈6.4 GB | smartest; needs a strong graphics card |
-| Qwen 2.5 Coder 7B | ≈5.1 GB | programming |
-| Qwen 3.5 2B / Llama 3.2 3B | ≈2.2 GB | fast |
-| Qwen 3.5 0.8B / Llama 3.2 1B | ≈1 GB | phones and older PCs |
-| Phi 3.5 Vision | ≈4.5 GB | reading pictures (loads automatically when you attach one) |
+| **Free online** | Every PC, iPhone and iPad | Nothing to download. Messages go to the online service (Pollinations by default; you can switch to OpenRouter, Groq or any OpenAI-compatible service). This is the default on devices that can't run the on-device brain |
+| **On this device** | Windows PCs with a modern graphics chip; iPhone/iPad on iOS 26+ | Fully private and works offline after a one-time model download (1–6 GB). On iPhone, use the small models |
+| **Ollama** | Windows PC | Bigger, smarter models running on your own PC. Install [Ollama](https://ollama.com), run `ollama pull qwen3:8b` |
 
-### Even bigger brains with Ollama (optional, also free)
-1. Install [Ollama](https://ollama.com), then run `ollama pull qwen3:8b` and `ollama pull llama3.2-vision`.
-2. Start it with `OLLAMA_ORIGINS=* ollama serve`.
-3. In Settings choose **Ollama**.
+### Picture maker (⚙ Settings → Picture maker)
+| Option | Notes |
+|---|---|
+| **Free online** (default) | The free Pollinations service (FLUX model). Your picture description is sent to it |
+| **On my PC** | Stable Diffusion WebUI or Forge on your own PC: fully private. Start it with `--api --cors-allow-origins=*` |
+
+### Put the web app online (one-time)
+In GitHub go to **Settings → Pages**, set **Source** to **GitHub Actions**, and merge into `main`.
+It is published at `https://<your-github-name>.github.io/Darkblood-/`.
 
 ## Honest limits
-Xeroyo runs small open-source models on your own hardware. That keeps it free and private, but it is not as
-strong as large cloud AIs: expect more mistakes on hard reasoning, long documents and big coding projects.
-Bigger models and Ollama help.
+- Free AI models, especially the small on-device ones, make more mistakes than the biggest paid AIs. Check important answers and review code before you run it.
+- The free online services can be busy or change their rules. If one stops working, pick another service in Settings.
 
 ## For developers
 ```
 xeroyo-ai/
-  app/        the app (plain HTML/CSS/JS, no build step) → also the iPhone/web version
-  desktop/    Electron wrapper → Windows/Mac/Linux installers
+  app/       the app itself (HTML/CSS/JS, no build step), also the web/iPhone version
+  desktop/   Windows app (Electron)
+  ios-app/   iPhone/iPad app (Capacitor)
 ```
-- Run the web app: `cd xeroyo-ai/app && python3 -m http.server`, then open http://localhost:8000
-- Run the desktop app: `cd xeroyo-ai/desktop && npm install && npm start`
-- Build installers: `npm run dist:win` / `dist:mac` / `dist:linux`
-- Publish a release: push a tag such as `xeroyo-v2.0.0`
+- Web: `cd xeroyo-ai/app && python3 -m http.server`, then open http://localhost:8000
+- Windows: `cd xeroyo-ai/desktop && npm install && npm start`; build with `npm run dist`
+- iOS: `cd xeroyo-ai/ios-app && npm install && npm run sync`, then open `ios/App/App.xcodeproj` in Xcode
+- Release: push a tag such as `xeroyo-v2.1.0`; GitHub builds the Windows and iOS apps and publishes them
 
 See [SECURITY.md](SECURITY.md) for how Xeroyo protects you.

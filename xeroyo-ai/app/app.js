@@ -7,7 +7,8 @@ const ICONS = {"plus":"<path d=\"M5 12h14\" /><path d=\"M12 5v14\" />","message-
 // ---------------------------------------------------------------- platform
 const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const DESKTOP = window.xeroyoDesktop || null; // set by the desktop app's preload script
-const STANDALONE = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const NATIVE = !!window.Capacitor?.isNativePlatform?.(); // the iPhone/iPad app
+const STANDALONE = NATIVE || matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 
 // ---------------------------------------------------------------- models
 const TEXT_MODELS = [
@@ -27,7 +28,7 @@ const DEFAULT_TEXT_MODEL = IS_IOS ? "Qwen3.5-0.8B-q4f16_1-MLC" : "Qwen3.5-4B-q4f
 const DEFAULT_PERSONA = `You are Xeroyo, a free AI assistant. You look like a sleek black robot with a glowing red visor and a red X on your helmet.
 You are confident, warm, direct and a little witty, and you are genuinely helpful.
 
-You can: chat; answer questions; explain anything simply; write stories, essays, emails and poems; brainstorm; translate; do math step by step; write, explain and fix code in any language; describe and read pictures the user attaches; and summarize web pages whose text is given to you.
+You can: chat; answer questions; explain anything simply; write stories, essays, emails and poems; brainstorm; translate; do math step by step; write, explain and fix code in any language; describe and read pictures the user attaches; summarize web pages whose text is given to you; and create pictures (the app has a picture maker: tell the user to tap the magic-wand button or start a message with "Draw" or "Create a picture of").
 
 Rules for great answers:
 - Use Markdown: short paragraphs, headings and bullet lists when they help.
@@ -58,7 +59,7 @@ const escapeHtml = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&l
 
 // ---------------------------------------------------------------- settings
 const settings = {
-  engine: store.get("engine", "webllm"),
+  engine: store.get("engine", navigator.gpu ? "webllm" : "online"),
   textModel: store.get("textModel", DEFAULT_TEXT_MODEL),
   visionModel: store.get("visionModel", VISION_MODELS[0].id),
   ollamaUrl: store.get("ollamaUrl", "http://localhost:11434"),
@@ -66,6 +67,12 @@ const settings = {
   ollamaVision: store.get("ollamaVision", "llama3.2-vision"),
   persona: store.get("persona", DEFAULT_PERSONA),
   readLinks: store.get("readLinks", true),
+  onlineUrl: store.get("onlineUrl", "https://text.pollinations.ai/openai"),
+  onlineModel: store.get("onlineModel", "openai"),
+  onlineKey: store.get("onlineKey", ""),
+  imageEngine: store.get("imageEngine", "pollinations"),
+  sdUrl: store.get("sdUrl", "http://127.0.0.1:7860"),
+  imageSize: store.get("imageSize", "1024x1024"),
 };
 if (!TEXT_MODELS.some((m) => m.id === settings.textModel)) settings.textModel = DEFAULT_TEXT_MODEL;
 function saveSettings() { for (const [k, v] of Object.entries(settings)) store.set(k, v); }
@@ -156,7 +163,11 @@ function messageEl(m, index) {
         <button class="icon-btn" data-act="speak" title="Read aloud">${icon("volume-2")}</button>
         <button class="icon-btn" data-act="regen" title="Try again">${icon("refresh-cw")}</button>
       </div></div>`;
-    el.querySelector(".md").innerHTML = m.content ? renderMarkdown(m.content) : `<span class="typing"><i></i><i></i><i></i></span>`;
+    if (m.image) {
+      el.querySelector(".md").innerHTML = pictureHtml(m.image);
+      el.querySelector('[data-act="copy-msg"]').outerHTML = `<button class="icon-btn" data-act="download-img" title="Download picture">${icon("download")}</button>`;
+      el.querySelector('[data-act="speak"]').remove();
+    } else el.querySelector(".md").innerHTML = m.content ? renderMarkdown(m.content) : `<span class="typing"><i></i><i></i><i></i></span>`;
   }
   return el;
 }
@@ -202,14 +213,15 @@ async function gpuInfo() {
 async function ensureBrain(needVision) {
   if (loading) await loading;
   if (settings.engine === "ollama") return ensureOllama();
+  if (settings.engine === "online") { setStatus("ready", brainLabel()); return; }
   let target = needVision ? settings.visionModel : settings.textModel;
   if (loadedModel && loadedModel.replace("q4f32_1", "q4f16_1") === target) return;
   loading = (async () => {
     const adapter = await gpuInfo();
     if (!adapter) {
       throw new Error(IS_IOS
-        ? "This iPhone/iPad can't run the built-in brain yet. It needs iOS 26 or newer with Safari. You can also connect Ollama in Settings."
-        : "This browser can't run the built-in brain (no WebGPU). Use Chrome or Edge, or the Xeroyo desktop app, or connect Ollama in Settings.");
+        ? "This iPhone/iPad can't run the on-device brain (it needs iOS 26 or newer). Open Settings and choose “Free online”, which works on every iPhone and iPad."
+        : "This PC can't run the on-device brain (no WebGPU). Open Settings and choose “Free online” or “Ollama”.");
     }
     if (!hasF16) target = target.replace("q4f16_1", "q4f32_1");
     setStatus("loading", "Waking up…");
@@ -252,7 +264,12 @@ async function ensureOllama() {
     throw new Error("Couldn't reach Ollama at " + settings.ollamaUrl + ". Is it running? Start it with: OLLAMA_ORIGINS=* ollama serve");
   }
 }
-function isAwake() { return settings.engine === "ollama" ? ollamaOk : !!loadedModel; }
+function isAwake() { return settings.engine === "online" || (settings.engine === "ollama" ? ollamaOk : !!loadedModel); }
+function brainLabel() {
+  if (settings.engine === "online") return "Online · " + (settings.onlineUrl.includes("pollinations") ? "free" : hostOf(settings.onlineUrl));
+  if (settings.engine === "ollama") return "Ollama · " + settings.ollamaModel;
+  return loadedModel ? shortName(loadedModel) : "Asleep · " + shortName(settings.textModel);
+}
 function updateWakeBtn() { $("wakeBtn").hidden = isAwake(); }
 
 // ---------------------------------------------------------------- reading web pages
@@ -324,7 +341,7 @@ function buildMessages(chat, useVision) {
     if (m.context?.length) {
       text += "\n\n" + m.context.map((p) => `<web_page url="${p.url}">\n${p.text}\n</web_page>`).join("\n\n");
     }
-    if (m.role === "assistant") text = text.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+    if (m.role === "assistant") text = m.image ? `[I created a picture of: ${m.image.prompt}]` : text.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
     const withImages = useVision && i === lastImageIdx && m.images?.length;
     if (m.images?.length && !withImages) text = "[The user attached " + m.images.length + " picture(s).]\n" + text;
     if (budget - text.length < 0 && out.length) break;
@@ -383,6 +400,142 @@ async function* streamOllama(msgs, signal, useVision) {
   }
 }
 
+async function* streamOnline(msgs, signal) {
+  const messages = [{ role: "system", content: settings.persona }];
+  for (const m of msgs) {
+    if (m.images) messages.push({ role: "user", content: [{ type: "text", text: m.text || "Describe this picture." }, ...m.images.map((url) => ({ type: "image_url", image_url: { url } }))] });
+    else messages.push({ role: m.role, content: m.text });
+  }
+  const headers = { "Content-Type": "application/json" };
+  if (settings.onlineKey) headers.Authorization = "Bearer " + settings.onlineKey;
+  const url = /\/chat\/completions$|\/openai$/.test(settings.onlineUrl) ? settings.onlineUrl : settings.onlineUrl.replace(/\/$/, "") + "/chat/completions";
+  const r = await fetch(url, { method: "POST", signal, headers, body: JSON.stringify({ model: settings.onlineModel, messages, stream: true, temperature: 0.7 }) });
+  if (!r.ok) {
+    const t = (await r.text().catch(() => "")).slice(0, 200);
+    throw new Error(r.status === 429 ? "The free online brain is busy right now. Wait a few seconds and try again." : "Online brain error " + r.status + (t ? ": " + t : ""));
+  }
+  const type = r.headers.get("content-type") || "";
+  if (!/event-stream/.test(type)) { // some services ignore stream:true
+    const j = await r.json().catch(() => null);
+    yield j?.choices?.[0]?.message?.content || ""; return;
+  }
+  const reader = r.body.getReader(); const dec = new TextDecoder(); let buf = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i;
+    while ((i = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+      if (!line.startsWith("data:")) continue;
+      const data = line.slice(5).trim();
+      if (data === "[DONE]") return;
+      try {
+        const d = JSON.parse(data).choices?.[0]?.delta;
+        if (d?.reasoning_content) yield "<think>" + d.reasoning_content + "</think>";
+        if (d?.content) yield d.content;
+      } catch { /* ignore keep-alive lines */ }
+    }
+  }
+}
+
+// ---------------------------------------------------------------- picture maker
+const DRAW_RE = /^\s*(?:\/(?:image|img|draw)\s+|(?:please\s+)?(?:draw|paint|sketch|illustrate)\b|(?:please\s+)?(?:create|generate|make|design)\s+(?:me\s+)?(?:an?\s+|the\s+)?(?:\w+\s+){0,2}(?:image|picture|photo|drawing|painting|illustration|wallpaper|logo|poster|artwork|art)\b)/i;
+let imageMode = false;
+function setImageMode(on) {
+  imageMode = on;
+  $("imageBtn").classList.toggle("active", on);
+  $("composer").classList.toggle("image-mode", on);
+  $("input").placeholder = on ? "Describe the picture you want…" : "Message Xeroyo…";
+  $("hint").innerHTML = on ? `<span class="mode-chip">${icon("wand-sparkles")}Picture mode</span>` : "Enter to send · Shift+Enter for a new line";
+}
+function cleanPrompt(text) {
+  return text.replace(/^\s*\/(?:image|img|draw)\s+/i, "").replace(/^\s*(?:please\s+)?(?:draw|paint|sketch|illustrate|create|generate|make|design)\s+(?:me\s+)?/i, "").trim() || text;
+}
+function loadImage(src, signal, ms = 120000) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.referrerPolicy = "no-referrer";
+    const timer = setTimeout(() => reject(new Error("The picture took too long. Try again.")), ms);
+    signal?.addEventListener("abort", () => { clearTimeout(timer); reject(new DOMException("stopped", "AbortError")); });
+    img.onload = () => { clearTimeout(timer); resolve(img); };
+    img.onerror = () => { clearTimeout(timer); reject(new Error("The picture service didn't answer. Check your internet and try again.")); };
+    img.src = src;
+  });
+}
+async function makePicture(prompt, signal) {
+  const [w, h] = settings.imageSize.split("x").map(Number);
+  const seed = Math.floor(Math.random() * 1e9);
+  if (settings.imageEngine === "off") throw new Error("The picture maker is off. Turn it on in Settings.");
+  if (settings.imageEngine === "sdwebui") {
+    const r = await fetch(settings.sdUrl.replace(/\/$/, "") + "/sdapi/v1/txt2img", {
+      method: "POST", signal, headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt: prompt + ", masterpiece, best quality, highly detailed", negative_prompt: "blurry, low quality, deformed, watermark, text", steps: 28, cfg_scale: 6.5, width: w, height: h, seed }),
+    }).catch(() => { throw new Error("Couldn't reach Stable Diffusion at " + settings.sdUrl + ". Start it with --api --cors-allow-origins=*"); });
+    if (!r.ok) throw new Error("Stable Diffusion error " + r.status);
+    const j = await r.json();
+    const img = await loadImage("data:image/png;base64," + j.images[0], signal);
+    const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+    c.getContext("2d").drawImage(img, 0, 0);
+    return { url: c.toDataURL("image/jpeg", 0.9), w, h, prompt, seed };
+  }
+  const url = "https://image.pollinations.ai/prompt/" + encodeURIComponent(prompt) +
+    `?width=${w}&height=${h}&seed=${seed}&model=flux&nologo=true&enhance=true&private=true`;
+  await loadImage(url, signal);
+  return { url, w, h, prompt, seed };
+}
+function pictureHtml(image) {
+  return `<div class="gen"><div class="gen-frame"><img src="${escapeHtml(image.url)}" alt="${escapeHtml(image.prompt)}" referrerpolicy="no-referrer" data-act="zoom"></div>
+    <div class="gen-caption">“${escapeHtml(image.prompt)}”</div></div>`;
+}
+async function createPicture(chat) {
+  const userMsg = chat.messages[chat.messages.length - 1];
+  const prompt = cleanPrompt(userMsg.content);
+  controller = new AbortController();
+  setBusy(true);
+  const reply = { role: "assistant", content: "", image: null, time: Date.now() };
+  chat.messages.push(reply);
+  renderThread();
+  const md = $("thread").lastElementChild.querySelector(".md");
+  const [w, h] = settings.imageSize.split("x").map(Number);
+  md.innerHTML = `<div class="gen"><div class="gen-frame"><div class="gen-loading" style="--ratio:${w}/${h}">${icon("wand-sparkles")}Creating your picture…</div></div></div>`;
+  scrollToBottom(true);
+  try {
+    reply.image = await makePicture(prompt, controller.signal);
+    reply.content = "";
+  } catch (e) {
+    reply.content = e.name === "AbortError" ? "_Stopped._" : "**I couldn't make that picture:** " + e.message;
+  } finally {
+    controller = null;
+    chat.updated = Date.now();
+    saveChats(); renderThread(); renderChatList();
+    setBusy(false);
+  }
+}
+// Saves a file: the share sheet on iPhone/iPad ("Save Image", Files, AirDrop), a normal download on PC.
+async function saveBlob(blob, name) {
+  const file = new File([blob], name, { type: blob.type });
+  if (IS_IOS && navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === "AbortError") return; }
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+async function downloadImage(image) {
+  const name = "xeroyo-" + image.prompt.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40).replace(/-$/, "") + ".jpg";
+  try { await saveBlob(await (await fetch(image.url)).blob(), name); }
+  catch { window.open(image.url, "_blank", "noopener"); }
+}
+function lightbox(src) {
+  const d = document.createElement("div");
+  d.className = "lightbox";
+  d.innerHTML = `<img src="${escapeHtml(src)}" alt="" referrerpolicy="no-referrer">`;
+  d.onclick = () => d.remove();
+  document.body.appendChild(d);
+}
+
 let controller = null;
 function setBusy(b) {
   $("sendBtn").hidden = b; $("stopBtn").hidden = !b;
@@ -401,10 +554,12 @@ async function send(textOverride) {
   const userMsg = { role: "user", content: text, images: pending.slice(), time: Date.now() };
   $("input").value = ""; autoGrow(); pending = []; renderPending();
   if (chat.messages.length === 0) chat.title = (text || "Picture").slice(0, 48);
+  const wantsPicture = text && !userMsg.images.length && (imageMode || DRAW_RE.test(text));
+  if (wantsPicture) userMsg.picture = true;
   chat.messages.push(userMsg);
   chat.updated = Date.now();
   renderAll();
-  await respond(chat);
+  if (wantsPicture) await createPicture(chat); else await respond(chat);
 }
 
 async function respond(chat) {
@@ -439,8 +594,8 @@ async function respond(chat) {
     await ensureBrain(useVision);
     if (controller.signal.aborted) throw new DOMException("stopped", "AbortError");
     const msgs = buildMessages({ messages: chat.messages.slice(0, -1) }, useVision);
-    const stream = settings.engine === "ollama"
-      ? streamOllama(msgs, controller.signal, useVision)
+    const stream = settings.engine === "ollama" ? streamOllama(msgs, controller.signal, useVision)
+      : settings.engine === "online" ? streamOnline(msgs, controller.signal)
       : streamWebLLM(msgs, controller.signal);
     let frame = 0;
     for await (const piece of stream) {
@@ -475,13 +630,7 @@ function openPreview(html) {
   frame.onload = () => frame.contentWindow.postMessage({ type: "xeroyo-preview", html }, "*");
   frame.src = "preview.html?" + Date.now();
 }
-function downloadText(name, text, type = "text/html") {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([text], { type }));
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-}
+function downloadText(name, text, type = "text/html") { saveBlob(new Blob([text], { type }), name); }
 
 // ---------------------------------------------------------------- voice
 let recog = null;
@@ -521,6 +670,12 @@ function fillSettings() {
   $("ollamaUrl").value = settings.ollamaUrl;
   $("ollamaModel").value = settings.ollamaModel;
   $("ollamaVision").value = settings.ollamaVision;
+  $("onlineUrl").value = settings.onlineUrl;
+  $("onlineModel").value = settings.onlineModel;
+  $("onlineKey").value = settings.onlineKey;
+  document.querySelector(`input[name=imageEngine][value=${settings.imageEngine}]`).checked = true;
+  $("sdUrl").value = settings.sdUrl;
+  $("imageSize").value = settings.imageSize;
   $("persona").value = settings.persona;
   $("readLinks").checked = settings.readLinks;
   $("readLinksHelp").textContent = DESKTOP
@@ -528,18 +683,21 @@ function fillSettings() {
     : "Pages are fetched through the free r.jina.ai reader, which sees the link.";
   $("gpuHelp").textContent = navigator.gpu
     ? "Models download once and then run offline on your graphics chip. Bigger models are smarter but need more memory."
-    : "This browser has no WebGPU, so the in-browser brain won't run here. Use Chrome, Edge, Safari on iOS 26+, or the desktop app, or switch to Ollama.";
+    : "This device can't run the on-device brain (it needs iOS 26+ on iPhone/iPad, or a PC with a graphics chip that supports WebGPU). Choose “Free online” instead.";
   syncEngineFields();
 }
 function syncEngineFields() {
-  const o = document.querySelector("input[name=engine]:checked").value === "ollama";
-  $("ollamaFields").hidden = !o; $("webllmFields").hidden = o;
+  const e = document.querySelector("input[name=engine]:checked").value;
+  $("ollamaFields").hidden = e !== "ollama"; $("webllmFields").hidden = e !== "webllm"; $("onlineFields").hidden = e !== "online";
+  const im = document.querySelector("input[name=imageEngine]:checked").value;
+  $("sdFields").hidden = im !== "sdwebui"; $("pollHelp").hidden = im !== "pollinations";
+  $("imageSize").disabled = im === "off";
 }
 
 // ---------------------------------------------------------------- install (PWA)
 let installEvent = null;
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvent = e; $("installBtn").hidden = false; });
-if (IS_IOS && !STANDALONE) $("installBtn").hidden = false;
+if (IS_IOS && !STANDALONE && !DESKTOP) $("installBtn").hidden = false;
 $("installBtn").onclick = async () => {
   if (installEvent) { installEvent.prompt(); await installEvent.userChoice; installEvent = null; $("installBtn").hidden = true; }
   else if (IS_IOS) toast("In Safari, tap the Share button, then “Add to Home Screen”.", 6000);
@@ -582,11 +740,13 @@ const openSettings = () => { fillSettings(); $("settings").showModal(); };
 $("settingsBtn").onclick = openSettings;
 $("modelPill").onclick = openSettings;
 $("modelPill").onkeydown = (e) => { if (e.key === "Enter") openSettings(); };
-document.querySelectorAll("input[name=engine]").forEach((r) => (r.onchange = syncEngineFields));
+document.querySelectorAll("input[name=engine], input[name=imageEngine]").forEach((r) => (r.onchange = syncEngineFields));
+$("imageBtn").onclick = () => { setImageMode(!imageMode); $("input").focus(); };
 $("resetPersona").onclick = () => { $("persona").value = DEFAULT_PERSONA; };
 $("settings").addEventListener("close", () => {
   if ($("settings").returnValue !== "save") return;
-  const before = JSON.stringify([settings.engine, settings.textModel, settings.ollamaUrl, settings.ollamaModel]);
+  const snap = () => JSON.stringify([settings.engine, settings.textModel, settings.ollamaUrl, settings.ollamaModel, settings.onlineUrl, settings.onlineModel]);
+  const before = snap();
   settings.engine = document.querySelector("input[name=engine]:checked").value;
   settings.textModel = $("textModel").value;
   settings.visionModel = $("visionModel").value;
@@ -595,11 +755,16 @@ $("settings").addEventListener("close", () => {
   settings.ollamaVision = $("ollamaVision").value.trim() || "llama3.2-vision";
   settings.persona = $("persona").value.trim() || DEFAULT_PERSONA;
   settings.readLinks = $("readLinks").checked;
+  settings.onlineUrl = $("onlineUrl").value.trim() || "https://text.pollinations.ai/openai";
+  settings.onlineModel = $("onlineModel").value.trim() || "openai";
+  settings.onlineKey = $("onlineKey").value.trim();
+  settings.imageEngine = document.querySelector("input[name=imageEngine]:checked").value;
+  settings.sdUrl = $("sdUrl").value.trim() || "http://127.0.0.1:7860";
+  settings.imageSize = $("imageSize").value;
   saveSettings();
-  if (before !== JSON.stringify([settings.engine, settings.textModel, settings.ollamaUrl, settings.ollamaModel])) {
+  if (before !== snap()) {
     ollamaOk = false;
-    if (settings.engine === "ollama") setStatus("", "Ollama · " + settings.ollamaModel);
-    else setStatus(loadedModel ? "ready" : "", loadedModel ? shortName(loadedModel) : "Asleep");
+    setStatus(settings.engine === "online" || (settings.engine === "webllm" && loadedModel) ? "ready" : "", brainLabel());
     updateWakeBtn();
     if (settings.engine === "webllm" && loadedModel && loadedModel.replace("q4f32_1", "q4f16_1") !== settings.textModel) {
       toast("Saved. The new model loads with your next message.");
@@ -613,10 +778,13 @@ $("welcome").addEventListener("click", (e) => {
   const card = e.target.closest(".card");
   if (!card) return;
   if (card.dataset.action === "image") { $("fileInput").click(); return; }
+  setImageMode(card.dataset.mode === "image");
   $("input").value = card.dataset.prompt; autoGrow(); updateSendBtn(); $("input").focus();
 });
 
 $("thread").addEventListener("click", async (e) => {
+  const zoom = e.target.closest("img[data-act=zoom], .msg-images img");
+  if (zoom) return lightbox(zoom.src);
   const btn = e.target.closest("button[data-act]");
   if (!btn) return;
   const act = btn.dataset.act;
@@ -632,6 +800,8 @@ $("thread").addEventListener("click", async (e) => {
       btn.innerHTML = icon("check") + "<span>Copied</span>";
       setTimeout(() => (btn.innerHTML = icon("copy") + "<span>Copy</span>"), 1500);
     }
+  } else if (act === "download-img" && m?.image) {
+    downloadImage(m.image);
   } else if (act === "copy-msg" && m) {
     await navigator.clipboard.writeText(m.content); toast("Copied.");
   } else if (act === "speak" && m) {
@@ -641,7 +811,7 @@ $("thread").addEventListener("click", async (e) => {
     chat.messages.splice(idx);
     if (chat.messages.at(-1)?.role !== "user") return renderThread();
     renderThread();
-    respond(chat);
+    if (chat.messages.at(-1).picture) createPicture(chat); else respond(chat);
   }
 });
 
@@ -659,6 +829,7 @@ main.addEventListener("drop", (e) => { e.preventDefault(); dragDepth = 0; $("dro
 // Start.
 if (!chats.length) newChat();
 else { if (!current()) currentId = chats[0].id; renderAll(); }
-setStatus("", settings.engine === "ollama" ? "Ollama · " + settings.ollamaModel : "Asleep · " + shortName(settings.textModel));
+setStatus(settings.engine === "online" ? "ready" : "", brainLabel());
+updateWakeBtn();
 updateSendBtn();
 if (!matchMedia("(pointer: coarse)").matches) $("input").focus();
