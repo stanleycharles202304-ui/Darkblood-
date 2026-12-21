@@ -1,0 +1,19 @@
+{
+  "name": "Xeroyo AI",
+  "short_name": "Xeroyo",
+  "description": "A free AI assistant that runs on your own device.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "background_color": "#0a0509",
+  "theme_color": "#0a0509",
+  "categories": ["productivity", "utilities"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/xeroyo.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
