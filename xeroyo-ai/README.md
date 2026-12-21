@@ -22,8 +22,8 @@
 ## Download
 
 ### 💻 Windows PC
-Nothing is published publicly. To build fresh files, go to **Actions → “Xeroyo apps” → Run workflow**,
-then download them from that run's *Artifacts* (they are deleted after 1 day):
+Open the latest **Actions → “Xeroyo apps”** run and download from *Artifacts* at the bottom of the page
+(sign in to GitHub first; files are kept for 30 days). To build fresh files, click **Run workflow**:
 
 | File | What it is |
 |---|---|

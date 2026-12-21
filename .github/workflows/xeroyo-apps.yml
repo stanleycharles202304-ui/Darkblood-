@@ -3,9 +3,12 @@ name: Xeroyo apps (Windows + iPhone/iPad)
 # Builds the downloadable apps:
 #   - Windows: installer (.exe) and a portable .exe
 #   - iPhone/iPad: Xeroyo-AI-iOS.ipa (unsigned; install with Sideloadly or AltStore)
-# Runs only when started by hand (Actions -> "Xeroyo apps" -> Run workflow), so nothing is
-# built or published automatically. The built files are deleted after 1 day.
+# Runs on pull requests that change xeroyo-ai/ and when started by hand
+# (Actions -> "Xeroyo apps" -> Run workflow). Download the files from the run page under
+# "Artifacts" (you must be signed in to GitHub). They are kept for 30 days.
 on:
+  pull_request:
+    paths: ["xeroyo-ai/**", ".github/workflows/xeroyo-apps.yml"]
   workflow_dispatch:
 
 permissions:
@@ -33,7 +36,7 @@ jobs:
           name: Xeroyo-AI-Windows
           path: xeroyo-ai/desktop/dist/*.exe
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 30
 
   ios:
     runs-on: macos-latest
@@ -68,5 +71,5 @@ jobs:
           name: Xeroyo-AI-iOS
           path: xeroyo-ai/ios-app/Xeroyo-AI-iOS.ipa
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 30
 
