@@ -22,7 +22,8 @@
 ## Download
 
 ### 💻 Windows PC
-From the repository's **Releases** page (or the latest **Actions → “Xeroyo apps”** run, under *Artifacts*):
+Nothing is published publicly. To build fresh files, go to **Actions → “Xeroyo apps” → Run workflow**,
+then download them from that run's *Artifacts* (they are deleted after 1 day):
 
 | File | What it is |
 |---|---|
@@ -45,7 +46,7 @@ It isn't on the App Store; that needs a paid Apple Developer account. Install it
 4. With a free Apple ID the app must be re-installed every 7 days (AltStore can do it automatically).
 
 **B. No install: the web app (iOS 15.4 or newer)**
-1. Open the Xeroyo web link in **Safari** (see *Put the web app online* below).
+1. Open the Xeroyo web link in **Safari** (see *Put the web app online* below; this one is public).
 2. Tap **Share** (□↑), then **Add to Home Screen**.
 3. Xeroyo opens full-screen from your home screen, like an app.
 
@@ -62,8 +63,8 @@ It isn't on the App Store; that needs a paid Apple Developer account. Install it
 | **Free online** (default) | The free Pollinations service (FLUX model). Your picture description is sent to it |
 | **On my PC** | Stable Diffusion WebUI or Forge on your own PC: fully private. Start it with `--api --cors-allow-origins=*` |
 
-### Put the web app online (one-time)
-In GitHub go to **Settings → Pages**, set **Source** to **GitHub Actions**, and merge into `main`.
+### Put the web app online (optional, makes a public link)
+In GitHub go to **Settings → Pages**, set **Source** to **GitHub Actions**, then run **Actions → “Xeroyo web app”**.
 It is published at `https://<your-github-name>.github.io/Darkblood-/`.
 
 ## Honest limits
@@ -80,6 +81,6 @@ xeroyo-ai/
 - Web: `cd xeroyo-ai/app && python3 -m http.server`, then open http://localhost:8000
 - Windows: `cd xeroyo-ai/desktop && npm install && npm start`; build with `npm run dist`
 - iOS: `cd xeroyo-ai/ios-app && npm install && npm run sync`, then open `ios/App/App.xcodeproj` in Xcode
-- Release: push a tag such as `xeroyo-v2.1.0`; GitHub builds the Windows and iOS apps and publishes them
+- Build the Windows and iOS apps on GitHub: Actions → “Xeroyo apps” → Run workflow (nothing is published)
 
 See [SECURITY.md](SECURITY.md) for how Xeroyo protects you.

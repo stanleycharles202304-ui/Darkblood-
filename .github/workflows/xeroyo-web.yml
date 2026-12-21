@@ -1,11 +1,9 @@
 name: Xeroyo web app (iPhone, iPad and PC browsers)
 
-# Publishes xeroyo-ai/app to GitHub Pages.
-# One-time setup: repository Settings -> Pages -> Source: "GitHub Actions".
+# Publishes xeroyo-ai/app to GitHub Pages as a public web link.
+# Runs only when started by hand (Actions -> this workflow -> Run workflow).
+# One-time setup first: repository Settings -> Pages -> Source: "GitHub Actions".
 on:
-  push:
-    branches: [main]
-    paths: ["xeroyo-ai/app/**", ".github/workflows/xeroyo-web.yml"]
   workflow_dispatch:
 
 permissions:

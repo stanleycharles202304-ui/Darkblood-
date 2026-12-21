@@ -29,7 +29,7 @@ local storage. An API key you enter for an online service is stored on your devi
 - The window can't be navigated to other sites, and outside links open in your normal browser.
 - Permissions: only the microphone (voice typing) and the clipboard are allowed; everything else is denied.
 - `npm audit --omit=dev`: **0 vulnerabilities** in what ships. The warnings that plain `npm audit` shows are in build tools only and are not part of the app.
-- **Not code-signed** (signing needs a paid certificate), so SmartScreen warns the first time. Only download it from this repository's Releases or Actions.
+- **Not code-signed** (signing needs a paid certificate), so SmartScreen warns the first time. Only run copies you got from this project's own builds.
 
 ## iPhone / iPad app
 - A native iOS app (Capacitor) that runs inside Apple's app sandbox. It can't see your other apps, contacts, messages or files.

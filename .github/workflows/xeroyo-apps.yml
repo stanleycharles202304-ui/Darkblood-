@@ -3,15 +3,9 @@ name: Xeroyo apps (Windows + iPhone/iPad)
 # Builds the downloadable apps:
 #   - Windows: installer (.exe) and a portable .exe
 #   - iPhone/iPad: Xeroyo-AI-iOS.ipa (unsigned; install with Sideloadly or AltStore)
-# Every push or pull request that touches xeroyo-ai/ builds them (download from the run's "Artifacts").
-# Pushing a tag like xeroyo-v2.1.0 also publishes them on the Releases page.
+# Runs only when started by hand (Actions -> "Xeroyo apps" -> Run workflow), so nothing is
+# built or published automatically. The built files are deleted after 1 day.
 on:
-  push:
-    branches: [main]
-    tags: ["xeroyo-v*"]
-    paths: ["xeroyo-ai/**", ".github/workflows/xeroyo-apps.yml"]
-  pull_request:
-    paths: ["xeroyo-ai/**", ".github/workflows/xeroyo-apps.yml"]
   workflow_dispatch:
 
 permissions:
@@ -39,6 +33,7 @@ jobs:
           name: Xeroyo-AI-Windows
           path: xeroyo-ai/desktop/dist/*.exe
           if-no-files-found: error
+          retention-days: 1
 
   ios:
     runs-on: macos-latest
@@ -73,25 +68,5 @@ jobs:
           name: Xeroyo-AI-iOS
           path: xeroyo-ai/ios-app/Xeroyo-AI-iOS.ipa
           if-no-files-found: error
+          retention-days: 1
 
-  release:
-    if: startsWith(github.ref, 'refs/tags/xeroyo-v')
-    needs: [windows, ios]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: files
-          merge-multiple: true
-      - name: Publish release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "$GITHUB_REF_NAME" files/* \
-            --repo "$GITHUB_REPOSITORY" \
-            --title "Xeroyo AI ${GITHUB_REF_NAME#xeroyo-v}" \
-            --notes "**Windows PC:** download \`Xeroyo-AI-…-win-x64.exe\` (installer) or \`Xeroyo-AI-…-portable.exe\` (no install). If SmartScreen appears, click More info → Run anyway.
-
-          **iPhone / iPad (iOS 16+):** download \`Xeroyo-AI-iOS.ipa\` and install it with Sideloadly or AltStore using your Apple ID. Or, with no install at all, open the Xeroyo web link in Safari and tap Share → Add to Home Screen."
