@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http://localhost:* http://127.0.0.1:*; media-src 'self' blob:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; frame-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0a0509">
@@ -17,6 +17,7 @@
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="account.css">
 </head>
 <body>
 <div class="app" id="app">
@@ -33,6 +34,7 @@
     <nav class="chat-list" id="chatList"></nav>
     <div class="side-foot">
       <button class="btn btn-ghost btn-block" id="installBtn" hidden><i data-icon="download"></i>Install app</button>
+      <div id="accountSlot"></div>
       <button class="btn btn-ghost btn-block" id="settingsBtn"><i data-icon="settings"></i>Settings</button>
     </div>
   </aside>
@@ -48,6 +50,7 @@
       </div>
       <div class="grow"></div>
       <button class="btn btn-primary" id="wakeBtn"><i data-icon="power"></i><span>Wake Xeroyo</span></button>
+      <button class="icon-btn only-mobile" id="newChatTopBtn" aria-label="New chat" title="New chat"><i data-icon="square-pen"></i></button>
     </header>
     <div class="progress" id="progress"><div class="progress-bar" id="progressBar"></div></div>
     <div class="status-line" id="statusLine"></div>
@@ -70,9 +73,10 @@
     </div>
 
     <footer class="composer-wrap">
+      <button class="jump-btn" id="jumpBtn" type="button" aria-label="Scroll to the latest message"><i data-icon="arrow-down"></i></button>
       <div class="composer" id="composer">
         <div class="attachments" id="attachments"></div>
-        <textarea id="input" rows="1" placeholder="Message Xeroyo…" aria-label="Message"></textarea>
+        <textarea id="input" rows="1" placeholder="Message Xeroyo…" aria-label="Message" autocapitalize="sentences"></textarea>
         <div class="composer-row">
           <button class="icon-btn" id="attachBtn" title="Attach pictures" aria-label="Attach pictures"><i data-icon="paperclip"></i></button>
           <button class="icon-btn" id="imageBtn" title="Create a picture" aria-label="Create a picture mode"><i data-icon="wand-sparkles"></i></button>
@@ -108,20 +112,25 @@
     </div>
 
     <label class="field-label">Brain</label>
-    <div class="seg seg-3" id="engineSeg">
-      <label><input type="radio" name="engine" value="webllm"><span><i data-icon="zap"></i>On this device</span></label>
+    <div class="seg seg-4" id="engineSeg">
+      <label><input type="radio" name="engine" value="cloud"><span><i data-icon="sparkles"></i>Xeroyo Cloud</span></label>
+      <label><input type="radio" name="engine" value="webllm"><span><i data-icon="zap"></i>On device</span></label>
       <label><input type="radio" name="engine" value="online"><span><i data-icon="globe"></i>Free online</span></label>
       <label><input type="radio" name="engine" value="ollama"><span><i data-icon="cpu"></i>Ollama</span></label>
     </div>
 
+    <div id="cloudFields">
+      <p class="help" id="cloudHelp"></p>
+    </div>
+
     <div id="onlineFields">
-      <p class="help">Works on every iPhone, iPad and PC, with nothing to download. Your messages go to the online service. The free default is Pollinations; you can also use any OpenAI-compatible service, such as OpenRouter or Groq.</p>
+      <p class="help">Works on every iPhone, iPad and PC, with nothing to download. Xeroyo tries your Xeroyo server first (if you have one), then free services one after another, so there's no waiting. Leave the address empty for automatic, or use any OpenAI-compatible service, such as OpenRouter or Groq.</p>
       <label class="field-label" for="onlineUrl">Service address</label>
-      <input id="onlineUrl" placeholder="https://text.pollinations.ai/openai">
+      <input id="onlineUrl" placeholder="Automatic (free services)" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false">
       <label class="field-label" for="onlineModel">Model</label>
-      <input id="onlineModel" placeholder="openai">
+      <input id="onlineModel" placeholder="Automatic" autocapitalize="off" autocorrect="off" spellcheck="false">
       <label class="field-label" for="onlineKey">API key (optional)</label>
-      <input id="onlineKey" type="password" autocomplete="off" placeholder="Not needed for the free default">
+      <input id="onlineKey" type="password" autocomplete="off" placeholder="Optional: your Pollinations or service key">
     </div>
 
     <div id="webllmFields">
@@ -157,7 +166,7 @@
       <input id="sdUrl" placeholder="http://127.0.0.1:7860">
       <p class="help">Start it with <code>--api --cors-allow-origins=*</code>. Pictures are made fully on your PC.</p>
     </div>
-    <p class="help" id="pollHelp">Made by the free Pollinations service (FLUX model). Your picture description is sent to it.</p>
+    <p class="help" id="pollHelp">Made by Xeroyo Cloud when you have a server, otherwise by the free Pollinations service (FLUX model). Your picture description is sent to it.</p>
     <label class="field-label" for="imageSize">Picture shape</label>
     <select id="imageSize">
       <option value="1024x1024">Square (1024 × 1024)</option>
@@ -165,7 +174,6 @@
       <option value="1344x768">Landscape / desktop wallpaper (1344 × 768)</option>
     </select>
 
-    <label class="switch"><input type="checkbox" id="readLinks"><span></span>Read links I paste. <small id="readLinksHelp"></small></label>
 
     <div class="modal-actions">
       <button class="btn btn-ghost" type="button" id="resetPersona">Reset personality</button>
@@ -176,6 +184,7 @@
 </dialog>
 
 <div class="toast" id="toast" role="status"></div>
+<script src="config.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

@@ -1,8 +1,8 @@
 name: Xeroyo apps (Windows + iPhone/iPad)
 
 # Tests the Xeroyo server and builds the downloadable apps:
-#   - Windows: installer (.exe) and a portable .exe
-#   - iPhone/iPad: Xeroyo-AI-iOS.ipa (unsigned; install with Sideloadly or AltStore)
+#   - Windows: Xeroyo-Installer-Windows.exe and Xeroyo-Windows-Portable.exe
+#   - iPhone/iPad: Xeroyo-Installer-iOS.ipa (unsigned; install with Sideloadly or AltStore)
 # Runs on pull requests that change xeroyo-ai/ and when started by hand
 # (Actions -> "Xeroyo apps" -> Run workflow). Download the files from the run page under
 # "Artifacts" (you must be signed in to GitHub). They are kept for 30 days.
@@ -47,14 +47,24 @@ jobs:
         shell: bash
         env:
           XEROYO_SERVER_URL: ${{ vars.XEROYO_SERVER_URL }}
-        run: node -e "require('fs').writeFileSync('../app/config.js', 'window.XEROYO_CONFIG = ' + JSON.stringify({ serverUrl: process.env.XEROYO_SERVER_URL || '' }) + ';\n')"
+        run: |
+          node -e "require('fs').writeFileSync('../app/config.js', 'window.XEROYO_CONFIG = ' + JSON.stringify({ serverUrl: process.env.XEROYO_SERVER_URL || '' }) + ';\n')"
+          cat ../app/config.js
       - run: npm run dist
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - name: Add install steps and the security write-up
+        shell: bash
+        run: |
+          cp ../SECURITY.md dist/SECURITY.md
+          printf '%s\r\n' "Xeroyo AI for Windows" "" "1. Run Xeroyo-Installer-Windows.exe (or Xeroyo-Windows-Portable.exe, no install needed)." "2. If Windows SmartScreen warns: More info -> Run anyway (the app is not code-signed)." "3. Open Xeroyo, tap Sign in or create account, and use the same account on your iPhone/iPad." "" "Security: see SECURITY.md" > dist/HOW-TO-INSTALL.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Xeroyo-AI-Windows
-          path: xeroyo-ai/desktop/dist/*.exe
+          name: Xeroyo-Installer-Windows
+          path: |
+            xeroyo-ai/desktop/dist/*.exe
+            xeroyo-ai/desktop/dist/SECURITY.md
+            xeroyo-ai/desktop/dist/HOW-TO-INSTALL.txt
           if-no-files-found: error
           retention-days: 30
 
@@ -75,7 +85,9 @@ jobs:
         shell: bash
         env:
           XEROYO_SERVER_URL: ${{ vars.XEROYO_SERVER_URL }}
-        run: node -e "require('fs').writeFileSync('../app/config.js', 'window.XEROYO_CONFIG = ' + JSON.stringify({ serverUrl: process.env.XEROYO_SERVER_URL || '' }) + ';\n')"
+        run: |
+          node -e "require('fs').writeFileSync('../app/config.js', 'window.XEROYO_CONFIG = ' + JSON.stringify({ serverUrl: process.env.XEROYO_SERVER_URL || '' }) + ';\n')"
+          cat ../app/config.js
       - name: Copy the app into the iOS project
         run: npm run sync
       - name: Build (unsigned)
@@ -89,12 +101,17 @@ jobs:
         run: |
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/App.app Payload/
-          zip -qry Xeroyo-AI-iOS.ipa Payload
-          ls -la Xeroyo-AI-iOS.ipa
+          zip -qry Xeroyo-Installer-iOS.ipa Payload
+          ls -la Xeroyo-Installer-iOS.ipa
+          cp ../SECURITY.md SECURITY.md
+          printf '%s\n' "Xeroyo AI for iPhone and iPad (iOS 16 or newer)" "" "1. On a PC or Mac install Sideloadly (sideloadly.io) or AltStore (altstore.io)." "2. Plug in your iPhone/iPad, drag Xeroyo-Installer-iOS.ipa into Sideloadly, sign in with your Apple ID, press Start." "3. On the iPhone: Settings > General > VPN & Device Management > trust your Apple ID." "4. With a free Apple ID, re-install every 7 days (AltStore can refresh it for you)." "5. Open Xeroyo, sign in with the same account you use on your PC." "" "Security: see SECURITY.md" > HOW-TO-INSTALL.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Xeroyo-AI-iOS
-          path: xeroyo-ai/ios-app/Xeroyo-AI-iOS.ipa
+          name: Xeroyo-Installer-iOS
+          path: |
+            xeroyo-ai/ios-app/Xeroyo-Installer-iOS.ipa
+            xeroyo-ai/ios-app/SECURITY.md
+            xeroyo-ai/ios-app/HOW-TO-INSTALL.txt
           if-no-files-found: error
           retention-days: 30
 

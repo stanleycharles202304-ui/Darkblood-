@@ -1,7 +1,7 @@
 {
   "name": "xeroyo-desktop",
   "productName": "Xeroyo AI",
-  "version": "2.1.0",
+  "version": "3.0.0",
   "description": "Xeroyo: a free AI assistant for Windows PCs.",
   "author": "Xeroyo",
   "license": "MIT",
@@ -53,10 +53,11 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "Xeroyo AI"
+      "shortcutName": "Xeroyo AI",
+      "artifactName": "Xeroyo-Installer-Windows.${ext}"
     },
     "portable": {
-      "artifactName": "Xeroyo-AI-${version}-portable.${ext}"
+      "artifactName": "Xeroyo-Windows-Portable.${ext}"
     },
     "publish": null
   },

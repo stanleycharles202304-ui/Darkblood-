@@ -84,3 +84,25 @@ xeroyo-ai/
 - Build the Windows and iOS apps on GitHub: Actions → “Xeroyo apps” → Run workflow (nothing is published)
 
 See [SECURITY.md](SECURITY.md) for how Xeroyo protects you.
+
+## Accounts and live sync: the Xeroyo server (v3)
+
+One account works on every device: sign up once (username, email, password), sign in on your PC, iPhone or iPad
+with your username **or** email, and chats appear on all of them within about a second. Settings → Account lets
+people change their username, email and password; **Forgot password** emails an 8-character code.
+
+The server is in [`server/`](server/) (Node 22+, no build step). See [`server/API.md`](server/API.md).
+
+1. **Host it** somewhere with HTTPS. The repository includes a `Dockerfile` and a Render blueprint
+   (`server/render.yaml`). Render's free plan blocks email (SMTP) and has no disk: use its Starter plan with the
+   disk, or the free plan with `DATABASE_URL` (free Postgres, e.g. Neon) and `BREVO_API_KEY`/`RESEND_API_KEY` for email.
+2. **Set its environment variables** on the host (never in the code):
+   - `SMTP_USER` = the Gmail address that sends the codes, `SMTP_PASS` = a Google **app password** for it
+   - `PUBLIC_URL` = the server's https address (used in email links)
+   - optional: `POLLINATIONS_KEY` or `AI_BASE_URL` + `AI_API_KEY` + `AI_MODEL` for a reliable AI brain with no limits,
+     `DATABASE_URL` for Postgres, `SEARCH_API_KEY` (Brave) for better web search
+3. **Point the apps at it:** in GitHub, Settings → Secrets and variables → Actions → **Variables**, add
+   `XEROYO_SERVER_URL` = the server's https address, then run the **Xeroyo apps** workflow. The new installers
+   sign in to that server automatically. (People can also type the address in Settings → Account.)
+
+Run it locally: `cd server && npm install && npm start` (port 8787, also serves the web app). Tests: `npm test`.

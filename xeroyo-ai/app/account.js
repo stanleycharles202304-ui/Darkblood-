@@ -32,7 +32,7 @@ const clientId = get("clientId", null) || (() => {
 
 // Preferences that follow the account to every device. Device-only things
 // (which brain, model downloads, local server addresses, API keys) stay put.
-const SHARED_PREFS = ["persona", "readLinks", "imageSize"];
+const SHARED_PREFS = ["persona", "imageSize"];
 
 let app = null;              // hooks from app.js
 let token = get("token", null);
