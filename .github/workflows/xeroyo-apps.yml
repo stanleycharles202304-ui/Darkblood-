@@ -1,11 +1,13 @@
 name: Xeroyo apps (Windows + iPhone/iPad)
 
-# Builds the downloadable apps:
+# Tests the Xeroyo server and builds the downloadable apps:
 #   - Windows: installer (.exe) and a portable .exe
 #   - iPhone/iPad: Xeroyo-AI-iOS.ipa (unsigned; install with Sideloadly or AltStore)
 # Runs on pull requests that change xeroyo-ai/ and when started by hand
 # (Actions -> "Xeroyo apps" -> Run workflow). Download the files from the run page under
 # "Artifacts" (you must be signed in to GitHub). They are kept for 30 days.
+# Set the repository variable XEROYO_SERVER_URL (Settings -> Secrets and variables ->
+# Actions -> Variables) to your server's https address so the apps sign in there.
 on:
   pull_request:
     paths: ["xeroyo-ai/**", ".github/workflows/xeroyo-apps.yml"]
@@ -15,6 +17,19 @@ permissions:
   contents: read
 
 jobs:
+  server:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: xeroyo-ai/server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test
+
   windows:
     runs-on: windows-latest
     defaults:
@@ -28,6 +43,11 @@ jobs:
           cache: npm
           cache-dependency-path: xeroyo-ai/desktop/package-lock.json
       - run: npm ci
+      - name: Point the app at the Xeroyo server
+        shell: bash
+        env:
+          XEROYO_SERVER_URL: ${{ vars.XEROYO_SERVER_URL }}
+        run: node -e "require('fs').writeFileSync('../app/config.js', 'window.XEROYO_CONFIG = ' + JSON.stringify({ serverUrl: process.env.XEROYO_SERVER_URL || '' }) + ';\n')"
       - run: npm run dist
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
@@ -51,6 +71,11 @@ jobs:
           cache: npm
           cache-dependency-path: xeroyo-ai/ios-app/package-lock.json
       - run: npm ci
+      - name: Point the app at the Xeroyo server
+        shell: bash
+        env:
+          XEROYO_SERVER_URL: ${{ vars.XEROYO_SERVER_URL }}
+        run: node -e "require('fs').writeFileSync('../app/config.js', 'window.XEROYO_CONFIG = ' + JSON.stringify({ serverUrl: process.env.XEROYO_SERVER_URL || '' }) + ';\n')"
       - name: Copy the app into the iOS project
         run: npm run sync
       - name: Build (unsigned)

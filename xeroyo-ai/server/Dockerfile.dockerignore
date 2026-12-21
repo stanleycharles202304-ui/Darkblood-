@@ -1,0 +1,15 @@
+# Used by BuildKit for server/Dockerfile (build context = xeroyo-ai/).
+**/node_modules
+**/.env
+**/.env.*
+!server/.env.example
+server/data
+**/*.db
+**/*.db-*
+server/test
+server/email/*.test.js
+server/email/screenshots.cjs
+desktop
+ios-app
+docs
+**/.git
