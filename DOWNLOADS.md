@@ -10,3 +10,9 @@
 
 Sign in to GitHub to download artifacts. Each build is kept for 30 days; run the "Xeroyo apps" workflow again for fresh ones.
 Install steps are inside each download (`HOW-TO-INSTALL.txt`).
+
+## Videos
+
+| What | Link |
+|---|---|
+| Claude edit, 1 minute (4K and 1080p in one zip) | [Claude-Full-Video.zip](https://github.com/stanleycharles202304-ui/Darkblood-/raw/claude/jolly-bohr-wwve19/videos/Claude-Full-Video.zip) |
