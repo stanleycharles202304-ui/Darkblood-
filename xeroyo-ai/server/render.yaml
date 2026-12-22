@@ -1,0 +1,60 @@
+# Render blueprint for the Xeroyo server (API + web app on one address).
+# Render dashboard > New > Blueprint > pick this repo. Set the secret values
+# (sync: false) in the dashboard; they are never stored in the repo.
+#
+# EMAIL NOTE: Render's FREE plan blocks outgoing SMTP ports (25/465/587), so
+# Gmail (SMTP_USER/SMTP_PASS) only works on a paid instance. On the free plan
+# set BREVO_API_KEY or RESEND_API_KEY instead (they send over HTTPS).
+#
+# DATA NOTE: SQLite needs a persistent disk, and disks need a paid plan. On the
+# free plan, remove the `disk:` block and set DATABASE_URL to a Postgres
+# database (Render Postgres, Neon, Supabase...), otherwise accounts and chats
+# are lost every time the service restarts.
+services:
+  - type: web
+    name: xeroyo-server
+    runtime: node
+    plan: starter
+    rootDir: xeroyo-ai/server
+    buildCommand: npm ci --omit=dev
+    startCommand: node index.js
+    healthCheckPath: /api/health
+    disk:
+      name: xeroyo-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATA_DIR
+        value: /var/data
+      - key: TRUST_PROXY
+        value: "1"
+      - key: PUBLIC_URL
+        sync: false
+      - key: SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: MAIL_FROM_NAME
+        value: Xeroyo AI
+      - key: AI_BASE_URL
+        sync: false
+      - key: AI_API_KEY
+        sync: false
+      - key: AI_MODEL
+        sync: false
+      - key: AI_VISION_MODEL
+        sync: false
+      - key: POLLINATIONS_KEY
+        sync: false
+      - key: AI_PUBLIC
+        value: "0"

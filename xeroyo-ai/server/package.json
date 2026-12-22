@@ -1,0 +1,19 @@
+{
+  "name": "xeroyo-server",
+  "version": "1.0.0",
+  "description": "Xeroyo AI server: accounts, live chat sync, password-reset email and the shared AI brain.",
+  "private": true,
+  "type": "module",
+  "main": "index.js",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node index.js",
+    "test": "node --test --test-concurrency=1 \"test/*.test.js\" \"email/*.test.js\""
+  },
+  "dependencies": {
+    "nodemailer": "^10.6.10",
+    "pg": "^8.13.0"
+  }
+}

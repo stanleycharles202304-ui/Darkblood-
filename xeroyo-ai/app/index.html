@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http://localhost:* http://127.0.0.1:*; media-src 'self' blob:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; frame-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0a0509">
+<meta name="description" content="Xeroyo: a free AI assistant that runs on your own device.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Xeroyo">
+<title>Xeroyo AI</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/xeroyo.svg" type="image/svg+xml">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="account.css">
+</head>
+<body>
+<div class="app" id="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <img src="icons/xeroyo.svg" alt="" class="brand-logo">
+      <div>
+        <div class="brand-name">Xeroyo</div>
+        <div class="brand-sub">Free AI · PC, iPhone &amp; iPad</div>
+      </div>
+    </div>
+    <button class="btn btn-primary btn-block" id="newChatBtn"><i data-icon="plus"></i>New chat</button>
+    <div class="side-label">Chats</div>
+    <nav class="chat-list" id="chatList"></nav>
+    <div class="side-foot">
+      <button class="btn btn-ghost btn-block" id="installBtn" hidden><i data-icon="download"></i>Install app</button>
+      <div id="accountSlot"></div>
+      <button class="btn btn-ghost btn-block" id="settingsBtn"><i data-icon="settings"></i>Settings</button>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+
+  <section class="main">
+    <header class="topbar">
+      <button class="icon-btn only-mobile" id="menuBtn" aria-label="Open chats"><i data-icon="menu"></i></button>
+      <div class="model-pill" id="modelPill" role="button" tabindex="0" title="Change brain">
+        <span class="dot" id="statusDot"></span>
+        <span id="modelName">Asleep</span>
+        <i data-icon="cpu"></i>
+      </div>
+      <div class="grow"></div>
+      <button class="btn btn-primary" id="wakeBtn"><i data-icon="power"></i><span>Wake Xeroyo</span></button>
+      <button class="icon-btn only-mobile" id="newChatTopBtn" aria-label="New chat" title="New chat"><i data-icon="square-pen"></i></button>
+    </header>
+    <div class="progress" id="progress"><div class="progress-bar" id="progressBar"></div></div>
+    <div class="status-line" id="statusLine"></div>
+
+    <div class="scroll" id="scroll">
+      <div class="thread" id="thread"></div>
+      <div class="welcome" id="welcome">
+        <div class="hero-avatar"><img src="icons/xeroyo.svg" alt="Xeroyo"></div>
+        <h1>Hey, I'm <span class="accent">Xeroyo</span>.</h1>
+        <p class="lead">Free on your PC, iPhone and iPad. I chat, write code, design websites, create and read pictures, and read web pages.</p>
+        <div class="cards">
+          <button class="card" data-prompt="Design a beautiful, modern landing page for a coffee shop called Ember. Dark theme, big hero, menu section, reviews and a footer. One HTML file."><i data-icon="palette"></i><b>Design a website</b><span>Get a live preview you can download</span></button>
+          <button class="card" data-prompt="Write a Python script that renames every photo in a folder using the date it was taken. Explain how to run it."><i data-icon="code"></i><b>Write code</b><span>Any language, explained step by step</span></button>
+          <button class="card" data-prompt="Draw a futuristic red sports car driving through a neon city at night, cinematic, ultra detailed" data-mode="image"><i data-icon="wand-sparkles"></i><b>Create a picture</b><span>Describe it, get an image in seconds</span></button>
+          <button class="card" data-action="image"><i data-icon="image"></i><b>Read a picture</b><span>Attach a photo or screenshot and ask</span></button>
+          <button class="card" data-prompt="Read https://en.wikipedia.org/wiki/Artificial_intelligence and give me the 5 most important points."><i data-icon="globe"></i><b>Read a web page</b><span>Paste any link and ask about it</span></button>
+          <button class="card" data-prompt="Explain how black holes work like I'm 12, with a fun example."><i data-icon="book-open"></i><b>Explain anything</b><span>Simple answers to hard questions</span></button>
+        </div>
+      </div>
+    </div>
+
+    <footer class="composer-wrap">
+      <button class="jump-btn" id="jumpBtn" type="button" aria-label="Scroll to the latest message"><i data-icon="arrow-down"></i></button>
+      <div class="composer" id="composer">
+        <div class="attachments" id="attachments"></div>
+        <textarea id="input" rows="1" placeholder="Message Xeroyo…" aria-label="Message" autocapitalize="sentences"></textarea>
+        <div class="composer-row">
+          <button class="icon-btn" id="attachBtn" title="Attach pictures" aria-label="Attach pictures"><i data-icon="paperclip"></i></button>
+          <button class="icon-btn" id="imageBtn" title="Create a picture" aria-label="Create a picture mode"><i data-icon="wand-sparkles"></i></button>
+          <button class="icon-btn" id="micBtn" title="Talk instead of typing" aria-label="Voice input"><i data-icon="mic"></i></button>
+          <span class="hint" id="hint">Enter to send · Shift+Enter for a new line</span>
+          <div class="grow"></div>
+          <button class="send-btn" id="sendBtn" aria-label="Send"><i data-icon="arrow-up"></i></button>
+          <button class="send-btn stop" id="stopBtn" aria-label="Stop" hidden><i data-icon="square"></i></button>
+        </div>
+      </div>
+      <input type="file" id="fileInput" accept="image/*" multiple hidden>
+      <div class="fineprint">Xeroyo can make mistakes. Check important info.</div>
+    </footer>
+    <div class="drop-overlay" id="dropOverlay"><i data-icon="image"></i>Drop pictures to attach</div>
+  </section>
+
+  <aside class="preview" id="preview" hidden>
+    <div class="preview-bar">
+      <i data-icon="eye"></i><b>Live preview</b>
+      <div class="grow"></div>
+      <button class="icon-btn" id="previewDownload" title="Download HTML" aria-label="Download HTML"><i data-icon="download"></i></button>
+      <button class="icon-btn" id="previewClose" title="Close" aria-label="Close preview"><i data-icon="x"></i></button>
+    </div>
+    <iframe id="previewFrame" sandbox="allow-scripts allow-forms allow-modals" referrerpolicy="no-referrer" title="Design preview"></iframe>
+  </aside>
+</div>
+
+<dialog class="modal" id="settings">
+  <form method="dialog" class="modal-body" id="settingsForm">
+    <div class="modal-head">
+      <h2><i data-icon="settings"></i>Settings</h2>
+      <button class="icon-btn" value="cancel" aria-label="Close"><i data-icon="x"></i></button>
+    </div>
+
+    <label class="field-label">Brain</label>
+    <div class="seg seg-4" id="engineSeg">
+      <label><input type="radio" name="engine" value="cloud"><span><i data-icon="sparkles"></i>Xeroyo Cloud</span></label>
+      <label><input type="radio" name="engine" value="webllm"><span><i data-icon="zap"></i>On device</span></label>
+      <label><input type="radio" name="engine" value="online"><span><i data-icon="globe"></i>Free online</span></label>
+      <label><input type="radio" name="engine" value="ollama"><span><i data-icon="cpu"></i>Ollama</span></label>
+    </div>
+
+    <div id="cloudFields">
+      <p class="help" id="cloudHelp"></p>
+    </div>
+
+    <div id="onlineFields">
+      <p class="help">Works on every iPhone, iPad and PC, with nothing to download. Xeroyo tries your Xeroyo server first (if you have one), then free services one after another, so there's no waiting. Leave the address empty for automatic, or use any OpenAI-compatible service, such as OpenRouter or Groq.</p>
+      <label class="field-label" for="onlineUrl">Service address</label>
+      <input id="onlineUrl" placeholder="Automatic (free services)" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <label class="field-label" for="onlineModel">Model</label>
+      <input id="onlineModel" placeholder="Automatic" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <label class="field-label" for="onlineKey">API key (optional)</label>
+      <input id="onlineKey" type="password" autocomplete="off" placeholder="Optional: your Pollinations or service key">
+    </div>
+
+    <div id="webllmFields">
+      <label class="field-label" for="textModel">Model for chat, code and design</label>
+      <select id="textModel"></select>
+      <label class="field-label" for="visionModel">Model for pictures</label>
+      <select id="visionModel"></select>
+      <p class="help" id="gpuHelp"></p>
+    </div>
+
+    <div id="ollamaFields">
+      <label class="field-label" for="ollamaUrl">Ollama address</label>
+      <input id="ollamaUrl" placeholder="http://localhost:11434">
+      <label class="field-label" for="ollamaModel">Chat model</label>
+      <input id="ollamaModel" placeholder="qwen3:8b" list="ollamaModels">
+      <label class="field-label" for="ollamaVision">Picture model</label>
+      <input id="ollamaVision" placeholder="llama3.2-vision" list="ollamaModels">
+      <datalist id="ollamaModels"></datalist>
+      <p class="help">Install Ollama from ollama.com, then run <code>ollama pull qwen3:8b</code> and <code>ollama pull llama3.2-vision</code>.</p>
+    </div>
+
+    <label class="field-label" for="persona">Personality</label>
+    <textarea id="persona" rows="5"></textarea>
+
+    <label class="field-label">Picture maker</label>
+    <div class="seg seg-3" id="imageSeg">
+      <label><input type="radio" name="imageEngine" value="pollinations"><span><i data-icon="sparkles"></i>Free online</span></label>
+      <label><input type="radio" name="imageEngine" value="sdwebui"><span><i data-icon="cpu"></i>On my PC</span></label>
+      <label><input type="radio" name="imageEngine" value="off"><span><i data-icon="x"></i>Off</span></label>
+    </div>
+    <div id="sdFields">
+      <label class="field-label" for="sdUrl">Stable Diffusion WebUI / Forge address</label>
+      <input id="sdUrl" placeholder="http://127.0.0.1:7860">
+      <p class="help">Start it with <code>--api --cors-allow-origins=*</code>. Pictures are made fully on your PC.</p>
+    </div>
+    <p class="help" id="pollHelp">Made by Xeroyo Cloud when you have a server, otherwise by the free Pollinations service (FLUX model). Your picture description is sent to it.</p>
+    <label class="field-label" for="imageSize">Picture shape</label>
+    <select id="imageSize">
+      <option value="1024x1024">Square (1024 × 1024)</option>
+      <option value="768x1344">Portrait / phone wallpaper (768 × 1344)</option>
+      <option value="1344x768">Landscape / desktop wallpaper (1344 × 768)</option>
+    </select>
+
+
+    <div class="modal-actions">
+      <button class="btn btn-ghost" type="button" id="resetPersona">Reset personality</button>
+      <div class="grow"></div>
+      <button class="btn btn-primary" value="save" id="saveSettings"><i data-icon="check"></i>Save</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status"></div>
+<script src="config.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

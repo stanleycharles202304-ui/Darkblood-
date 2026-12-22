@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preview</title>
+<style>body{margin:0;font:14px system-ui,sans-serif;color:#888;display:grid;place-items:center;height:100vh}</style>
+</head>
+<body>
+Loading preview…
+<script>
+// Runs inside a sandboxed iframe (no access to Xeroyo's storage or chats).
+// It replaces itself with the HTML design the parent window sends.
+window.addEventListener("message", function (e) {
+  if (e.source !== window.parent || !e.data || e.data.type !== "xeroyo-preview") return;
+  document.open();
+  document.write(String(e.data.html));
+  document.close();
+});
+</script>
+</body>
+</html>
