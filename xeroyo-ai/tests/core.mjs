@@ -26,10 +26,14 @@ console.log("One-byte streaming splits and final lines passed.");
 const worker=readFileSync(root+'app/sw.js','utf8');
 for(const file of readdirSync(root+'app').filter(f=>f.endsWith('.js')&&f!=='sw.js'))assert.ok(worker.includes('"'+file+'"'),file);
 console.log("Offline file list is complete.");
+// The Windows app serves only the file types it knows, so a new kind of picture would stay invisible there.
+const served=readFileSync(root+'desktop/main.js','utf8').match(/const types=\{(.+?)\}/)[1];
+for(const file of readdirSync(root+'app',{recursive:true,withFileTypes:true}).filter(f=>f.isFile()))assert.ok(served.includes('"'+file.name.slice(file.name.lastIndexOf('.'))+'"'),file.name);
+console.log("The Windows app can serve every file.");
 for(const dir of ['ios-app','desktop']){
  const pkg=JSON.parse(readFileSync(root+dir+'/package.json'));
  const lock=JSON.parse(readFileSync(root+dir+'/package-lock.json'));
- assert.equal(pkg.version,'3.1.2');assert.equal(pkg.version,lock.version);assert.equal(lock.packages[''].version,pkg.version);
+ assert.equal(pkg.version,'3.2.0');assert.equal(pkg.version,lock.version);assert.equal(lock.packages[''].version,pkg.version);
 }
 const html=readFileSync(root+'app/index.html','utf8');
 const names=[...html.matchAll(/\sid="([^"]+)"/g)].map(m=>m[1]);assert.equal(new Set(names).size,names.length);

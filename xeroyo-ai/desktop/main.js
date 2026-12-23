@@ -23,7 +23,7 @@ const FIRST = app.requestSingleInstanceLock();
 if (!FIRST) app.quit();
 
 function serveApp() {
-  const types={".woff2":"font/woff2",".wasm":"application/wasm",".jpg":"image/jpeg",".js":"text/javascript",".mjs":"text/javascript",".css":"text/css",".html":"text/html",".svg":"image/svg+xml",".png":"image/png",".webmanifest":"application/manifest+json",".json":"application/json",".txt":"text/plain",".md":"text/plain"};
+  const types={".woff2":"font/woff2",".webp":"image/webp",".jpg":"image/jpeg",".js":"text/javascript",".mjs":"text/javascript",".css":"text/css",".html":"text/html",".svg":"image/svg+xml",".png":"image/png",".webmanifest":"application/manifest+json",".json":"application/json",".txt":"text/plain",".md":"text/plain"};
   protocol.handle("app", async req=>{
     try{
       if(!fromApp(req.url))throw Error();
@@ -61,7 +61,7 @@ ipcMain.handle("xeroyo:web-search",async(e,q)=>{
 function createWindow() {
   const win = new BrowserWindow({
     width: 1320, height: 860, minWidth: 380, minHeight: 560,
-    backgroundColor: "#0d0e13",
+    backgroundColor: "#0f1315",
     title: "Xeroyo AI",
     icon: path.join(APP_DIR, "icons", "icon-512.png"),
     autoHideMenuBar: true,

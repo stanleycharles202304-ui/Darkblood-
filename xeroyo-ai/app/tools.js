@@ -68,7 +68,7 @@ export function abilities({signal,desktop,step,source,web=true,picture}){
     }
   });
   if(picture)list.push({
-    name:"create_picture",description:"Make a picture and show it to the user. Use it when they ask for a picture, drawing, logo or photo, or want to change the last one.",
+    name:"create_picture",description:"Make a picture and show it to the user. Use it only when they ask for a picture, drawing, logo, wallpaper or photo, or want to change the last one. Never use it for a game, app, website, tool or other code: write that instead.",
     parameters:spec({prompt:text("One paragraph in English naming every person, animal, object, colour, number, place and style the user asked for. Put the most easily forgotten subject first and say that all of them are clearly visible.")}),
     run:({prompt})=>picture(String(prompt||"").slice(0,900))
   });

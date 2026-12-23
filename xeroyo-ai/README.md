@@ -1,13 +1,13 @@
-# Xeroyo AI 3.1.2
+# Xeroyo AI 3.2.0
 
-This update is based on the existing Darkblood- project. The shared interface and AI features live in app. Windows uses desktop, iPhone and iPad use ios-app, and shared accounts use server. Nothing was published to GitHub. The downloads are unsigned test builds.
+This update is based on the existing Darkblood- project. The shared interface and AI features live in app. Windows uses desktop, iPhone and iPad use ios-app, and shared accounts use server. The downloads are unsigned test builds.
 
 ## Before installing
 
 Extract the downloaded ZIP once. Before updating, open **Account → Export encrypted backup** on the device with your existing chats. Keep the file, original username and password safe. Keep the old installation until the history has been checked on the new one.
 
-- **Windows 10 or 11 x64**. Close Xeroyo and run Xeroyo-AI-3.1.2-Windows-x64-Setup.exe. The installer adds a desktop shortcut and a Start menu item for your user. No developer tools are required to run the installed app. Windows may flag an unsigned installer.
-- **iPhone or iPad**. Use Xeroyo-AI-3.1.2-iOS-unsigned.ipa with Sideloadly on your PC and your authorized signing setup. The native shell is arm64, minimum iOS 16. Build 312 uses ai.xeroyo.app before signing. Changes to the signing identity or bundle identifier may create a separate data container. Some native splash or icon artwork can come from the older compiled asset catalog.
+- **Windows 10 or 11 x64**. Close Xeroyo and run Xeroyo-AI-3.2.0-Windows-x64-Setup.exe. The installer adds a desktop shortcut and a Start menu item for your user. No developer tools are required to run the installed app. Windows may flag an unsigned installer.
+- **iPhone or iPad**. Use Xeroyo-AI-3.2.0-iOS-unsigned.ipa with Sideloadly on your PC and your authorized signing setup. The native shell is arm64, minimum iOS 16. Build 320 uses ai.xeroyo.app before signing. Changes to the signing identity or bundle identifier may create a separate data container. Some native splash or icon artwork can come from the older compiled asset catalog.
 - **Source**. The root CHECKSUMS.txt lists SHA-256 hashes for the unpacked Windows and iOS installers.
 
 ## Accounts and backups
@@ -24,11 +24,13 @@ Extract the downloaded ZIP once. Before updating, open **Account → Export encr
 
 ## Using the app
 
-- **Local chat and code** use downloadable models. There is no subscription, payment flow or per-message quota in Xeroyo. The compact CPU models for conversation and coding download separately, approximately 491 MB each on first use. Use Wi-Fi. A saved compact model can reopen on the same installation even after sign-out. Downloads save progress in 8 MiB blocks and can resume if the host accepts byte-range requests. If the app closes, reopen it and retry the request. Model files are separate from account backups. The compact model prioritizes compatibility. Complex tasks can exceed its ability. In Settings choose larger models for compatible GPUs. A download can recur if the device clears its cache. Some devices cannot load larger models or local vision.
-- **Code** accepts source files, highlights replies and offers Save project ZIP for fenced code. The ZIP includes a guide and files with standard names. Review imports, dependencies, file names and safety before running anything. **Run** or **Preview** on an HTML block opens the page and runs its JavaScript. HTML, CSS and JavaScript in separate blocks of one answer are combined. The page runs in an isolated frame with no network, no pop-ups and no access to your chats or files, so libraries and pictures from other sites do not load. Saved data such as a high score lasts until the preview closes. In a browser, Run needs a connection to the site that hosts the app. The Windows and iPhone apps can run pages offline. The assistant can explain build steps but cannot run a Windows or iOS compiler inside chat. Plain calculations such as 12.5% of 800 work offline without a model download.
-- **Search** automatically looks up public questions and reads up to three public HTTPS links. Desktop search uses Electron’s main process. Mobile search uses Jina Reader and FreeSerp. Other sources include DuckDuckGo, Wikipedia, Hacker News and Stack Overflow. Keywords or public links can leave your device. Avoid entering confidential information. Some pages block access. Inspect the source links, especially for time-sensitive information. A fallback answer is labeled when a search fails.
-- **Images** use an external service by default. Pollinations receives prompts and can rate-limit or watermark pictures. A configured Stable Diffusion WebUI server is an alternative. **Make a clip** creates a silent slideshow from up to six photos or saved images, with an optional caption. The device must support canvas recording and a compatible MP4 or WebM encoder. Speech and sharing depend on platform support and permissions.
-- **Optional connections** include an Ollama server or an OpenAI-compatible online service. Online services receive the messages and attachments sent to them and can charge fees or enforce limits. Leave Local selected to avoid a paid model service. Online API keys stay in memory for the session. Device localhost means the current device.
+- **Nothing to download or set up.** Create an account and type. Answers come from large AI models that Kilo Gateway offers free without a key, with OVHcloud as a backup. If one model is busy, the next is tried at once. There is no subscription or key in Xeroyo, but the free services have their own limits per internet address, require users to be 18 or over, and some of them keep messages to improve their models. Every answer needs a connection. Plain sums such as 12.5% of 800 are worked out on the device.
+- **Live steps.** While Xeroyo works it shows what it is doing and for how long. Afterwards the answer says "Worked for 12s"; tap it for the steps.
+- **Tools.** The AI decides by itself when to search the web, read pages, check the weather, make a picture or open a screen of the app. Web facts carry numbered links to their sources. Searches use FreeSerp, Wikipedia and Jina Reader; the Windows app reads pages directly. Messages that contain private details are not searched. Turn searching off in Settings.
+- **Code.** Attach source files or ask for a program. A web page, game or tool comes as one complete file. Xeroyo runs it in a hidden isolated frame before it says that it is finished, and has the AI repair errors, up to twice. **Run** opens it: no network, no pop-ups and no access to your chats or files. High scores last until the preview closes. **Save project ZIP** exports the code. Code in other languages is not run, so test it yourself. In a browser, Run needs a connection to the site that hosts the app.
+- **Pictures.** Xeroyo plans the picture, paints it with Pollinations, looks at the result and paints once more if something you asked for is missing. The free service makes about one picture every 45 seconds per connection, so Xeroyo sometimes waits with a countdown. **Make a clip** creates a silent slideshow from up to six pictures.
+- **Voice calls.** Tap the sound-wave button next to the message box, then talk. Answers are spoken with the device's own voice and saved in the chat. Talk or tap the light to interrupt. On iPhone and iPad, Apple's recognizer turns speech into text. On Windows, short recordings go to Kilo and NVIDIA, who may keep them; Xeroyo asks before the first call. English works best there.
+- **Settings** hold Smart or Fast mode, answer length, web search, your own instructions, picture shape, voice and deleting all chats. If you cannot find something, ask Xeroyo where it is.
 - **Updates** check public GitHub releases. Installation is manual. The app cannot update the phone or PC operating system.
 
 ## Development and testing
@@ -48,12 +50,12 @@ python tests/run-browser-tests.py
 python tests/recovery.py
 node tests/extended.cjs
 node tests/regressions.cjs
+node tests/smart.cjs
 node tests/preview.cjs
-# Optional local inference test with the pinned 491400032-byte Qwen chat GGUF
-XEROYO_GGUF=/path/to/chat.gguf node tests/restart.cjs
+node tests/call.cjs
 ```
 
-Set XEROYO_CHROME if you already have a compatible Chromium executable. Leave ports 8712, 8755, 8756, 8757, 8758 and 8787 free. The interface suite uses mocked providers. The two-client test uses a real local account server, test mail transport and a stubbed reply. Device tests do not send mail.
+`PART=1/3 node tests/preview.cjs` runs every third check, so preview.cjs and call.cjs can be split over several terminals. Set XEROYO_CHROME if you already have a compatible Chromium executable. Leave ports 8712, 8755, 8756, 8757, 8758, 8778 to 8787 free. The interface suite uses mocked providers. The two-client test uses a real local account server, test mail transport and a stubbed reply. Device tests do not send mail.
 
 To build a fresh shell with the original tools, run npm ci then npm run dist inside desktop on Windows, or npm ci then npm run sync inside ios-app on a Mac with Xcode. The included .github/workflows/xeroyo-apps.yml defines native build and packaging steps. Keep .github at the repository root. Review workflows before running them. The manual web workflow publishes the app folder only.
 

@@ -58,7 +58,7 @@ export async function makePicture(request,{prompt,previous,size,signal,step,onDr
     try{next=await paint(words.slice(0,1100),{size,signal,line});}
     catch(e){signal.throwIfAborted();line(round?"Kept the first picture":"The picture didn’t work");if(image)return {image,missing};throw e;}
     line(round?"Painted it again":"Painted the picture");
-    image={...next,prompt:request.slice(0,300)};
+    image={...next,prompt:request.slice(0,300),plan:prompt};
     onDraft(image);
     const check=step("Checking that everything is there");
     const seen=await quick([{role:"user",content:[{type:"text",text:"The user asked for this picture: “"+request.slice(0,600)+"”. Look at the picture. Are the main subjects they asked for all visible? Ignore small differences in style, pose or background. Reply with exactly OK if they are. Otherwise reply with only a short list, in the same words, of the subjects that are missing."},{type:"image_url",image_url:{url:next.url}}]}],signal,25000,true);

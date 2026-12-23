@@ -32,7 +32,7 @@ with verified(sys.argv[2],'e3d546f619e6388a29f89ad808ce82e492e989bb9e82303a38f5a
     base=zipfile.ZipFile(BytesIO(outer.read('Xeroyo-AI-iOS.ipa')))
     assert not any('_CodeSignature/' in n for n in base.namelist())
     prefix='Payload/App.app/'
-    output=stage/'Xeroyo-AI-3.1.2-iOS-unsigned.ipa'
+    output=stage/'Xeroyo-AI-3.2.0-iOS-unsigned.ipa'
     with zipfile.ZipFile(output,'w',compression=zipfile.ZIP_DEFLATED) as out:
         for original in base.infolist():
             name=original.filename
@@ -43,18 +43,18 @@ with verified(sys.argv[2],'e3d546f619e6388a29f89ad808ce82e492e989bb9e82303a38f5a
             if name==prefix+'Info.plist':
                 meta=plistlib.loads(data)
                 assert meta['CFBundleIdentifier']=='ai.xeroyo.app'
-                meta.update(CFBundleShortVersionString='3.1.2',CFBundleVersion='312',
+                meta.update(CFBundleShortVersionString='3.2.0',CFBundleVersion='320',
                     NSMicrophoneUsageDescription='Xeroyo uses the microphone while you use the mic button or a voice call.',
                     NSSpeechRecognitionUsageDescription='Xeroyo turns your voice into text when you use the mic button or a voice call.')
                 data=plistlib.dumps(meta,fmt=plistlib.FMT_BINARY)
             elif name==prefix+'capacitor.config.json':
                 cfg=json.loads(data)
-                cfg['backgroundColor']=cfg['ios']['backgroundColor']='#0d0e13'
+                cfg['backgroundColor']=cfg['ios']['backgroundColor']='#0f1315'
                 data=json.dumps(cfg).encode()
             out.writestr(copy(original),data)
         for f in sorted((dest/'app').rglob('*')):
             if not f.is_file():continue
-            entry=zipfile.ZipInfo(prefix+'public/'+f.relative_to(dest/'app').as_posix(),(2026,12,21,0,0,0))
+            entry=zipfile.ZipInfo(prefix+'public/'+f.relative_to(dest/'app').as_posix(),(2026,12,23,0,0,0))
             entry.external_attr=0o100644 << 16
             entry.create_system=3
             out.writestr(entry,f.read_bytes(),compress_type=zipfile.ZIP_DEFLATED)
