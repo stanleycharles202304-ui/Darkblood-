@@ -81,6 +81,9 @@ export function dropBackground(c,{fill="",strength=50,x,y}={}){
   else edge.push(clamp(Math.floor(y*H),0,H-1)*W+clamp(Math.floor(x*W),0,W-1));
   // The colours along the edge. Up to four are kept, so a soft shadow or gradient counts too.
   const tones=[];let left=edge.filter(i=>d[i*4+3]>20);
+  if(fill&&x===undefined&&left.length<edge.length*.5){ // cut out earlier: only put the colour behind it
+    g.globalCompositeOperation="destination-over";g.fillStyle=fill;g.fillRect(0,0,W,H);return n;
+  }
   if(!left.length&&x===undefined)throw new Error("The background of this picture is already see-through.");
   const all=left.length;
   while(left.length>all*.04&&tones.length<4){

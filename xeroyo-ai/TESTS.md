@@ -40,3 +40,5 @@ The Windows setup archive was extracted and checked against the staged files. Th
 ## Outstanding real-device checks
 
 Test Windows installation, Sideloadly signing, physical iPhone memory and keyboard behavior, microphone access, voice calls with real voices and loudspeakers, and the limits of the free AI services on a home connection. The shared server has no hosted address in the builds. Real email delivery and public synchronization remain unverified. No user credentials are included in the release.
+
+`node tests/feature-files.cjs` checks attachments, videos, sound, links, picture edits, screen help and meeting notes with the sample files in tests/files. Services are stubbed.

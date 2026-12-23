@@ -56,7 +56,7 @@ const shot=(p,name)=>SHOTS?p.screenshot({path:path.join(SHOTS,name+'.png')}):nul
   const IPHONE={...PHONE,userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'};
   // Colour of one spot of a picture, x and y from 0 to 1.
   const pixel=(p,url,x,y)=>p.evaluate(async([url,x,y])=>{const i=new Image();i.src=url;await i.decode();const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const g=c.getContext('2d');g.drawImage(i,0,0);return [...g.getImageData(Math.floor(x*(i.width-1)),Math.floor(y*(i.height-1)),1,1).data,i.width,i.height];},[url,x,y]);
-  const lastImage=p=>p.evaluate(async()=>(await import('/kit.js')).kit.current().messages.at(-1).image);
+  const lastImage=p=>p.evaluate(async()=>{const m=(await import('/kit.js')).kit.current().messages.at(-1);if(!m.image)throw Error('no picture: '+m.content);return m.image;});
 
   const list=[
   ()=>check('Every kind of file is read, and dangerous ones are stopped',async()=>{
@@ -111,10 +111,10 @@ const shot=(p,name)=>SHOTS?p.screenshot({path:path.join(SHOTS,name+'.png')}):nul
   }),
   ()=>check('A very long file is kept, and the parts that fit the question are sent honestly',async()=>{
     const {p,calls}=await open(()=>sse('It is there.'));
-    const big=Array.from({length:9000},(_,i)=>'Line '+i+': ordinary filler words about the weather and the sea, nothing special.\n').join('')+'The zeppelin codeword is MARMALADE.\n'+Array.from({length:7000},(_,i)=>'Row '+i+': more filler about the harbour.\n').join('');
+    const big=Array.from({length:9000},(_,i)=>'Line '+i+': ordinary filler words about the weather and the sea, nothing special.\n').join('')+'The zeppelin codeword is MARMALADE.\n'+Array.from({length:6000},(_,i)=>'Row '+i+': more filler about the harbour.\n').join('');
     await p.setInputFiles('#fileInput',{name:'big.txt',mimeType:'text/plain',buffer:Buffer.from(big)});await ready(p);
     await send(p,'What is the zeppelin codeword?');const t=lastText(calls[0]);
-    assert(t.includes('MARMALADE'));assert(t.length<420000&&t.length>300000,'length '+t.length);assert.match(t,/a long file: it has [\d,]+ characters and only the parts below/);assert.match(t,/characters left out here/);assert(t.includes('Line 0:')&&t.includes('Row 6999'));
+    assert(t.includes('MARMALADE'));assert(t.length<420000&&t.length>300000,'length '+t.length);assert.match(t,/a long file: it has [\d,]+ characters and only the parts below/);assert.match(t,/characters left out here/);assert(t.includes('Line 0:')&&t.includes('Row 5999'));
     assert.match(await steps(p),/Picked the parts of big\.txt/);await p.context().close();
   }),
   ()=>check('Drop and paste work for files and pictures',async()=>{

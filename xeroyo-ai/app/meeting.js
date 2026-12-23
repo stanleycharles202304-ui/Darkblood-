@@ -122,6 +122,7 @@ export function openMeeting(){
   view.el.addEventListener("close",()=>view.el.remove());view.open();
 }
 hooks.stop.push(()=>{if(run)end(run);});
-addEventListener("beforeunload",e=>{if(run)e.preventDefault();});
+// A browser asks before it closes. The Windows app would just refuse to close, and the text is saved anyway.
+addEventListener("beforeunload",e=>{if(run&&!kit.desktop)e.preventDefault();});
 const entry={id:"meeting",icon:"mic",title:"Meeting notes",text:"Record or use a recording: summary, decisions, tasks",run:openMeeting};
 hooks.plus.push(entry);hooks.features.push({...entry,group:"Files and links"});

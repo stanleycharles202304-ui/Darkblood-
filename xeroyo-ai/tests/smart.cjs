@@ -194,7 +194,7 @@ async function check(name,run){
   }),
   ()=>check('The + menu and Explore open and close',async()=>{
     const {p}=await open(()=>sse('Hi!'));
-    await p.click('#attachBtn');assert.match(await p.innerText('#plusMenu'),/Photos and files/);await p.keyboard.press('Escape');assert.equal(await p.locator('#plusMenu').count(),0);
+    await p.click('#attachBtn');assert.match(await p.innerText('#plusMenu'),/Photos and videos[\s\S]*Files/);await p.keyboard.press('Escape');assert.equal(await p.locator('#plusMenu').count(),0);
     await p.click('#exploreBtn');await p.waitForSelector('#explore[open]');await p.keyboard.press('Escape');await p.waitForSelector('#explore',{state:'hidden'});await p.context().close();
   }),
   ()=>check('Two open windows keep each other’s messages',async()=>{
