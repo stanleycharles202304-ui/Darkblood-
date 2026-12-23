@@ -11,3 +11,8 @@ import "./care.js";
 import "./memory.js";
 import "./think.js";
 import "./lang.js";
+import "./chats.js";
+import "./projects.js";
+import "./messages.js";
+import "./share.js";
+import "./shortcuts.js";

@@ -28,6 +28,7 @@
 <link rel="stylesheet" href="brain.css">
 <link rel="stylesheet" href="lang.css">
 <link rel="stylesheet" href="accounts.css">
+<link rel="stylesheet" href="chats.css">
 </head>
 <body>
 <div id="splash"><span class="logo intro" aria-hidden="true"><i></i></span><p id="opening" role="status">Opening Xeroyo…</p></div>
@@ -77,7 +78,6 @@
     <button class="btn btn-ghost btn-block" id="exploreBtn"><i data-icon="sparkles"></i>Explore</button>
     <button class="btn btn-ghost btn-block" id="picturesBtn"><i data-icon="images"></i>Pictures</button>
     <button class="btn btn-ghost btn-block" id="clipsBtn"><i data-icon="video"></i>Make a clip</button>
-    <div class="side-label">Recent</div>
     <nav class="chat-list" id="chatList" aria-label="Chats"></nav>
     <div class="side-foot">
       <button class="btn btn-ghost btn-block" id="installBtn" hidden><i data-icon="download"></i>Install app</button>
@@ -98,6 +98,8 @@
     </header>
     <div id="moreMenu" class="pop" hidden>
       <button id="quickNew"><i data-icon="square-pen"></i>New chat</button>
+      <button id="quickShare"><i data-icon="share-2"></i>Share this chat</button>
+      <button id="quickKeys"><i data-icon="keyboard"></i>Keyboard shortcuts</button>
       <button id="quickClip"><i data-icon="video"></i>Make a clip</button>
       <button id="quickPrefs"><i data-icon="settings"></i>Settings</button>
       <button id="quickIdentity"><i data-icon="user"></i>Account</button>
@@ -119,6 +121,7 @@
       </div>
 
     <footer class="composer-wrap" id="composeWrap">
+      <button class="to-latest" id="toLatest" type="button" aria-label="Go to the newest message"><i data-icon="arrow-down"></i></button>
       <div class="composer" id="composer">
         <div class="attachments" id="attachments"></div>
         <textarea id="input" rows="1" placeholder="Message Xeroyo…" aria-label="Message"></textarea>

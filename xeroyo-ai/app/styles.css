@@ -272,10 +272,6 @@ input[type=checkbox]:not(.switch):checked:before{content:"";width:14px;height:14
 .chat-item .title{flex:auto}
 .chat-item>.icon{width:16px;height:16px;color:var(--muted)}
 .chat-item.active>.icon{color:var(--accent)}
-.chat-item .del{display:grid;place-items:center;width:32px;flex:none;opacity:0;color:var(--muted);border-radius:var(--r-s);height:32px;margin-left:-6px}
-.chat-item .del .icon{width:16px;height:16px}
-.chat-item:hover .del,.chat-item:focus-within .del{opacity:1}
-.chat-item .del:hover{color:var(--bad);background:var(--bad-tint)}
 .side-foot{flex-direction:column;gap:2px;margin-top:auto;border-top:1px solid var(--line);padding-top:8px}
 .profile-btn{width:100%;padding:7px 8px}
 .profile-btn:hover{background:var(--hover)}
@@ -642,7 +638,6 @@ math{font-size:1.12em}
   .btn,.sidebar .btn,.filter,.model-pill,.get-project,.chat-item,#modeBadge,.chip,.file-chip,.code-head button,.tabs button,.work summary,.work.finished summary,.seg span,.text-btn{min-height:44px}
   .sidebar .btn,.chat-item{font-size:.9688rem}
   .filter input{min-height:42px}
-  .chat-item .del{opacity:1;width:44px;height:44px}
   .code-head{min-height:52px}
   .code-head button{min-width:44px}
   #reveal{margin-right:-12px}

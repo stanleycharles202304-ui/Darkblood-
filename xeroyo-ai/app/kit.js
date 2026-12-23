@@ -12,13 +12,17 @@ export const hooks={
   files:[],        // {match(file),read(file,{progress,signal}) => {text,images?,kind,detail,note,code}}: more kinds of attachments
   direct:[],       // async ({chat,userMsg,reply,step,signal}) => true: answers without the AI, by filling in reply
   sending:[],      // async (userMsg,chat) => {}: runs before a message is saved and answered
+  finishing:[],    // (reply,{chat,userMsg}) => {}: runs when an answer has ended, before it is drawn for the last time and saved
   answered:[],     // (reply,{chat,userMsg}) => {}: runs when an answer is complete (not when it failed)
   synced:[],       // (ids) => {}: another window or device changed something, for example ids "chat/…", "set/style", "data/folders"
+  fresh:[],        // (chat) => {}: a new, empty chat was opened
+  home:[],         // (home) => {}: the start screen was drawn (home is false when a conversation is open)
   start:[],        // () => {}: someone signed in
   stop:[],         // () => {}: they signed out
 };
 // app.js fills in the rest: state(), settings, chats(), current(), busy(), persist(), renderAll(), newChat(), openChat(id),
-// tray (attachments), choose(accept), editPicture(url,done), send(text,extra), fillPrompt(text), saveBlob(blob,name), renderMarkdown(text), openPreview(html), closeNav(), ask(title,detail,yes), toast(text,ms).
+// tray (attachments), choose(accept), editPicture(url,done), send(text,extra), fillPrompt(text), saveBlob(blob,name), renderMarkdown(text), openPreview(html), closeNav(), ask(title,detail,yes),
+// toast(text,ms,{label,run}) with a button such as Undo, menu(at,items) from menu.js, readAloud(text), stopReading().
 export const kit={
   $:id=>document.getElementById(id),
   escape:s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])),
