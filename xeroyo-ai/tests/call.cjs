@@ -14,8 +14,9 @@ const phone={isMobile:true,hasTouch:true,deviceScaleFactor:2,userAgent:'Mozilla/
 let failed=0,browser;
 // PART=1/2 runs every second check, so the suite can be split over several processes.
 const [part,parts]=(process.env.PART||'1/1').split('/').map(Number);let turn=0;
+const only=(process.env.ONLY||'').toLowerCase(); // ONLY=cough runs the checks with that word in their name
 async function check(name,run){
-  if(turn++%parts!==part-1&&!name.startsWith('No page errors'))return;
+  if(!name.startsWith('No page errors')&&(turn++%parts!==part-1||only&&!name.toLowerCase().includes(only)))return;
   try{await run();console.log('PASS',name);}
   catch(e){failed++;console.log('FAIL',name,'\n    ',String(e.message).slice(0,600),e.stack?.split('\n').find(x=>x.includes('call.cjs')));}
 }

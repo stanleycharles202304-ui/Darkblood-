@@ -95,7 +95,9 @@ export class Ear{
       // While the app talks, its own voice can reach the microphone: the user has to be clearly louder.
       const gate=speaking?Math.max(quiet*1.4,this.echo*1.8):quiet;
       if(speaking){
-        this.echo=Math.max(this.echo*.997,settling||level<gate?level:0);
+        // Its loudness is learned at once in the first moments, then only slowly: a voice that swells
+        // softly would otherwise be taken for the echo and could never interrupt.
+        this.echo=settling?Math.max(this.echo,level):level>this.echo&&level<gate?this.echo+(level-this.echo)*.03:this.echo*.997;
         if(settling){this.score=0;return "";}
       }else this.floor+=(level-this.floor)*(level<this.floor?.2:.004);
       this.score=level>gate?this.score+1:Math.max(0,this.score-1);
