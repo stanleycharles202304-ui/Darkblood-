@@ -93,7 +93,7 @@ input[type=checkbox].switch:checked{background:var(--accent);border-color:var(--
 /* Settings row: words on the left, control on the right */
 .row{display:flex;align-items:center;gap:20px;padding:14px 0;margin:0;font-size:14.5px;min-height:60px}
 .row+.row{border-top:1px solid var(--line)}
-.row>:first-child:not(input,select,button){flex:1 1 auto;min-width:0}
+.row>:first-child:not(input,select,button){flex:1 1 auto;min-width:0;font-weight:560}
 .row>:not(:first-child){flex:none}
 .row :is(strong,b,.row-title){display:block;font-weight:560;color:var(--ink)}
 .row .field-label{margin:0;font-size:14.5px;font-weight:560}
@@ -162,6 +162,7 @@ input[type=checkbox]:not(.switch):checked:before{content:"";width:14px;height:14
 .backup-hint{font-size:13px;line-height:1.5;color:var(--muted);text-align:center;text-wrap:balance}
 .auth-links{display:flex;flex-wrap:wrap;justify-content:center;gap:0 6px;margin-top:4px}
 .restore{font-size:13.5px;min-height:44px;padding:0 8px;color:var(--secondary)}
+.auth-links>#connection{flex-basis:100%}
 .restore .icon{width:17px;height:17px}
 .restore:hover{color:var(--ink)}
 
@@ -536,7 +537,7 @@ pre code{color:#d9dcd8;font-size:13px;line-height:1.7}
 @media(max-width:760px){
   .access{display:block;overscroll-behavior:contain}
   .showcase{position:relative;height:clamp(150px,25dvh,250px);padding:calc(var(--top) + 18px) 22px 0}
-  .showcase:before{background:linear-gradient(0deg,var(--paper),transparent 46%),linear-gradient(180deg,#0b0f10bf,#0b0f108c 62px,transparent 110px),url(icons/sunset.webp) 50% 34%/cover}
+  .showcase:before{background:linear-gradient(0deg,var(--paper),transparent 46%),linear-gradient(90deg,#0b0f10b3,#0b0f1080 38%,transparent 72%),url(icons/lake.webp) 76% 52%/cover}
   .showcase .wordmark{font-size:22px}
   .showcase .wordmark img{width:36px;height:36px}
   .hero-caption{display:none}
