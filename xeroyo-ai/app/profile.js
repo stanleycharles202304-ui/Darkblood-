@@ -223,8 +223,10 @@ export async function portableBackup(state,password){
 export async function openBackup(file,name,password){
   if(!file||file.size>128*1024*1024)throw Error("Choose a valid Xeroyo backup under 128 MB.");
   const id=idFor(name),raw=new Uint8Array(await file.arrayBuffer()),n=raw.indexOf(10);
-  const header=n>0&&n<128?JSON.parse(dec.decode(raw.slice(0,n))):{};
-  if(header.format!=="xeroyo/1"||header.id!==id)throw Error("Enter the username used for this backup.");
+  let header;
+  try{header=JSON.parse(dec.decode(raw.slice(0,n>0&&n<128?n:0)));}catch{}
+  if(header?.format!=="xeroyo/1")throw Error("Choose an encrypted .xeroyo backup exported from Account.");
+  if(header.id!==id)throw Error("Enter the username used for this backup.");
   const r={id,salt:raw.slice(n+1,n+17),iv:raw.slice(n+17,n+29),data:raw.slice(n+29).buffer};
   try{return (await open(r,password)).state;}
   catch{throw Error("Use the password from when this backup was made. A later password change does not update old files.");}

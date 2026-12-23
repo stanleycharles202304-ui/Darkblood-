@@ -47,11 +47,12 @@ npm install --no-save --no-package-lock playwright
 python tests/run-browser-tests.py
 python tests/recovery.py
 node tests/extended.cjs
+node tests/regressions.cjs
 # Optional local inference test with the pinned 491400032-byte Qwen chat GGUF
 XEROYO_GGUF=/path/to/chat.gguf node tests/restart.cjs
 ```
 
-Set XEROYO_CHROME if you already have a compatible Chromium executable. Leave ports 8712, 8755 and 8756 free. The interface suite uses mocked providers. The two-client test uses a real local account server, test mail transport and a stubbed reply. Device tests do not send mail.
+Set XEROYO_CHROME if you already have a compatible Chromium executable. Leave ports 8712, 8755, 8756, 8757 and 8787 free. The interface suite uses mocked providers. The two-client test uses a real local account server, test mail transport and a stubbed reply. Device tests do not send mail.
 
 To build a fresh shell with the original tools, run npm ci then npm run dist inside desktop on Windows, or npm ci then npm run sync inside ios-app on a Mac with Xcode. The included .github/workflows/xeroyo-apps.yml defines native build and packaging steps. Keep .github at the repository root. Review workflows before running them. The manual web workflow publishes the app folder only.
 

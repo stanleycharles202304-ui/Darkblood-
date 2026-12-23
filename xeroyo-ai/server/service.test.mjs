@@ -76,7 +76,8 @@ await test('Mail contains both brand assets and a confirmation link, with no opt
  const link=url+new URL(m.unsubscribe).pathname;
  assert.equal((await fetch(link)).status,200);
  await post('/forgot',{email});const n=inbox.length;
- assert.equal((await fetch(link,{method:"POST"})).status,200);
+ // Browsers send this Origin for the form because the page uses a no-referrer policy.
+ assert.equal((await fetch(link,{method:"POST",headers:{Origin:"null"}})).status,200);
  await post('/forgot',{email});assert.equal(inbox.length,n);
 });
 await test("Unavailable sender reports a generic setup error and generates no mail",async()=>{

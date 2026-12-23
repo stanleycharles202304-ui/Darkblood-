@@ -212,12 +212,14 @@ export function createService({database,secret,deliver,base,extraOrigins=[],now=
    const respond=(code,data)=>{res.writeHead(code,{"Content-Type":"application/json"});res.end(JSON.stringify(data));};
    try{
      const o=req.headers.origin;
-     if(o&&!origins.has(o))fail(403,"Unrecognized app origin.");
-     if(o){res.setHeader("Access-Control-Allow-Origin",o);res.setHeader("Vary","Origin");}
+     const opt=req.url.match(/^\/unsubscribe\/([\w-]{43})$/);
+     // Browsers send "Origin: null" for this page's form because of its no-referrer
+     // policy. The single-use secret in the link authorizes the request instead.
+     if(o&&!opt&&!origins.has(o))fail(403,"Unrecognized app origin.");
+     if(o&&!opt){res.setHeader("Access-Control-Allow-Origin",o);res.setHeader("Vary","Origin");}
      res.setHeader("Access-Control-Allow-Headers","content-type, authorization");
      res.setHeader("Access-Control-Allow-Methods","POST, OPTIONS");
      if(req.method==="OPTIONS"){res.writeHead(204);res.end();return;}
-     const opt=req.url.match(/^\/unsubscribe\/([\w-]{43})$/);
      if(opt){
        const r=one("SELECT uid FROM opts WHERE hash=? AND expires>?",hash(opt[1]),now());
        if(!r)fail(400,"This email preference link has expired.");

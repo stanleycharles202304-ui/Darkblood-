@@ -48,7 +48,7 @@ try:
   data=Path(d.value.path()).read_bytes()
   for value in [key,email,second,first,'123 + 200']:assert value.encode() not in data
   phone.evaluate("Object.defineProperty(navigator,'clipboard',{value:{writeText:async t=>window.copied=t}})")
-  phone.click('#copyBackup')
+  phone.click('#copyBackup');expect(phone.locator('#transferIssue')).to_contain_text('copied')
   text=phone.evaluate("window.copied")
   assert text=='XRYBACKUP1.'+base64.b64encode(data).decode()
   pc.click('#pasteBackup');pc.fill('#pasteValue',text);pc.click('#pasteForm .btn-primary')

@@ -52,8 +52,9 @@ export function calculate(raw){
     let [a,b]=atom();
     while(parts[pos]==="*"||parts[pos]==="/"){
       const op=parts[pos++],[c,d]=atom();ops++;
-      if(!d||!b)return [1n,0n];
-      if(op==="*"){a*=c;b*=d;}else{a*=d;b*=c;}
+      // A zero denominator marks an undefined value. Keep it and finish parsing.
+      if(!d||!b){a=1n;b=0n;}
+      else if(op==="*"){a*=c;b*=d;}else{a*=d;b*=c;}
     }
     return [a,b];
   }

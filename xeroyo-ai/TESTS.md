@@ -23,6 +23,10 @@ The test host supports partial downloads. Another host may return a complete fil
 | Interface | 41 interface checks and 27 additional checks passed, including short mobile layouts, attachments, retry, backup and sync conflicts. The simulated phone accepted three periods with a 440 × 484 viewport. |
 | Other | Platform versions, model definitions, streaming and 24 arithmetic cases passed. The clip editor produced a silent 900 × 900 MP4 in Chromium. External provider responses in interface tests were simulated. |
 
+## Fixes after the first 3.1.2 source release
+
+`tests/regressions.cjs` covers bugs that the earlier suites missed. Each check fails on the original source and passes now: the unsubscribe button in a real browser, provider replies longer than two minutes, text too long for the compact iPhone model, a picture request during a sync, and voice typing while sending. Link punctuation and division by zero are covered in `tests/reasoning.mjs`. `tests/recovery.py` now waits for the copied text instead of reading it too early.
+
 ## Packaging
 
 The Windows setup archive was extracted and checked against the staged files. The app code was smoke tested under headless Linux Electron with a test-only override for the single-instance lock. The iOS archive uses the original arm64 executable and compiled asset catalog. The packaging script checks archive integrity, executable permissions and the bundled web files. These packages are unsigned.

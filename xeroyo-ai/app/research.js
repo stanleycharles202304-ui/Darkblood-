@@ -43,16 +43,29 @@ export const isCoding = text=>codeTerms.test(text)||/\b(?:build|create|make|impl
 const personal=/@|(?:\b(?:api.?key|secret|session|token|private|login|password|sign.in|log.in|address|pin|phone|my account|mi cuenta|contraseña|passcode|ssn|dob|birthday|bank|bearer|authorization|recovery|access key|invite|verification|credential|medical|diagnosis|homework|home address)\b)|(?:\d[ ().+-]*){7,}|[a-z\d_-]{30,}|\b(?:sk-|ghp_|pk_live_)[\w-]+/i;
 const promptOnly=/\b(?:rewrite|reword|write me|translate|write a|compose|draft|my name|i am|i'm|my school|my friend|my family|my dad|my mom|i live|mi casa|my code|i feel|i have|i had|i got|me llamo|traduce|do not search|don't (?:browse|search)|no web|without the web|offline only)\b/i;
 const lookup=/\b(?:search(?: the web)?(?: for)?|google|fact[ -]?check|look (?:it )?up|browse|find sources|find information|verify|latest|current(?:ly)?|right now|today(?:'s)?|tonight|tomorrow|this (?:year|week|month)|yesterday|recent|news|research|newest|new version|released?|price|scores?|standings?|weather|forecast|schedule|updates?|official docs|documentation|sources|when (?:is|did|will|does)|who (?:is|was|won|invented)|where (?:is|was)|how (?:much|many|old|long|tall)|history of|busca|buscar|investiga|clima|precio|cuánto|hoy|ahora|últim[oa]s?|noticias|actual(?:es)?|quién es|cuándo|dónde|20[2-9]\d)\b/i;
+// Links as typed in a sentence, without the punctuation that follows them.
+// A closing bracket stays only when the link itself opened one.
+export function findLinks(text){
+  return (text.match(/\bhttps?:\/\/[^\s<>"'\x60]+/gi)||[]).map(link=>{
+    for(;;){
+      const end=link.at(-1);
+      if(/[.,;:!?\]*]/.test(end)||(end===")"&&link.split(")").length>link.split("(").length))link=link.slice(0,-1);
+      else return link;
+    }
+  });
+}
+// Article titles such as /news/words-joined-by-hyphens are not access tokens.
+const readable=url=>url.replace(/\/[a-z]{1,20}(?:-(?:[a-z]{1,20}|\d{1,4})){2,}(?=[/?.]|$)/gi,"/title");
 export function planSearch(value,{files=false}={}){
   const text=value.trim();
   if(!text || files || text.length>450 || /[\n\r{}<>]|[\x60]|(?:^|\s)(?:file|ftp|data|app|blob):/i.test(text) || promptOnly.test(text))return null;
-  const links=text.match(/\bhttps?:\/\/[^\s<>"'\x60]+/gi)||[];
+  const links=findLinks(text);
   if(links.length){
     if(isCoding(text)&&!lookup.test(text)&&!/\b(read|summarize|visit|open)\b/i.test(text))return null;
     if(personal.test(text.replace(/https?:\/\/\S+/gi,"")))return null;
     for(const link of links){
       const url=publicURL(link);
-      if(!url || personal.test(decodeSafe(url)) || /\/(share|invite|reset|recover|oauth|account|verify|signin|login|auth|download|unsubscribe|private)\b/i.test(url) ||
+      if(!url || personal.test(readable(decodeSafe(url))) || /\/(share|invite|reset|recover|oauth|account|verify|signin|login|auth|download|unsubscribe|private)\b/i.test(url) ||
          [...new URL(url).searchParams.keys()].some(k=>!/^q$|^page$|^lang$|^v$|^t$|^s$|^id$|^utm_/i.test(k))) return {blocked:true};
     }
     return {query:links.join(" "),links:true};
@@ -143,7 +156,7 @@ export async function search(q,signal,desktop){
   return fallback(q,signal);
 }
 export async function gather(text,signal,status,desktop) {
-  const links=[...new Set((text.match(/\bhttps?:\/\/[^\s<>"'\u0060]+/gi)||[]).map(v=>v.replace(/[.,;:!?\]]+$/,"")))].slice(0,3);
+  const links=[...new Set(findLinks(text))].slice(0,3);
   if (!links.length && /\b\w+:\/\//.test(text)) throw new Error("Use a public HTTPS page.");
   let docs=[];
   if (links.length) {

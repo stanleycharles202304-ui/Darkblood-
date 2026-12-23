@@ -1,4 +1,4 @@
-// Xeroyo desktop app (Windows, macOS, Linux).
+// Xeroyo desktop app for Windows.
 // Serves the web app from a private app:// scheme and adds one extra power:
 // reading public HTTPS pages directly (no third-party reader needed).
 const { app, BrowserWindow, protocol, ipcMain, shell, session, Menu } = require("electron");
@@ -16,7 +16,9 @@ protocol.registerSchemesAsPrivileged([
   { scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
 ]);
 app.setAppUserModelId?.("ai.xeroyo.desktop");
-if (!app.requestSingleInstanceLock()) app.quit();
+// A second copy must not open a window on the same data. The first copy is focused instead.
+const FIRST = app.requestSingleInstanceLock();
+if (!FIRST) app.quit();
 
 function serveApp() {
   const types={".woff2":"font/woff2",".wasm":"application/wasm",".jpg":"image/jpeg",".js":"text/javascript",".mjs":"text/javascript",".css":"text/css",".html":"text/html",".svg":"image/svg+xml",".png":"image/png",".webmanifest":"application/manifest+json",".json":"application/json",".txt":"text/plain",".md":"text/plain"};
@@ -80,6 +82,7 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  if (!FIRST) return;
   serveApp();
   // Only the microphone (voice typing) and clipboard may be requested.
   session.defaultSession.setPermissionRequestHandler((wc, permission, cb, details) => {
