@@ -181,6 +181,11 @@ async function check(name,run){
     assert.match(await p.locator('.assistant pre code').innerText(),/document\.title/);
     assert.match((await p.locator('.work-steps li').allTextContents()).join('|'),/Found an error: .+Fixed it\|.+Tested it again: no errors$/);await p.context().close();
   }),
+  ()=>check('A program is written, not painted, when the model reaches for a picture',async()=>{
+    const {p,calls}=await open((m,b,n)=>n===1?use('create_picture',{prompt:'A modern app interface mockup'}):sse('```html\n<!doctype html><h1>Splitter</h1><script>1</script>\n```'));
+    await send(p,'yo i wanna split bills with my friends easily');assert.equal(calls.length,2);
+    assert.match(calls[1].messages.at(-1).content,/No picture was made/);assert.equal(await p.locator('.gen img').count(),0);await p.context().close();
+  }),
   ()=>check('Two open windows keep each other’s messages',async()=>{
     const {p}=await open(()=>sse('Noted.'));await send(p,'first window start');
     const q=await p.context().newPage();q.setDefaultTimeout(9000);

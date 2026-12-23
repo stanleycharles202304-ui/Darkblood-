@@ -13,7 +13,7 @@ const ULTRA=kilo("nvidia/nemotron-3-ultra-550b-a55b:free"), SOLAR=kilo("upstage/
 export const HOSTS="Kilo Gateway";
 const CHAT=[ULTRA,SOLAR,PARTICLE,FLINT,AUTO,OMNI,QWEN], FAST=[SOLAR,ULTRA,PARTICLE,FLINT,AUTO,OMNI,QWEN], CODE=[ULTRA,PARTICLE,FLINT,AUTO,SOLAR,QWEN];
 
-const FIRST_MS=8000, FIRST_CODE_MS=20000, QUIET_MS=40000, MORE=5, ROUNDS=4;
+const FIRST_MS=8000, FIRST_CODE_MS=20000, QUIET_MS=40000, THINK_MS=45000, THINK_CODE_MS=90000, MORE=5, ROUNDS=4;
 const CONTINUE="Your last message was cut off. Continue from the exact character where it stopped. Do not repeat anything, do not add an introduction and do not reopen a code block that is already open.";
 const stopped=()=>new DOMException("Stopped","AbortError");
 class Skip extends Error{}
@@ -22,7 +22,8 @@ const why=status=>[402,429].includes(status)?"busy":[401,403].includes(status)?"
 const resting=new Map();
 
 // One request. Yields {text} and {thinking}, returns {ended,calls}.
-async function* attempt(service,messages,tools,signal,patience){
+async function* attempt(service,messages,tools,signal,patience,thinkLimit){
+  const began=Date.now();let wrote=false;
   const ctrl=new AbortController(),stop=()=>ctrl.abort();
   let timer,quiet=false,ended="";
   const arm=ms=>{clearTimeout(timer);timer=setTimeout(()=>{quiet=true;ctrl.abort();},ms);};
@@ -49,8 +50,11 @@ async function* attempt(service,messages,tools,signal,patience){
       try{packet=JSON.parse(data);}catch{continue;}
       if(packet.error)throw new Skip("stopped answering");
       const choice=packet.choices?.[0],delta=choice?.delta;
-      if(delta?.reasoning||delta?.reasoning_content)yield {thinking:true};
-      if(typeof delta?.content==="string"&&delta.content)yield {text:delta.content};
+      if(delta?.reasoning||delta?.reasoning_content){
+        if(!wrote&&Date.now()-began>thinkLimit)throw new Skip("thought for too long");
+        yield {thinking:true};
+      }
+      if(typeof delta?.content==="string"&&delta.content){wrote=true;yield {text:delta.content};}
       for(const part of delta?.tool_calls||[]){
         const call=calls[part.index||0]||={id:part.id||crypto.randomUUID(),type:"function",function:{name:"",arguments:""}};
         call.function.name+=part.function?.name||"";call.function.arguments+=part.function?.arguments||"";
@@ -63,7 +67,7 @@ async function* attempt(service,messages,tools,signal,patience){
     if(signal.aborted)throw stopped();
     if(e instanceof Skip)throw e;
     throw new Skip(quiet?"too slow":"not reachable");
-  }finally{clearTimeout(timer);signal.removeEventListener("abort",stop);}
+  }finally{clearTimeout(timer);signal.removeEventListener("abort",stop);ctrl.abort();}
 }
 
 // tools: [{name,description,parameters,run(args),last}]. Yields the text of the answer. onRestart means
@@ -78,7 +82,7 @@ export async function* askSmart(messages,{signal,code=false,fast=false,vision=fa
     const service=list[i],before=part.length;
     let out;
     try{
-      const reply=attempt(service,part?[...talk,{role:"assistant",content:part},{role:"user",content:CONTINUE}]:talk,rounds<ROUNDS?specs:[],signal,code||vision?FIRST_CODE_MS:FIRST_MS);
+      const reply=attempt(service,part?[...talk,{role:"assistant",content:part},{role:"user",content:CONTINUE}]:talk,rounds<ROUNDS?specs:[],signal,code||vision?FIRST_CODE_MS:FIRST_MS,code?THINK_CODE_MS:THINK_MS);
       for(;;){
         const {value,done}=await reply.next();
         if(done){out=value;break;}
