@@ -40,7 +40,8 @@ async function paint(prompt,{size,signal,line}){
       }finally{URL.revokeObjectURL(local);}
     }
     r.body?.cancel().catch(()=>{});
-    if(![402,429,500,502,503].includes(r.status)||tries>=4)throw new Error("The free picture service isn’t working right now. Tap Try again in a moment.");
+    const queued=[402,429].includes(r.status);
+    if(!queued&&![500,502,503].includes(r.status)||tries>=(queued?10:4))throw new Error("The free picture service isn’t working right now. Tap Try again in a moment.");
     // The free service makes one picture at a time, so wait here instead of asking the person to retry.
     let left=Math.min(60,Math.max(3,Number(r.headers.get("retry-after"))||(r.status===402?45:5)))+1;
     for(;left>0;left--){line.update("Waiting for the picture maker, "+left+"s left");await wait(1000,signal);}
