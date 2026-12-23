@@ -179,6 +179,13 @@ async function check(name,run){
     await send(p,'what are you');assert.match(system(calls[2]),/several online AI models behind the scenes/);assert.match(system(calls[2]),/language of the user's last message/);
     const page=await p.evaluate(()=>document.body.textContent);assert.doesNotMatch(page,/nemotron|solar-?mini|particle-1|flint|qwen/i);await p.context().close();
   }),
+  ()=>check('The instructions stay short, and the guide of the app comes when it is needed',async()=>{
+    const {p,calls}=await open((m,b,n)=>n===4?use('app_help',{}):sse('Okay'));
+    await send(p,'why is the sky blue');assert(system(calls[0]).length<4500,String(system(calls[0]).length));assert.doesNotMatch(system(calls[0]),/three dots on a chat/);
+    await send(p,'make me a todo app');assert(system(calls[1]).length<5000);assert.doesNotMatch(system(calls[1]),/three dots on a chat|app_help/);
+    await p.click('#newChatBtn');await send(p,'how do i change my password');assert.match(system(calls.at(-1)),/Update password/);assert(!calls.at(-1).tools.some(t=>t.function.name==='app_help'));
+    await p.click('#newChatBtn');const n=calls.length;assert.equal(n,3);await send(p,'kote mwen ka wè foto mwen yo');assert.equal(calls.length,5);assert.match(calls[4].messages.at(-1).content,/Pictures \(every picture/);await p.context().close();
+  }),
   ()=>check('When every service is busy it goes round once more, then says so',async()=>{
     let down=true;const {p,calls}=await open(()=>down?503:sse('Back again'));
     setTimeout(()=>{down=false;},2500);assert.match(await send(p,'why is snow white'),/Back again/);

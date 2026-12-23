@@ -12,11 +12,11 @@ export function actionRow(m){
   return `<div class="msg-actions">${text}${m.failed?"":button("good","thumbs-up","Good answer",m.rating==="good")+button("bad","thumbs-down","Bad answer",m.rating==="bad")}${button("regen","refresh-cw","Try again")}${button("more","more","More")}</div>`;
 }
 
-hooks.instructions.push(({code,spoken,userMsg})=>code||spoken||userMsg?.spoken?"":"When a process, a plan or who-talks-to-whom is clearer as a picture, you can add one small diagram in a ```mermaid block (only flowchart or sequenceDiagram, short labels).");
+hooks.instructions.push(({code,spoken,userMsg})=>code||spoken||userMsg?.spoken?"":"When a process is clearer as a picture, you can add one small ```mermaid diagram (flowchart or sequenceDiagram, short labels).");
 
 // ---------------------------------------------------------------- next questions
 hooks.instructions.push(({userMsg,code,spoken})=>code||spoken||!userMsg||userMsg.danger||userMsg.spoken?"":
-  "Finish every answer that explains, advises, tells or lists something, also when it is short or simple, with one extra last line: <next>first|second|third</next>. It holds three short things the user may want to ask or tell you next, in the user's language and in their words, each under 60 characters. The app turns that line into buttons, so never mention it. Only after greetings, thanks and small talk, leave it out.");
+  "End every answer except greetings, thanks and small talk with one extra last line: <next>first|second|third</next>, three things the user may want to say next, in their language and words, each under 60 characters. The app turns it into buttons, so never mention it.");
 hooks.finishing.push((reply,{userMsg})=>{
   if(!reply.content)return;
   const {text,next}=splitNext(reply.content);

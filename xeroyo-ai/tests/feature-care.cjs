@@ -25,6 +25,9 @@ const assert=require('node:assert/strict');
   let bad=0;const fault=(...x)=>{bad++;console.log('FAIL',...x);};
   for(const [kind,list] of Object.entries(yes))for(const t of list){const d=danger(t);if(d?.kind!==kind)fault(kind,'missed:',t,'->',JSON.stringify(d));}
   for(const t of no){const d=danger(t);if(d)fault('false alarm:',t,'->',JSON.stringify(d));}
+  const [calm,real]=require('node:fs').readFileSync(__dirname+'/files/danger.txt','utf8').split('\n-----\n').map(t=>t.split('\n').filter(l=>l&&l[0]!=='#'));
+  for(const t of calm)if(danger(t))fault('false alarm:',t);
+  for(const t of real)if(!danger(t))fault('not noticed:',t);
   console.log(Object.values(yes).flat().length+' dangerous and '+no.length+' harmless messages');
   assert.equal(country('America/New_York'),'US');assert.equal(country('Europe/Madrid'),'ES');assert.equal(country('Asia/Tokyo','en-US'),'');assert.equal(country('UTC','en-GB'),'GB');assert.equal(country('Europe/Rome'),'EU');
   assert.match(firstWords(danger('i want to die'),{code:'US'}).text,/call 911 now\.\*\*.+call or text \*\*988\*\*/s);
