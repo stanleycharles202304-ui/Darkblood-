@@ -194,7 +194,7 @@ function compare(chat,m,index){
   (async()=>{
     try{
       const talk=kit.prepare(chat,asked,chat.messages.slice(0,index));
-      talk[0].content+="\n\nThe user already has the answer below and wants to compare it with a second one. Write an answer that is just as correct but clearly different: another angle, order, length or style. Don't mention the first one."+(m.sources?.length?" Its facts were just looked up on the web and are newer than what you know, so rely on them.":"")+"\n---\n"+m.content.slice(0,m.sources?.length?12000:4000);
+      talk[0].content+="\n\nThe user already has the answer below and wants to compare it with a second one. Write an answer that is just as correct but clearly different: another angle, order, length or style. Don't mention the first one.\n---\n"+m.content.slice(0,m.sources?.length?12000:4000)+(m.sources?.length?"\n---\nThe facts in it were looked up on the web and are newer than what you know, so rely on them.":"");
       await condense(talk.at(-1),{ask:asked.content,signal:stop.signal,step:()=>()=>{}});
       for await(const piece of askSmart(talk,{signal:stop.signal,code:!!asked.code,vision:talk.some(t=>Array.isArray(t.content)),onRestart(){text="";}})){text+=piece;frame||=setTimeout(draw,text.length>8000?250:60);}
       text=splitNext(text).text;clearTimeout(frame);draw();keep.disabled=!text;
