@@ -8,9 +8,16 @@ if(!process.execArgv.includes('--expose-internals')){
 }
 const acorn=require('internal/deps/acorn/acorn/dist/acorn');
 // These files hold prompts, data or generated code. Their texts are not on the screen.
-const SKIP=/^(?:brain|research|kit|features|sw|call-mic|i18n.*|languages|calculator|streams|merge|remember|connection|care|memory|think|deep|project)\.js$/;
+const SKIP=/^(?:brain|research|kit|features|sw|call-mic|i18n.*|languages|calculator|streams|merge|remember|connection|care|project|explore\/(?:chess-worker|trivia-set))\.js$/;
 // Greetings are put together in app.js, and these two are for the AI or for developers.
-const DROP=/^(?:Xeroyo(?: AI.*)?$|Ctrl \w$|\S+@\S+$|Good \{1\}, |\{1\} photos? selected$|[A-Z][a-z]+[A-Z]\w*Error$|[A-Z][a-z]+Error$|(?:.* )?Transcribe this|The user asked for this picture|One paragraph in English|This message needs current information|It opens as soon|Open a part of the Xeroyo|The picture is on the user|There is no such|No results\. Try other words|Current weather and|Make a picture and show)/;
+const DROP=/^(?:Xeroyo(?: AI.*)?$|Ctrl \w$|\S+@\S+$|Good \{1\}, |\{1\} photos? selected$|[A-Z][a-z]+[A-Z]\w*Error$|[A-Z][a-z]+Error$|(?:.* )?Transcribe this|The user asked for this picture|One paragraph in English|This message needs current information|It opens as soon|Open a part of the Xeroyo|The picture is on the user|There is no such|(?:YouTube video|Title|Book|GitHub repository \{1\}): |Text of the page|NOT AVAILABLE|(?:Issue|Pull request) #|File \{1\} of|Files in |This is a video of|The user already|\. It holds|first\|second|of \{1\}$|Its colours and layout|The edited picture is on|Error: |Be (?:a patient|businesslike|playful|relaxed)|Talk like an old|Local date and time|Only for delete|What to remind them|What it is for, one|One (?:clear step|useful tip|sentence)|Short title$|Short name$|The (?:id|material is|recipe card is|workout is|one correct)|There is no reminder|Use (?:safe cooking|only facts)|Write in |When (?:you correct|a process)|Finish every answer|Keep (?:kept|using headings|writing in|the tone of)|Kept\\. |Not kept|Passwords and codes|A plausible wrong|Of two answers|Do exactly what|That (?:query contains|language is not in)|Name of the dish$|No results\. Try other words|Current weather and|Make a picture and show)/;
+// Texts that the walk below can't see, because they are chosen or put together somewhere else.
+const EXTRA={'chats.js':['Today','Yesterday','Earlier','Pinned','Projects'],'look.js':['Coral','Amber','Sage','Sky','Lilac','Rose','Normal','Large','Largest'],
+  'gallery.js':['All','Made by Xeroyo','Attached by you'],'explore/writing.js':['Tone','Length'],'explore/bricks.js':['{1} points','Wall {1}','{1} lives · best {2}','{1} life · best {2}'],'explore/character.js':['The same PIN again'],
+  'explore/games.js':['Mixed','Science','Space','Geography','History','Arts','Nature','king','queen','rook','bishop','knight','pawn'],'explore/reminders.js':['Tomorrow'],'think.js':['Deep think','Takes longer, checks its own answer','Deep research','Reads many pages, writes a report'],
+  'deep.js':['Planned {1} searches','Searched “{1}”: {2} results','Found nothing for “{1}”','Couldn’t open {1}','Comparing {1} sources','Compared {1} sources']};
+// Of these only the steps on the screen, the rest is written for the AI.
+const STEPS=/^(?:think|deep)\.js$/;
 const found=new Map(); // text -> file
 const names={amp:'&',lt:'<',gt:'>',quot:'"','#39':"'",nbsp:' '};
 function add(text,file){
@@ -38,12 +45,18 @@ function says(n){
   return ['{}'];
 }
 const PROPS=/^(?:title|text|label|help|section|placeholder|notice|problem|heading|note|empty|hint|yes|no|button|name|group|detail|question|first)$/;
-const CALLS=/^(?:toast|ask|fail|trouble|step|say|notify|notice|done|t|Error|put|warn|status|tell|confirm|Option|DOMException|append)$/;
+const CALLS=/^(?:toast|ask|fail|trouble|step|say|notify|notice|done|t|Error|put|warn|status|tell|confirm|Option|DOMException|append|button|tile|head|choice|chip)$/;
 const SETS=/^(?:textContent|innerText|placeholder|title|ariaLabel|alt|notice|problem|content)$/;
 function walk(n,file,dead){
   if(!n||typeof n!=='object')return;
   if(Array.isArray(n))return n.forEach(x=>walk(x,file,dead));
   if(!n.type)return;
+  if(n.type==='Property'&&/^(?:description|parameters|instructions)$/.test(n.key.name||n.key.value||''))return; // for the AI
+  if(dead==='steps'){
+    if(n.type==='CallExpression'&&/^(?:step|first|second|last|plan|done|gaps|compare|writing|toast)$/.test(n.callee.name||n.callee.property?.name))n.arguments.forEach(a=>says(a).forEach(s=>add(s,file)));
+    for(const k in n)if(k!=='type'&&typeof n[k]==='object')walk(n[k],file,dead);
+    return;
+  }
   const take=(e,loose)=>says(e).forEach(s=>{if(/<[a-z/]/i.test(s))fromHtml('>'+s,file);else if(loose||/^[A-Z“\d{].*[a-z]/.test(s.trim()))add(s,file);});
   if((n.type==='CallExpression'||n.type==='NewExpression')){
     const name=n.callee.name||n.callee.property?.name;
@@ -51,6 +64,10 @@ function walk(n,file,dead){
     else if(CALLS.test(name))n.arguments.forEach(a=>take(a));
   }else if(n.type==='AssignmentExpression'&&SETS.test(n.left.property?.name||n.left.name||''))take(n.right);
   else if(n.type==='AssignmentExpression'&&/^(?:innerHTML|outerHTML)$/.test(n.left.property?.name||''))take(n.right,true);
+  // Lists of choices, such as const TONES={same:"Keep my tone"}.
+  else if(n.type==='VariableDeclarator'&&/^[A-Z_]{4,}$/.test(n.id.name)&&/Object|Array/.test(n.init?.type)){
+    const each=x=>{if(!x||typeof x!=='object')return;if(Array.isArray(x))return x.forEach(each);if(x.type==='Literal')take(x);else for(const k of ['elements','properties','value'])if(typeof x[k]==='object')each(x[k]);};each(n.init);
+  }
   else if(n.type==='Property'&&!dead&&PROPS.test(n.key.name||n.key.value||''))take(n.value);
   else if((n.type==='TemplateLiteral'||n.type==='BinaryExpression'||n.type==='Literal'&&typeof n.value==='string')){
     const all=says(n);
@@ -62,10 +79,11 @@ function walk(n,file,dead){
 }
 (async()=>{
   fromHtml(fs.readFileSync('app/index.html','utf8').replace(/[\s\S]*<body>/,''),'index.html');
-  for(const file of fs.readdirSync('app').filter(f=>/\.js$/.test(f)&&!SKIP.test(f)).sort()){
+  for(const file of [...fs.readdirSync('app'),...fs.readdirSync('app/explore').map(f=>'explore/'+f)].filter(f=>/\.js$/.test(f)&&!SKIP.test(f)).sort()){
     // tools.js describes its tools to the AI. Those texts are not on the screen.
-    walk(acorn.parse(fs.readFileSync('app/'+file,'utf8'),{ecmaVersion:'latest',sourceType:'module'}),file,file==='tools.js');
+    walk(acorn.parse(fs.readFileSync('app/'+file,'utf8'),{ecmaVersion:'latest',sourceType:'module'}),file,STEPS.test(file)?'steps':file==='tools.js');
   }
+  for(const file in EXTRA)EXTRA[file].forEach(text=>found.has(text)||found.set(text,file));
   if(process.argv.includes('--list')){for(const [t,f] of found)console.log(f+'\t'+t);return;}
   for(const text of ['Good morning, {1}','Good afternoon, {1}','Good evening, {1}'])found.set(text,'app.js');
   const {default:raw,LANGS}=await import(pathToFileURL(path.resolve('app/i18n-table.js')));

@@ -136,7 +136,7 @@ app.whenReady().then(() => {
   });
   // Checks that happen without a question follow the same rule. By default Electron says yes to all of them.
   session.defaultSession.setPermissionCheckHandler((wc, permission, origin, details) =>
-    details.isMainFrame!==false && fromApp(details.requestingUrl || origin+"/") && (permission==="clipboard-sanitized-write" || (permission==="media" && details.mediaType!=="video")));
+    details.isMainFrame!==false && fromApp(details.requestingUrl || origin+"/") && (permission==="clipboard-sanitized-write" || permission==="notifications" || (permission==="media" && details.mediaType!=="video")));
   session.defaultSession.setDevicePermissionHandler(() => false);
   if (process.platform === "darwin") {
     Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: "appMenu" }, { role: "editMenu" }, { role: "viewMenu" }, { role: "windowMenu" }]));

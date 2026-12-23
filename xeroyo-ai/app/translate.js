@@ -5,6 +5,7 @@ import {language,t,deviceLanguage} from "./i18n.js";
 import {pickLanguage} from "./lang.js";
 import {tuneVoice} from "./voices.js";
 import {dictate,canDictate} from "./dictate.js";
+import {readingText,stopReading} from "./read.js";
 import {askSmart} from "./brain.js";
 
 const SWAP='<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4 4 8l4 4M4 8h13M16 12l4 4-4 4M20 16H7"/></svg>';
@@ -61,7 +62,8 @@ function build(){
 }
 function hear(text,code){
   const synth=window.speechSynthesis;
-  if(synth.speaking)return synth.cancel();
+  const reading=!!readingText();stopReading();
+  if(synth.speaking&&!reading)return synth.cancel(); // a second tap stops
   if(!text.trim())return;
   // Engines stall on long text, so it goes sentence by sentence.
   for(const piece of text.match(/[^.!?。！？\n]+[.!?。！？\n]*/g)||[text]){

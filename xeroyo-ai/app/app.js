@@ -416,7 +416,7 @@ async function send(textOverride,extra={}) {
   const text = (textOverride ?? $("input").value).trim();
   if (!text && (aside ? !own : tray.empty)) return;
   if(!aside&&tray.busy)return toast("Still reading "+tray.busy.name+". One moment.");
-  if(text.length>MESSAGE_LIMIT)return toast("Send up to "+MESSAGE_LIMIT.toLocaleString()+" characters at a time.");
+  if(text.length>MESSAGE_LIMIT)return toast("Send up to "+kit.number(MESSAGE_LIMIT)+" characters at a time.");
   if(!settings.noticeSeen){
     if(!await ask("Before you start",$("authNotice").textContent,"I understand"))return;
     settings.noticeSeen=true;persist();

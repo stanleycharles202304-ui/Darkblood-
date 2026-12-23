@@ -29,7 +29,7 @@ function draw(){
   const top=Math.max(1,...days.map(d=>d.answers)),step=top<=4?1:top<=10?2:Math.ceil(top/4/5)*5,max=Math.ceil(top/step)*step,label=d=>d.toLocaleDateString([],{day:"numeric",month:"short"});
   const tile=(n,t)=>`<div class="x-stat"><strong>${esc(String(n))}</strong><span>${t}</span></div>`;
   const lines=[];for(let v=0;v<=max;v+=step)lines.push(`<i style="bottom:${v/max*100}%"><span>${v}</span></i>`);
-  view.body.innerHTML=`<div class="x-stats">${tile(sum.messages.toLocaleString(),"Messages sent")}${tile(sum.answers.toLocaleString(),"Answers")}${tile(sum.pictures.toLocaleString(),"Pictures made")}${tile(sum.searches.toLocaleString(),"Web searches")}${tile(spoken(sum.call),"In voice calls")}</div>
+  view.body.innerHTML=`<div class="x-stats">${tile(kit.number(sum.messages),"Messages sent")}${tile(kit.number(sum.answers),"Answers")}${tile(kit.number(sum.pictures),"Pictures made")}${tile(kit.number(sum.searches),"Web searches")}${tile(spoken(sum.call),"In voice calls")}</div>
     <div class="x-head"><h3>Answers per day</h3><div class="x-chips">${[14,30].map(n=>`<button type="button" class="chip" data-span="${n}" aria-pressed="${n===span}">${n} days</button>`).join("")}</div></div>
     <div class="x-chart" role="img" aria-label="Answers per day in the last ${span} days, ${days.reduce((n,d)=>n+d.answers,0)} in total"><div class="x-grid">${lines.join("")}</div><div class="x-bars">${days.map((d,i)=>`<button type="button" tabindex="-1" data-i="${i}"><i style="height:${d.answers/max*100}%"></i></button>`).join("")}</div><div class="x-tipbox" hidden></div></div>
     <div class="x-axis"><span>${esc(label(days[0].date))}</span><span>Today</span></div>

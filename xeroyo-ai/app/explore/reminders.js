@@ -6,8 +6,8 @@ const REPEATS={none:"Once",daily:"Every day",weekdays:"Monday to Friday",weekly:
 export const reminders=()=>kit.data("reminders",[]);
 export const coming=()=>reminders().filter(r=>!r.fired).sort((a,b)=>a.at-b.at);
 export const when=t=>{
-  const d=new Date(t),time=d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}),off=Math.round((new Date(day(t)+"T12:00")-new Date(day()+"T12:00"))/864e5);
-  return (off===0?"Today":off===1?"Tomorrow":off===-1?"Yesterday":d.toLocaleDateString([],{weekday:"short",day:"numeric",month:"short",...(d.getFullYear()!==new Date().getFullYear()?{year:"numeric"}:{})}))+", "+time;
+  const d=new Date(t),time=kit.date(d,{hour:"2-digit",minute:"2-digit"}),off=Math.round((new Date(day(t)+"T12:00")-new Date(day()+"T12:00"))/864e5);
+  return (off===0?"Today":off===1?"Tomorrow":off===-1?"Yesterday":kit.date(d,{weekday:"short",day:"numeric",month:"short",...(d.getFullYear()!==new Date().getFullYear()?{year:"numeric"}:{})}))+", "+time;
 };
 // The next time after now, at the same time on the clock, also when the clocks change.
 export function following(at,repeat,now=Date.now()){

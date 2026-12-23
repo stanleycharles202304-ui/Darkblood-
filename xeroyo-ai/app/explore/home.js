@@ -71,7 +71,7 @@ export function openBriefing(){
   view.open();load(false);
 }
 function load(again){
-  view.el.querySelector(".x-date").textContent=new Date().toLocaleDateString([],{weekday:"long",day:"numeric",month:"long"});
+  view.el.querySelector(".x-date").textContent=kit.date(new Date(),{weekday:"long",day:"numeric",month:"long"});
   const until=new Date();until.setHours(23,59,59);
   const today=coming().filter(r=>r.at<=until);
   view.el.querySelector(".x-day").innerHTML=today.length?`<ul class="x-plain">${today.map(r=>`<li class="x-say"><b>${esc(when(r.at).replace(/^Today, /,""))}</b> <span dir="auto" data-raw>${esc(r.text)}</span></li>`).join("")}</ul>`:'<p class="help x-say">No reminders for the rest of today.</p>';
@@ -90,7 +90,7 @@ async function weather(again){
   }catch(e){job.done();el.hidden=false;if(e.name!=="AbortError")el.innerHTML=`<p class="help">The weather could not be loaded. Check your connection and tap Refresh.</p>${button("city","Change city")}`;}
 }
 function showWeather(el,w){
-  const n=w.now,round=v=>Math.round(+v),name=(date,i)=>i===0?"Today":new Date(date+"T12:00").toLocaleDateString([],{weekday:"short"});
+  const n=w.now,round=v=>Math.round(+v),name=(date,i)=>i===0?"Today":kit.date(new Date(date+"T12:00"),{weekday:"short"});
   el.innerHTML=`<div class="x-now"><strong>${round(n.temperature_2m)}°</strong><span>${esc(words(w.place).split(",")[0])}, ${esc(n.sky||"")}. Feels like ${round(n.apparent_temperature)}°, ${round(w.days?.[0]?.low)}° to ${round(w.days?.[0]?.high)}° today, ${round(w.days?.[0]?.rainChance)}% chance of rain.</span></div>
     <ul class="x-days">${(w.days||[]).slice(1).map((d,i)=>`<li><b>${esc(name(d.day,i+1))}</b><span>${round(d.high)}° / ${round(d.low)}°</span><small>${esc(d.sky||"")}</small></li>`).join("")}</ul><p class="help">From Open-Meteo. <button type="button" class="text-btn" data-do="city">Change city</button></p>`;
 }
@@ -137,6 +137,6 @@ async function news(again){
 }
 function showNews(el,{stories,at,plain}){
   const host=u=>new URL(u).hostname.replace(/^www\./,"");
-  el.innerHTML=stories.map(s=>`<article class="x-story" data-raw><b>${esc(s.headline)}</b>${s.detail?`<p>${esc(s.detail)}</p>`:""}<a href="${esc(publicURL(s.source.url)||"#")}" target="_blank" rel="noopener noreferrer">${esc(host(s.source.url))}</a></article>`).join("")+`<p class="help">${plain?"From Wikipedia’s page of the day, at":"Summed up by the AI at"} ${esc(new Date(at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}))}. Open the source to check the details.</p>`;
+  el.innerHTML=stories.map(s=>`<article class="x-story" data-raw><b>${esc(s.headline)}</b>${s.detail?`<p>${esc(s.detail)}</p>`:""}<a href="${esc(publicURL(s.source.url)||"#")}" target="_blank" rel="noopener noreferrer">${esc(host(s.source.url))}</a></article>`).join("")+`<p class="help">${plain?"From Wikipedia’s page of the day, at":"Summed up by the AI at"} ${esc(kit.date(new Date(at),{hour:"2-digit",minute:"2-digit"}))}. Open the source to check the details.</p>`;
 }
 hooks.features.push({id:"briefing",group:"Every day",icon:"sun",title:"Daily briefing",text:"Weather for your city, your reminders and the top news",optional:true,run:openBriefing});

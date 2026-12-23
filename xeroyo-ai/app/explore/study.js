@@ -55,7 +55,7 @@ async function readFile(e){
     else throw Error("Choose a text file or another file that Xeroyo can read.");
     if(!text?.trim())throw Error("There is no text in this file.");
     file={name:f.name,text:text.slice(0,LIMIT)};
-    name.textContent=f.name+(text.length>LIMIT?" (the first "+LIMIT.toLocaleString()+" characters)":"");
+    name.textContent=f.name+(text.length>LIMIT?" (the first "+kit.number(LIMIT)+" characters)":"");
   }catch(err){file=null;name.textContent=err.message;}
 }
 async function make(_,b){
