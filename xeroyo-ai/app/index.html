@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; frame-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; frame-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0d0e13">
-<meta name="description" content="Xeroyo: a free AI assistant that runs on your own device.">
+<meta name="description" content="Xeroyo: a free AI assistant that chats, codes, searches the web and makes pictures.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -39,6 +39,7 @@
       <div class="input-wrap"><i data-icon="lock"></i><input id="repeatPassword" type="password" autocomplete="new-password" maxlength="256" placeholder="Enter it again" required></div></div>
       <button type="button" class="text-btn forgot" id="forgot" hidden>Forgot password?</button>
       <label class="remember-choice"><input type="checkbox" id="remember">Stay signed in on this trusted device</label>
+      <p class="notice" id="authNotice">Xeroyo is for people aged 18 and over. Your messages are answered by free online AI services (Kilo Gateway and others), and some of them keep messages to improve their models, so leave out passwords and private details.</p>
       <p id="authError" class="error" role="alert"></p>
       <button id="enterBtn" class="btn btn-primary btn-block"><span id="enterLabel">Create account</span><i data-icon="arrow-right"></i></button>
       <div class="auth-toggle"><span id="switchLabel">Already have an account?</span> <button type="button" class="text-btn" id="switchAuth">Sign in</button></div>
@@ -73,8 +74,8 @@
   <section class="main">
     <header class="topbar">
       <button class="icon-btn" id="menuBtn" aria-label="Open chats"><i data-icon="panel-left"></i></button>
-      <button class="model-pill" id="modelPill" title="Model settings">
-        <span class="mobile-logo">Xeroyo</span><span id="modelName">Select model</span><i data-icon="down"></i>
+      <button class="model-pill" id="modelPill" title="Smart or Fast">
+        <span class="mobile-logo">Xeroyo</span><span id="modelName">Smart</span><i data-icon="down"></i>
         <span class="dot" id="statusDot"></span>
       </button>
       <div class="grow"></div>
@@ -88,8 +89,6 @@
       <button id="quickPrefs"><i data-icon="settings"></i>Settings</button>
       <button id="quickIdentity"><i data-icon="user"></i>Account</button>
     </div>
-    <div class="progress" id="progress"><div class="progress-bar" id="progressBar"></div></div>
-    <div class="status-line" id="statusLine" role="status"></div>
 
     <div class="scroll" id="scroll">
       <div class="thread" id="thread"></div>
@@ -132,7 +131,7 @@
           <button class="send-btn stop" id="stopBtn" aria-label="Stop" hidden><i data-icon="square"></i></button>
         </div>
       </div>
-      <input type="file" id="fileInput" accept="image/*,.txt,.md,.js,.jsx,.mjs,.ts,.tsx,.py,.css,.html,.htm,.lua,.json,.rs,.php,.cs,.c,.go,.cpp,.java,.swift,.kt,.rb,.sql,.sh,.xml,.yaml,.yml" multiple hidden>
+      <input type="file" id="fileInput" accept="image/*,.txt,.md,.csv,.log,.ini,.toml,.js,.jsx,.mjs,.ts,.tsx,.py,.css,.html,.htm,.lua,.json,.rs,.php,.cs,.c,.go,.cpp,.java,.swift,.kt,.rb,.sql,.sh,.xml,.yaml,.yml" multiple hidden>
       <div id="disclosure" class="fineprint">Xeroyo can make mistakes. Check important information.</div>
     </footer>
     <div id="lowerDock"></div>
@@ -154,87 +153,32 @@
   <form method="dialog" class="modal-body" id="settingsForm">
     <div class="modal-head">
       <h2><i data-icon="settings"></i>Settings</h2>
-      <button class="icon-btn" type="button" value="cancel" aria-label="Close" id="dismissSettings"><i data-icon="x"></i></button>
+      <button class="icon-btn" type="button" aria-label="Close" id="dismissSettings"><i data-icon="x"></i></button>
     </div>
-
-    <div class="tabs" id="tabs"><button type="button" data-tab="models" aria-pressed="true">Models</button><button type="button" data-tab="pictures">Images</button><button type="button" data-tab="preferences">Personalize</button></div>
-    <section id="models" class="pane">
-    <label class="field-label">Run your assistant</label>
-    <div class="seg seg-4" id="engineSeg">
-      <label><input type="radio" name="engine" value="smart"><span><i data-icon="sparkles"></i>Smart</span></label>
-      <label><input type="radio" name="engine" value="webllm"><span><i data-icon="zap"></i>Local</span></label>
-      <label><input type="radio" name="engine" value="online"><span><i data-icon="globe"></i>Online</span></label>
-      <label><input type="radio" name="engine" value="ollama"><span><i data-icon="cpu"></i>Ollama</span></label>
-    </div>
-
-    <div id="smartFields">
-      <p class="help">The best choice for almost everything: chat, homework, code, games and reading pictures. Free, no key and no download. It uses large online AI models from OVHcloud, with LLM7 as a backup, and moves to another one if the first is busy. Your messages and attachments are sent to them, so keep passwords and private details out.</p>
-    </div>
-    <div id="onlineFields">
-      <p class="help">Online providers receive your conversation and attachments. Enter an OpenAI-compatible endpoint. Providers may require their own key, charge fees or limit access.</p>
-      <label class="field-label" for="onlineUrl">Service address</label>
-      <input id="onlineUrl" placeholder="https://provider.example/v1">
-      <label class="field-label" for="onlineModel">Model</label>
-      <input id="onlineModel" placeholder="Model ID from your provider">
-      <label class="field-label" for="onlineKey">API key for this session (optional)</label>
-      <input id="onlineKey" type="password" autocomplete="off" placeholder="Kept in memory until sign-out">
-    </div>
-
-    <div id="webllmFields">
-      <label class="field-label" for="textModel">Chat model</label>
-      <select id="textModel"></select>
-      <label class="field-label" for="coderModel">Coding model</label><select id="coderModel"></select>
-      <label class="field-label" for="visionModel">Image understanding</label>
-      <select id="visionModel"></select>
-      <p class="help" id="gpuHelp"></p>
-    </div>
-
-    <div id="ollamaFields">
-      <label class="field-label" for="ollamaUrl">Ollama address</label>
-      <input id="ollamaUrl" placeholder="http://localhost:11434">
-      <label class="field-label" for="ollamaModel">Chat model</label>
-      <input id="ollamaModel" placeholder="qwen3:8b" list="ollamaModels">
-      <label class="field-label" for="ollamaVision">Picture model</label>
-      <input id="ollamaVision" placeholder="llama3.2-vision" list="ollamaModels">
-      <datalist id="ollamaModels"></datalist>
-      <p class="help">Install Ollama from ollama.com, then run <code>ollama pull qwen3:8b</code> and <code>ollama pull llama3.2-vision</code>.</p>
-    </div>
-
-      <button class="btn btn-block" id="wakeBtn" type="button" title="Load the saved chat model"><i data-icon="download"></i><span>Load saved model</span></button>
+    <section class="group"><h3>Answers</h3>
+      <div class="row"><label for="mode">Mode<small>Smart gives the best answers, Fast the quickest.</small></label>
+        <select id="mode"><option value="smart">Smart</option><option value="fast">Fast</option></select></div>
+      <div class="row"><label for="style">Answer length<small>How much Xeroyo writes back.</small></label>
+        <select id="style"><option value="balanced">Balanced</option><option value="short">Short</option><option value="detailed">Detailed</option></select></div>
+      <div class="row"><label for="webSearch">Search the web<small>Looks things up by itself when a question needs it.</small></label>
+        <input class="switch" type="checkbox" id="webSearch"></div>
+      <div class="row stack"><label for="persona">Custom instructions<small>What should Xeroyo know about you, and how should it answer?</small></label>
+        <textarea id="persona" rows="3" maxlength="4500" placeholder="Example: Call me Sam. Explain things simply."></textarea></div>
     </section>
-    <section class="pane" id="preferences" hidden>
-    <label class="field-label" for="persona">Response preferences</label>
-    <textarea id="persona" rows="4" maxlength="4500"></textarea>
-
-    <button class="text-btn" type="button" id="resetPersona">Reset instructions</button>
-    <p class="help">Xeroyo automatically looks up public questions using FreeSerp, Jina and other public sources. Your search keywords or public links may leave your device. Keep private information out of searches.</p>
+    <section class="group"><h3>Pictures and voice</h3>
+      <div class="row"><label for="imageSize">Picture shape</label>
+        <select id="imageSize"><option value="1024x1024">Square</option><option value="768x1344">Tall</option><option value="1344x768">Wide</option></select></div>
+      <div class="row"><label for="voice">Voice<small>Used for Read aloud and calls.</small></label><select id="voice"></select></div>
     </section>
-    <section class="pane" id="pictures" hidden>
-    <label class="field-label">Image generation</label>
-    <div class="seg seg-3" id="imageSeg">
-      <label><input type="radio" name="imageEngine" value="pollinations"><span><i data-icon="sparkles"></i>Online</span></label>
-      <label><input type="radio" name="imageEngine" value="sdwebui"><span><i data-icon="cpu"></i>On my PC</span></label>
-      <label><input type="radio" name="imageEngine" value="off"><span><i data-icon="x"></i>Off</span></label>
-    </div>
-    <div id="sdFields">
-      <label class="field-label" for="sdUrl">Stable Diffusion WebUI / Forge address</label>
-      <input id="sdUrl" placeholder="http://127.0.0.1:7860">
-      <p class="help">Enable the API for this app’s origin only.</p>
-    </div>
-    <p class="help" id="pollHelp">Pollinations receives your prompt. Free images have a watermark, a size limit and a wait between requests.</p>
-    <label class="field-label" for="imageSize">Image shape</label>
-    <select id="imageSize">
-      <option value="1024x1024">Square · 1:1</option>
-      <option value="768x1344">Portrait · 4:7</option>
-      <option value="1344x768">Landscape · 7:4</option>
-    </select>
-
+    <section class="group"><h3>Your data</h3>
+      <div class="row"><span>Delete all chats<small>Removes every conversation from this account.</small></span><button class="btn btn-danger" type="button" id="deleteChats">Delete</button></div>
+      <details class="privacy"><summary>Where do my messages go?</summary>
+        <p class="help">Your chats are saved encrypted in your account. To answer you, Xeroyo sends the conversation and attachments to Kilo Gateway, which passes them to free AI models; OVHcloud is the backup. Some of those models keep messages to improve their services. Web questions go to FreeSerp, Jina, Wikipedia and similar public sources, weather questions to Open-Meteo, and picture descriptions to Pollinations. Keep passwords and private details out of messages.</p></details>
     </section>
-    <p id="settingsError" class="error" role="alert"></p>
     <div class="modal-actions">
-      <button class="btn btn-ghost" type="button" id="accountSettings"><i data-icon="user"></i>Account</button><button type="button" id="cancelSettings" hidden>Cancel</button>
+      <button class="btn btn-ghost" type="button" id="accountSettings"><i data-icon="user"></i>Account</button>
       <div class="grow"></div>
-      <button class="btn btn-primary" value="save" id="saveSettings"><i data-icon="check"></i>Save</button>
+      <button class="btn btn-primary" id="saveSettings"><i data-icon="check"></i>Done</button>
     </div>
   </form>
 </dialog>

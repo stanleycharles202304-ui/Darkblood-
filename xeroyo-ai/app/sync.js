@@ -1,6 +1,8 @@
 import {rememberShared} from "./remember.js";
 import {ACCOUNT_ORIGIN} from "./connection.js";
 import {portableBackup} from "./profile.js";
+import {merge,equal} from "./merge.js";
+export {merge};
 export function serverURL(s){
   try{
     const u=new URL(s);
@@ -23,27 +25,6 @@ export async function api(path,data,token="",endpoint=origin()){
   return out;
 }
 const clone=v=>JSON.parse(JSON.stringify(v));
-const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-export function merge(base,local,remote){
-  const asMap=arr=>new Map(arr.map(c=>[c.id,c]));
-  const [old,own,other]=[base,local,remote].map(s=>asMap(s.chats));
-  const list=[];
-  for(const id of new Set([...own.keys(),...other.keys()])){
-    const a=old.get(id),b=own.get(id),c=other.get(id);
-    if(!a){if(b||c)list.push(b||c);continue;}
-    if(!b||!c){
-      const changed=b||c;
-      if(changed&&!equal(changed,a))list.push({...changed,id:crypto.randomUUID(),title:"Recovered · "+changed.title.slice(0,50)});
-      continue;
-    }
-    if(equal(a,b)){list.push(c);continue;}
-    if(!equal(a,c)&&!equal(c,b))list.push({...c,id:crypto.randomUUID(),title:"Other device · "+c.title.slice(0,50)});
-    list.push(b);
-  }
-  const prefs={...remote.settings};
-  for(const k of Object.keys(local.settings))if(!equal(local.settings[k],base.settings[k]))prefs[k]=local.settings[k];
-  return {chats:list.sort((a,b)=>b.updated-a.updated),settings:prefs};
-}
 export function sharedSession(first,{changed,busy,generating=()=>false,notice,expired}){
   const {token}=first,endpoint=origin();
   const call=(p,d={})=>api(p,d,token,endpoint).catch(e=>{if(e.status===401)expired();throw e;});

@@ -72,7 +72,7 @@ export const isCoding = value=>{
 // A reply such as "make it blue" or "the button doesn't work" after a coding turn.
 const codeFollowUp=/^(?:(?:ok|okay|now|and|also|but|bro|yo|no|nope|please|pls|then|nah|so)[, ]+)*(?:(?:can|could|would) (?:you|u) )?(?:please )?(?:(?:it|its|it's|this|that|still|nothing|fix|add|change|remove|delete|put|move|replace|update|use|try again|continue|keep going|go on|finish|again|more|undo|rename|resize|center|include|agrega|cambia|quita|arregla|sigue|continua)\b|make (?:it|the|them|that|this|all|every\w*|sure)\b|(?:not|isn'?t|doesn'?t|didn'?t|won'?t|can'?t|no) (?:working|work|run|running|load|loading|funciona)\b|why(?:$|[?!. ]*$| (?:is|does|did|do|isn'?t|doesn'?t|won'?t|not|are|use)\b(?: (?:it|its|this|that|the|you|not|there|nothing)\b|[ ?]*$))|i (?:want|need|get|got|see|cant|can't) (?:it|the|an?|to|this|that|them|more|nothing|see|\d+)\b|(?:when|if|every time) (?:i|you) (?:press|click|run|tap|open|play|jump|move|type|hit|die)\b|(?:give|show|send) (?:me )?(?:the|all|full|everything)\b|(?:the|my) (?:\w+ ){1,4}(?:is|are|isn'?t|aren'?t|doesn'?t|don'?t|does|won'?t|wont|can'?t|not|keeps?|should|stops?|stopped|looks?)\b|(?:how|where) (?:do|can|should) i (?:run|use|open|test|save|put|paste|install|play|host|add|change|upload|start)\b|(?:it )?says?\b|explain (?:it|this|that|the)\b|no funciona\b|hazlo\b)/;
 export const isCodingFollowUp = value=>value.length<=600&&!/^(?:(?:ok|okay|so|and|but) )*(?:that|this|it)(?:'?s| is| was)? (?:(?:so|really|very|pretty) )?(?:good|great|cool|nice|awesome|amazing|perfect|funny|all|fine)\b/.test(plain(value).trim())&&codeFollowUp.test(plain(value).trim());
-const personal=/@|(?:\b(?:api.?key|secret|session|token|private|login|password|sign.in|log.in|address|pin|phone|my account|mi cuenta|contraseña|passcode|ssn|dob|birthday|bank|bearer|authorization|recovery|access key|invite|verification|credential|medical|diagnosis|homework|home address)\b)|(?:\d[ ().+-]*){7,}|[a-z\d_-]{30,}|\b(?:sk-|ghp_|pk_live_)[\w-]+/i;
+const personal=/@|(?:\b(?:api.?key|pwd|social security|depression|hiv|therapy|secret|session|token|private|login|password|sign.in|log.in|address|pin|phone|my account|mi cuenta|contraseña|passcode|ssn|dob|birthday|bank|bearer|authorization|recovery|access key|invite|verification|credential|medical|diagnosis|homework|home address)\b)|(?:\d[ ().+-]*){7,}|[a-z\d_-]{30,}|\b(?:sk-|ghp_|pk_live_|AKIA)[\w-]+|\b(?:10|127|192\.168|172\.(?:1[6-9]|2\d|3[01]))(?:\.\d{1,3}){2,3}\b|\b\d{1,5} (?:[a-z]+ ){1,3}(?:street|st|avenue|ave|road|rd|lane|ln|drive|blvd|boulevard|court)\b/i;
 const promptOnly=/\b(?:rewrite|reword|write me|translate|write a|compose|draft|my name|i am|i'm|my school|my friend|my family|my dad|my mom|i live|mi casa|my code|i feel|i have|i had|i got|me llamo|traduce|do not search|don't (?:browse|search)|no web|without the web|offline only)\b/i;
 // Live lookup is for answers that change over time or a search the person asked for.
 // Small talk, general knowledge, advice and creative work go straight to the model.
@@ -201,14 +201,14 @@ export function parseSearch(data,query=""){
   const j=JSON.parse(src);
   return j.ok===false?[]:rows(j.results,"Web",query);
 }
-async function fallback(q,signal){
+async function wikipedia(q,signal){
+  const params=new URLSearchParams({action:"query",format:"json",formatversion:"2",origin:"*",generator:"search",
+    gsrsearch:q,gsrlimit:"4",prop:"extracts|info",inprop:"url",exintro:"1",explaintext:"1",exchars:"1200"});
+  const j=await load("https://en.wikipedia.org/w/api.php?"+params,signal,true,9200);
+  return rows((j.query?.pages||[]).sort((a,b)=>a.index-b.index).filter(p=>p.extract).map(p=>({url:p.fullurl,title:p.title,snippet:p.extract})),"Wikipedia");
+}
+async function fallback(q,signal,wiki){
   const enc=encodeURIComponent(q), json=u=>load(u,signal,true,9200);
-  const wiki=async()=>{
-    const params=new URLSearchParams({action:"query",format:"json",formatversion:"2",origin:"*",generator:"search",
-      gsrsearch:q,gsrlimit:"4",prop:"extracts|info",inprop:"url",exintro:"1",explaintext:"1",exchars:"1300"});
-    const j=await json("https://en.wikipedia.org/w/api.php?"+params);
-    return rows((j.query?.pages||[]).sort((a,b)=>a.index-b.index).filter(p=>p.extract).map(p=>({url:p.fullurl,title:p.title,snippet:p.extract})),"Wikipedia");
-  };
   const ddg=async()=>{
     const j=await json("https://api.duckduckgo.com/?q="+enc+"&format=json&no_html=1&skip_disambig=1");
     return rows([{title:j.Heading,url:j.AbstractURL,snippet:j.AbstractText},...(j.Results||[]).map(x=>({url:x.FirstURL,snippet:x.Text}))],"DuckDuckGo");
@@ -238,6 +238,8 @@ async function fallback(q,signal){
 export async function search(q,signal,desktop){
   if(!q || q.length>220 || personal.test(q))return [];
   signal.throwIfAborted();
+  // Wikipedia is asked at the same time: it is quick and strong on people, events and results.
+  const known=wikipedia(q,signal);known.catch(()=>{});
   try{
     let docs;
     if(desktop?.webSearch){
@@ -248,9 +250,32 @@ export async function search(q,signal,desktop){
       docs=parseSearch(await load("https://r.jina.ai/"+target,signal,false,8000),q);
     }
     signal.throwIfAborted();
-    if(docs.length)return docs;
+    if(docs.length){
+      const extra=isCoding(q)?[]:await Promise.race([known.catch(()=>[]),new Promise(done=>setTimeout(done,1200,[]))]);
+      signal.throwIfAborted();
+      const seen=new Set(docs.map(d=>d.url));
+      return [...docs,...extra.filter(d=>!seen.has(d.url)).slice(0,2)];
+    }
   }catch{signal.throwIfAborted();}
-  return fallback(q,signal);
+  return fallback(q,signal,()=>known);
+}
+export const safeQuery=q=>q.length>1&&!personal.test(q)&&!/[@\r\n]|:\/\//.test(q);
+// Reads one public page as plain text.
+export async function readURL(url,signal,desktop){
+  let content;
+  if(desktop?.fetchPage){
+    const r=await desktop.fetchPage(url);
+    if(!r.ok)throw new Error("Reader unavailable");
+    if(/html/i.test(r.contentType)){
+      const tpl=document.createElement("template");
+      tpl.innerHTML=r.body;
+      tpl.content.querySelectorAll("script,style,noscript,nav,footer,form,iframe,svg,aside,template").forEach(n=>n.remove());
+      const root=tpl.content.querySelector("article,main")||tpl.content;
+      content=root.textContent.replace(/\s+/g," ").trim();
+    }else content=r.body;
+  }else content=await load("https://r.jina.ai/"+url,signal,false,8000);
+  if(!content.trim()||/^Warning: Target URL returned error/im.test(content))throw new Error("The page could not be read.");
+  return {url,text:content,kind:"Page",title:new URL(url).hostname};
 }
 export async function gather(text,signal,status,desktop) {
   const links=[...new Set(findLinks(text))].slice(0,3);
@@ -260,24 +285,7 @@ export async function gather(text,signal,status,desktop) {
     const valid=links.map(publicURL);
     if(valid.some(u=>!u)) throw new Error("Use public HTTPS pages without credentials, local addresses or private tokens.");
     status("Reading "+valid.length+" public page"+(valid.length>1?"s":"")+"…");
-    docs=await Promise.all(valid.map(async url=>{
-      try {
-        let content;
-        if(desktop?.fetchPage) {
-          const r=await desktop.fetchPage(url);
-          if(!r.ok) throw new Error("Reader unavailable");
-          if(/html/i.test(r.contentType)){
-            const tpl=document.createElement("template");
-            tpl.innerHTML=r.body;
-            tpl.content.querySelectorAll("script,style,noscript,nav,footer,form,iframe,svg,aside,template").forEach(n=>n.remove());
-            const root=tpl.content.querySelector("article,main")||tpl.content;
-            content=root.textContent.replace(/\s+/g," ").trim();
-          } else content=r.body;
-        } else content=await load("https://r.jina.ai/"+url,signal);
-        if(!content.trim()||/^Warning: Target URL returned error/im.test(content))throw new Error();
-        return {url,text:content,kind:"Page",title:new URL(url).hostname};
-      } catch {return {url,failed:true};}
-    }));
+    docs=await Promise.all(valid.map(url=>readURL(url,signal,desktop).catch(()=>{signal.throwIfAborted();return {url,failed:true};})));
   } else {
     status("Searching public sources…");
     try {docs=await search(text,signal,desktop);}catch {signal.throwIfAborted();}
@@ -285,6 +293,6 @@ export async function gather(text,signal,status,desktop) {
   signal.throwIfAborted();
   const good=docs.filter(p=>!p.failed);
   if(!good.length) throw new Error(links.length?"No page could be read. Check the link or paste the public text instead.":"Search is unavailable or found no matches. Try keywords or paste a public HTTPS link.");
-  const size=Math.floor(4400/good.length);
+  const size=Math.floor(30000/good.length);
   return {context:good.map(p=>({url:p.url,kind:p.kind,text:p.text.slice(0,size)})),sources:docs.map(p=>({url:p.url,ok:!p.failed,kind:p.kind,title:String(p.title||"").slice(0,120)}))};
 }

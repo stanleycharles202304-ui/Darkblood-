@@ -1,10 +1,9 @@
 // Xeroyo service worker: keeps the app itself available offline.
-// The AI models are cached separately by the AI engine.
 const VERSION = "xeroyo-v3.1.2";
 const SHELL = [
   "./",
   "app.js",
-  "brain.js","remember.js","device.js","project.js","calculator.js","clip.js","cpu.js","accounts.js","sync.js","connection.js",
+  "brain.js","tools.js","pictures.js","work.js","guide.js","merge.js","remember.js","device.js","project.js","calculator.js","clip.js","accounts.js","sync.js","connection.js",
   "icons/apple-touch-icon.png",
   "icons/aurora.jpg",
   "icons/car.jpg",
@@ -26,10 +25,7 @@ const SHELL = [
   "vendor/jetbrains-mono.woff2",
   "vendor/manrope.woff2",
   "vendor/marked.esm.js",
-  "vendor/purify.es.js",
-  "vendor/web-llm.js",
-  "vendor/wllama.js",
-  "vendor/wllama-compat.wasm","vendor/wllama.wasm"
+  "vendor/purify.es.js"
 ];
 
 self.addEventListener("install", (e) => {

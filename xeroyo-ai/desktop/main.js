@@ -78,6 +78,14 @@ function createWindow() {
     return { action: "deny" };
   });
   win.webContents.on("will-navigate", (e, url) => { if (!fromApp(url)) e.preventDefault(); });
+  // Right-click: copy, paste and spelling suggestions, as in any Windows app.
+  win.webContents.on("context-menu", (_e, on) => {
+    const items = on.misspelledWord ? on.dictionarySuggestions.slice(0, 5).map(word => ({ label: word, click: () => win.webContents.replaceMisspelling(word) })) : [];
+    if (items.length) items.push({ type: "separator" });
+    if (on.isEditable) items.push({ role: "cut", enabled: on.editFlags.canCut }, { role: "copy", enabled: on.editFlags.canCopy }, { role: "paste", enabled: on.editFlags.canPaste }, { type: "separator" }, { role: "selectAll" });
+    else if (on.selectionText.trim()) items.push({ role: "copy" });
+    if (items.length) Menu.buildFromTemplate(items).popup({ window: win });
+  });
   win.loadURL(ORIGIN + "/index.html");
 }
 

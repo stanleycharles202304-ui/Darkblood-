@@ -1,4 +1,5 @@
 import {ticket,remember,forget} from "./remember.js";
+import {merge} from "./merge.js";
 // Device-local accounts. The IDB value contains an authenticated, encrypted
 // snapshot. Local metadata includes username, revision, salt, an optional email lookup tag and a wrapped key.
 const enc = new TextEncoder(), dec = new TextDecoder();
@@ -96,6 +97,7 @@ export async function resumeDevice({id,key}){
   return session(id,row.salt,key,row.rev,state,row.recovery);
 }
 function session(id,salt,key,rev,state,recovery) {
+  let saved=JSON.stringify(state); // What this window last read or wrote, to tell its changes from another window's.
   let queue = Promise.resolve();
   function enqueue(operation) {
     const work = queue.then(operation);
@@ -108,19 +110,34 @@ function session(id,salt,key,rev,state,recovery) {
     await commit({id,salt:s,iv,data,rev:rev+1,emailTag:await emailTag(state.email),recovery:wrapped},rev);
     rev++;
   }
+  async function store(){
+    let merged=false;
+    const row=await read(id);
+    if(row&&rev&&row.rev!==rev){
+      // Another window saved first. Keep its changes and ours.
+      let theirs;
+      try{({state:theirs}=await decrypt(row,key));}
+      catch{throw new Error("The password was changed in another window. Sign in again.");}
+      const both=merge(JSON.parse(saved),state,theirs);
+      // Keep the same list object: the app holds on to it while this save is under way.
+      state.chats.splice(0,Infinity,...both.chats);state.settings=both.settings;
+      rev=row.rev;recovery=row.recovery;merged=true;
+    }
+    const text=JSON.stringify(state);
+    await write(enc.encode(text),key,salt);
+    saved=text;
+    return merged;
+  }
   return {
     state,
     remember:()=>remember({id,key}),
-    save() {
-      const bytes = enc.encode(JSON.stringify(state));
-      return enqueue(()=>write(bytes,key,salt));
-    },
+    save:()=>enqueue(store),
     get hasRecovery(){return !!recovery;},
     prepareRecovery(pw){
       return enqueue(async()=>{
+        await store();
         const row=await read(id);
-        if(row?.rev!==rev)throw Error("Reopen the profile before creating a recovery key.");
-        const {key:source}=await open(row,pw,true);
+        const {key:source}=await open(row,pw,true).catch(()=>{throw new Error("Your current password is not correct.");});
         const raw=rnd(32);
         const wrapping=await crypto.subtle.importKey("raw",raw,"AES-KW",false,["wrapKey"]);
         const wrapped=await crypto.subtle.wrapKey("raw",source,wrapping,"AES-KW");
@@ -137,9 +154,9 @@ function session(id,salt,key,rev,state,recovery) {
     changePassword(oldPw,newPw) {
       checkPassword(newPw);
       return enqueue(async()=>{
+        await store();
         const record = await read(id);
-        if(record?.rev !== rev) throw new Error("Sign in again to change your password.");
-        await open(record,oldPw);
+        await open(record,oldPw).catch(()=>{throw new Error("Your current password is not correct.");});
         const newSalt = rnd(16), newKey = await derive(newPw,newSalt);
         await write(enc.encode(JSON.stringify(state)),newKey,newSalt,null);
         recovery=null;
@@ -148,9 +165,8 @@ function session(id,salt,key,rev,state,recovery) {
       });
     },
     async backup() {
-      await queue;
+      await enqueue(store);
       const r = await read(id);
-      if (r.rev !== rev) throw new Error("Reopen this profile before exporting.");
       const header = enc.encode(JSON.stringify({format:"xeroyo/1",id})+"\n");
       return new Blob([header,r.salt,r.iv,r.data],{type:"application/octet-stream"});
     }

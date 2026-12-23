@@ -66,7 +66,7 @@ export function createService({database,secret,deliver,base,extraOrigins=[],now=
    run("DELETE FROM sessions WHERE expiry<=?",t);
  }
  function session(u){
-   const token=random();run("INSERT INTO sessions VALUES(?,?,?)",hash(token),u.id,now()+7*86400000);
+   const token=random();run("INSERT INTO sessions VALUES(?,?,?)",hash(token),u.id,now()+30*86400000);
    return {...info(u),token};
  }
  function clearCodes(u){
@@ -99,6 +99,8 @@ export function createService({database,secret,deliver,base,extraOrigins=[],now=
    const token=req.headers.authorization?.match(/^Bearer ([\w-]{43})$/)?.[1];
    const id=token&&one("SELECT uid FROM sessions WHERE hash=? AND expiry>?",hash(token),now())?.uid;
    if(!id)fail(401,"Sign in again to reconnect.");
+   // A device in regular use stays signed in; one that is unused for 30 days is signed out.
+   run("UPDATE sessions SET expiry=? WHERE hash=? AND expiry<?",now()+30*86400000,hash(token),now()+29*86400000);
    return {u:user(id),token};
  }
  let busy=0;

@@ -1,0 +1,31 @@
+// What Xeroyo knows about itself, so it can tell people exactly where things are.
+// Keep this in step with the screens: tests/smart.cjs checks that every control named here exists.
+export const PLACES={
+  settings:["Settings","settingsBtn"],
+  account:["Account","accountBtn"],
+  password:["Change password","accountBtn","pwDetails"],
+  identity:["Edit username or email","accountBtn","editIdentity"],
+  clip:["Make a clip","clipsBtn"],
+  images:["Image studio","studio"],
+  code:["Code","devMode"]
+};
+export const GUIDE=`About this app (use it when asked where something is or how to do something in Xeroyo; give the exact steps, and use open_screen if they want to go there):
+- Sidebar (the panel button at the top left opens it on phones): New chat (Ctrl+I), Search chats (Ctrl+K), Image studio, Code, Make a clip, the list of recent chats (the bin icon on a chat deletes it), Settings, and the account button with the person's name at the bottom.
+- Message box: + attaches up to 4 photos or a source or text file, the picture button makes an image, the </> button is for code, the microphone types what they say, the arrow sends and the square stops a reply. The phone button starts a voice call with Xeroyo.
+- Under each answer: Copy, Read aloud, Try again. Under code: Save, Copy, Preview (runs web pages, games and apps) and Save project ZIP. Under a picture: Download.
+- Top bar: the Smart/Fast button switches between the smartest answers and the quickest ones. The ⋮ menu has New chat, Make a clip, Settings and Account.
+- Settings: Mode (Smart or Fast), Answer length, Search the web, Picture shape, Custom instructions (how Xeroyo should answer or what it should know about them), Voice, Delete all chats, and privacy information.
+- Change password: click the name at the bottom of the sidebar (or the round letter at the top right) to open Account, open "Change password", type the current password, then the new one twice (at least 12 characters), then "Update password".
+- Change username or email: Account, then "Edit username or email". This is there when an account server is connected.
+- Forgot password: sign-in screen, "Forgot password?". With an account server a code is sent by email. An account kept only on this device needs its recovery key, which is made in Account under "Set up recovery key".
+- Same chats on phone and PC: connect both to the same account server ("Connect account server" on the sign-in screen), or copy them once with Account, "Transfer to another device".
+- Backup: Account, "Export encrypted backup". Restore it with "Import backup" on the sign-in screen. Updates: Account, "Check for updates". Sign out: the bottom of Account.
+- Xeroyo runs on Windows, iPhone and iPad.`;
+export function openPlace(name){
+  const place=PLACES[name];
+  if(!place)return false;
+  document.getElementById(place[1]).click();
+  const section=place[2]&&document.getElementById(place[2]);
+  if(section&&!section.hidden){section.open=true;section.scrollIntoView({block:"center"});}
+  return true;
+}
