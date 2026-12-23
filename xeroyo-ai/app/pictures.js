@@ -39,11 +39,13 @@ async function paint(prompt,{size,signal,line}){
         return {url:c.toDataURL("image/jpeg",0.92),w:c.width,h:c.height,prompt,seed};
       }finally{URL.revokeObjectURL(local);}
     }
-    r.body?.cancel().catch(()=>{});
     const queued=[402,429].includes(r.status);
+    // The reply says how long the queue is, for example "Retry after 18s".
+    const told=queued?/retry after (\d+) ?s/i.exec(await r.text().catch(()=>""))?.[1]:0;
+    if(!queued)r.body?.cancel().catch(()=>{});
     if(!queued&&![500,502,503].includes(r.status)||tries>=(queued?10:4))throw new Error("The free picture service isn’t working right now. Tap Try again in a moment.");
     // The free service makes one picture at a time, so wait here instead of asking the person to retry.
-    let left=Math.min(60,Math.max(3,Number(r.headers.get("retry-after"))||(r.status===402?45:5)))+1;
+    let left=Math.min(60,Math.max(3,Number(told||r.headers.get("retry-after"))||(r.status===402?45:5)))+1;
     for(;left>0;left--){line.update("Waiting for the picture maker, "+left+"s left");await wait(1000,signal);}
     line.update("Painting the picture");
   }

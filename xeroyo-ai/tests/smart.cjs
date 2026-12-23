@@ -137,7 +137,7 @@ async function check(name,run){
     assert.match((await p.locator('.work-steps li').allTextContents()).join('|'),/Missing: a golden dog\|Painted it again/);await p.context().close();
   }),
   ()=>check('A busy picture maker is waited for, with a countdown',async()=>{
-    const {p}=await open((m,b)=>/asked for this picture/.test(lastText(b))?sse('OK'):sse('A fluffy cat, large and fully visible.'),{other:(u,n)=>n===1?{status:402,headers:{...cors,'Retry-After':'2'},body:'{}'}:picture()});
+    const {p}=await open((m,b)=>/asked for this picture/.test(lastText(b))?sse('OK'):sse('A fluffy cat, large and fully visible.'),{other:(u,n)=>n===1?{status:402,headers:cors,body:'{"error":{"message":"Free limit reached. Retry after 2s, or wait."}}'}:picture()});
     await p.fill('#input','draw a cat');await p.click('#sendBtn');await p.waitForFunction(()=>/Waiting for the picture maker, \d+s left/.test(document.querySelector('.work-now')?.textContent));
     await p.waitForSelector('.assistant .gen img');await p.context().close();
   }),
