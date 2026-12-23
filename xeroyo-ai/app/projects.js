@@ -7,7 +7,12 @@ export const projects=()=>{const list=kit.data("projects",[]);return Array.isArr
 export const projectOf=chat=>chat?.project?projects().find(p=>p.id===chat.project):undefined;
 let view=null;
 export const openProject=()=>projects().find(p=>p.id===view);
-export function showProject(id){view=id;hooks.fresh.forEach(f=>{const c=kit.current();if(c&&!c.messages.length)f(c);});kit.renderChatList();chip();}
+export function showProject(id){
+  view=id;
+  const c=kit.current(),home=!!c&&!c.messages.length;
+  if(home)hooks.fresh.forEach(f=>f(c));
+  kit.renderChatList();hooks.home.forEach(f=>f(home));
+}
 // A new chat belongs to the project that is open in the sidebar.
 hooks.fresh.push(chat=>{if(openProject())chat.project=view;else delete chat.project;});
 

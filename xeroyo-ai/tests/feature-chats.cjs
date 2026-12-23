@@ -139,6 +139,7 @@ const list=[
   const pdf=await p.pdf({printBackground:true});assert(pdf.length>8000);if(process.env.SHOTS)fs.writeFileSync(path.join(process.env.SHOTS,'print.pdf'),pdf);await p.evaluate(()=>dispatchEvent(new Event('afterprint')));assert.equal(await p.locator('#printout').count(),0);
   await p.keyboard.press('Control+/');await p.waitForSelector('#keys[open]');await shot(p,'pc-keys');await p.keyboard.press('Control+/');assert.equal(await p.locator('#keys[open]').count(),0);
   await p.keyboard.press('Control+i');await p.waitForSelector('#continueCard:visible');assert.match(await p.innerText('#continueCard'),/Continue where you left off[\s\S]*draw a flow/i);await shot(p,'pc-home');
+  await seed(p,[chat('zzz','From the phone',-.0001,['hi','There **it** is.'],{on:'iPhone'})]);assert.match(await p.innerText('#continueCard'),/on your iPhone\s+From the phone\s+There it is\./);await kit(p,'kit=>kit.removeChat("zzz")');
   await p.click('#continueCard');assert.equal(await p.locator('.msg').count(),2);
   await p.click('#input');await p.keyboard.press('ArrowUp');await p.waitForSelector('.edit textarea');await p.context().close();
 }),
