@@ -265,6 +265,16 @@ async function check(name,run){
     assert.match(await p.evaluate(async()=>{const {hooks}=await import('./kit.js');return hooks.instructions.map(f=>{try{return f({chat:{messages:[]},userMsg:{content:''}});}catch{return '';}}).join(' ');}),/local time is 00:0\d/);
     await p.clock.runFor(300000);assert.match(await p.innerText('.x-timers'),/Time is up/);assert.match(await p.innerText('.x-alarm'),/Night/);await p.context().close();
   }),
+  ()=>check('The message box stays on a small screen with everything on, long names wrap, a timer covers nothing, boards are not mirrored',async()=>{
+    const {p}=await open(()=>sse('Hi'),{viewport:{width:375,height:667},hasTouch:true,isMobile:true});
+    await p.evaluate(async()=>{const {kit,hooks}=await import('./kit.js');kit.data('mytools',[]).push({id:'a',name:'Short',icon:'star',instructions:'x'},{id:'b',name:'W'.repeat(40),icon:'star',instructions:'W'.repeat(300)});kit.data('family',{}).on=true;(await import('./explore/reminders.js')).addReminder('W'.repeat(90),Date.now()+6e5);await kit.persist();document.documentElement.dir='rtl';});
+    await signIn(p);await p.evaluate(async()=>{const {hooks}=await import('./kit.js');hooks.open('my-a');});assert.equal(await p.locator('#homeExtras .chip').count(),4);
+    assert.ok(await p.evaluate(()=>document.getElementById('sendBtn').getBoundingClientRect().bottom<=innerHeight));
+    await go(p,'tools');assert.equal(await p.evaluate(()=>{const d=document.getElementById('tools');return d.scrollWidth-d.clientWidth;}),0);await shut(p,'tools');
+    await p.evaluate(async()=>{document.documentElement.dir='rtl';(await import('./explore/timer.js')).startTimer(300,'Tea');});await p.evaluate(async()=>(await import('./explore.js')).runFeature('chess'));await p.waitForSelector('#chess .x-timers');await p.waitForTimeout(400);
+    const at=await p.evaluate(()=>{const r=n=>document.querySelector(`.x-board [aria-label^="${n}"]`).getBoundingClientRect(),t=document.querySelector('#chess .x-timers').getBoundingClientRect();return [r('a1').left<r('h1').left,t.bottom<=r('a8').top+1];});assert.deepEqual(at,[true,true]);
+    await p.context().close();
+  }),
   ()=>check('Explore has every tool once, in groups that belong together',async()=>{
     const {p}=await open(()=>sse('Hi'));await p.click('#exploreBtn');
     const titles=await p.locator('#explore .tile b').allInnerTexts(),groups=await p.locator('#explore .section-title').allInnerTexts();

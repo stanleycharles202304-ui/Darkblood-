@@ -179,3 +179,9 @@
 .keyboard #homeExtras{display:none}
 /* A chess board and a time line keep their direction in languages that are read from right to left. */
 .x-board,.x-chart,.x-axis,.x-moves{direction:ltr}
+/* In a dialog on a phone the timer is small and stands in the empty part of the header, so it covers nothing. */
+@media(max-width:600px){
+  dialog .x-timers{top:calc(var(--top) + 37px);right:auto;inset-inline-end:66px}
+  dialog .x-timer{padding-block:0;min-height:40px}dialog .x-timer small,dialog .x-timer [data-do=hold],dialog .x-timer [data-do=more],dialog .x-timer:not(.done) [data-do=stop]{display:none}dialog .x-timer:not(.done){padding-inline:14px 6px}
+}
+@media(max-height:860px) and (max-width:600px){:root[data-text=huge] #homeExtras .x-tip{display:none}}
