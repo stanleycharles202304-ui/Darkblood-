@@ -34,7 +34,7 @@ for(const p of [phone,pc]){
  await p.route("https://ai-gateway.kilo.ai/**",route=>route.fulfill({json:{choices:[{message:{content:"Sync check passed."}}]},headers:{"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization,content-type"}}));
  
 }
-const send=async(p,t)=>{await p.fill('#input',t);await p.click('#sendBtn');await p.waitForSelector('#sendBtn:visible');};
+const send=async(p,t)=>{await p.fill('#input',t);await p.click('#sendBtn');if(await p.isVisible('#ask'))await p.click('#yes');await p.waitForSelector('#sendBtn:visible');};
 await phone.tap('#input');await phone.keyboard.type('...');assert.equal(await phone.inputValue('#input'),'...');
 await phone.setViewportSize({width:440,height:484});await phone.waitForTimeout(260);
 for(const id of ['#input','#sendBtn','#moreBtn']){const b=await phone.locator(id).boundingBox();assert(b.y+b.height<=484&&b.x+b.width<=440);}

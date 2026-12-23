@@ -92,6 +92,7 @@ async function enter(p,create=false) {
 }
 async function send(p,text) {
   await p.fill('#input',text); await p.click('#sendBtn');
+  if(await p.isVisible('#ask')) await p.click('#yes'); // the one-time notice on a device that did not sign up
   await p.waitForSelector('#sendBtn:visible');
   return p.locator('.assistant .md').last().innerText();
 }

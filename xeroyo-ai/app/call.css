@@ -1,8 +1,8 @@
 /* Voice call: one light, one line of state, three buttons. */
 .call{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;padding:calc(var(--top) + 20px) max(22px,env(safe-area-inset-right)) calc(var(--bottom) + 22px) max(22px,env(safe-area-inset-left));color:var(--ink);overflow:hidden;
-  background:radial-gradient(90% 60% at 50% 36%,#1c2142 0,#12142400 100%),radial-gradient(70% 40% at 50% 108%,#2a2350 0,#12142400 100%),#0b0c13}
+  background:linear-gradient(#0f1315e0 0,#0f1315a6 38%,#0f1315f2 74%,#0f1315),url(icons/sunset.webp) 50% 40%/cover,#0f1315}
 .call[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;justify-items:center;animation:call-in .35s ease-out both}
-.call::backdrop{background:#0b0c13}
+.call::backdrop{background:#0f1315}
 .call-top{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;min-height:28px;color:var(--secondary);font-size:14px;font-weight:540}
 .call-top time{font-variant-numeric:tabular-nums;color:var(--muted)}
 .call-stage{width:min(100%,620px);min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
@@ -11,25 +11,25 @@
 .call-light canvas{width:100%;height:100%;display:block;pointer-events:none}
 .call h2{font-size:25px;margin-top:2px}
 #callHint{color:var(--muted);font-size:14px;line-height:1.5;min-height:21px;margin-top:7px;max-width:430px;text-wrap:balance}
-.call[data-phase=problem] #callHint{color:#ffc9b8}
+.call[data-phase=problem] #callHint{color:var(--accent-bright)}
 .call-words{width:100%;height:clamp(84px,17dvh,150px);margin-top:16px;display:flex;flex-direction:column;gap:10px;overflow:auto;scrollbar-width:none}
 .call-words p{overflow-wrap:anywhere}
 #callHeard{color:var(--muted);font-size:14px;line-height:1.45;flex:none;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 #callHeard:empty,.call[data-phase=intro] #callNote{display:none}
-#callSaid{font-size:18px;line-height:1.5;color:#eceefa;text-wrap:pretty}
+#callSaid{font-size:18px;line-height:1.5;color:var(--ink);text-wrap:pretty}
 .call[data-phase=intro] .call-words,.call[data-phase=problem] .call-words{display:none}
 .call-bar{display:flex;align-items:flex-start;justify-content:center;gap:clamp(26px,9vw,46px);padding:8px 0 18px}
 .call-key{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;width:76px;font-size:12.5px;color:var(--secondary)}
 .call-key>span:first-child{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:#ffffff12;border:1px solid #ffffff14;color:var(--ink);transition:background-color .18s,color .18s}
 .call-key:hover>span:first-child{background:#ffffff1f}
 .call-key .icon{width:25px;height:25px}
-.call-key.on>span:first-child{background:#eef0ff;color:#14172a}
+.call-key.on>span:first-child{background:var(--ink);color:#15191b}
 .call-key.end>span:first-child{background:#e5484d;border-color:#ff8a8a40;color:#fff;width:76px;height:76px;margin-top:-6px;box-shadow:0 10px 34px #e5484d3d}
 .call-key.end{gap:2px}
 .call-key.end:hover>span:first-child{background:#f0565b}
 .call-key.end .icon{width:31px;height:31px;fill:currentColor;transform:rotate(135deg)}
 .call-key select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
-.call-key select option{background:#1b1d28;color:var(--ink)}
+.call-key select option{background:var(--raised);color:var(--ink)}
 .call-key:focus-within>span:first-child{outline:2px solid transparent}
 .call-key:has(select:focus-visible)>span:first-child{outline:2px solid var(--accent);outline-offset:3px}
 #callNote{font-size:12px;line-height:1.45;color:var(--muted);text-align:center;max-width:560px;text-wrap:balance}

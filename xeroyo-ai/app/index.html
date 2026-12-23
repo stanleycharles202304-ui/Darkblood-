@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; frame-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#0d0e13">
+<meta name="theme-color" content="#0f1315">
 <meta name="description" content="Xeroyo: a free AI assistant that chats, codes, searches the web and makes pictures.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -23,7 +23,7 @@
 <main id="access" class="access">
   <section class="showcase" aria-label="Xeroyo AI">
     <div class="wordmark"><img src="icons/icon-192.png" alt="">Xeroyo</div>
-    <div class="hero-caption"><span>Meet Xeroyo</span><h2>Where ideas<br>take shape.</h2></div>
+    <div class="hero-caption"><h2><span>Ask it.</span> <span>Build it.</span> <span>Picture it.</span></h2><p>Chat, working code and pictures in one place, on your PC, iPhone and iPad.</p></div>
   </section>
   <section class="access-right">
     <p id="opening" role="status">Opening Xeroyo…</p>
@@ -44,10 +44,15 @@
       <p id="authError" class="error" role="alert"></p>
       <button id="enterBtn" class="btn btn-primary btn-block"><span id="enterLabel">Create account</span><i data-icon="arrow-right"></i></button>
       <div class="auth-toggle"><span id="switchLabel">Already have an account?</span> <button type="button" class="text-btn" id="switchAuth">Sign in</button></div>
-      <p class="backup-hint" id="localWarning"></p>
-      <button class="text-btn restore" id="connection" type="button"><i data-icon="cloud"></i><span id="connectionText">Connect account server</span></button>
-      <button class="text-btn restore" id="oldAccount" type="button" hidden>Open an older device profile</button>
-      <button class="text-btn restore" type="button" id="restore"><i data-icon="folder-open"></i>Import backup</button><button type="button" class="text-btn restore" id="pasteBackup">Paste backup</button>
+      <div class="auth-more">
+        <p class="backup-hint" id="localWarning"></p>
+        <div class="auth-links">
+          <button class="text-btn restore" id="connection" type="button"><i data-icon="cloud"></i><span id="connectionText">Connect account server</span></button>
+          <button class="text-btn restore" id="oldAccount" type="button" hidden>Open an older device profile</button>
+          <button class="text-btn restore" type="button" id="restore"><i data-icon="folder-open"></i>Import backup</button>
+          <button type="button" class="text-btn restore" id="pasteBackup"><i data-icon="copy"></i>Paste backup</button>
+        </div>
+      </div>
       <input type="file" id="backupFile" accept="*/*" hidden>
     </form>
   </section>
@@ -59,7 +64,7 @@
     </div>
     <button class="btn btn-block" id="newChatBtn"><i data-icon="square-pen"></i>New chat<span class="grow"></span><kbd>Ctrl I</kbd></button>
     <label class="filter"><i data-icon="search"></i><input id="filter" type="search" placeholder="Search chats" aria-label="Search chats"><kbd>Ctrl K</kbd></label>
-    <button class="btn btn-ghost btn-block" id="studio"><i data-icon="image"></i>Image studio</button>
+    <button class="btn btn-ghost btn-block" id="studio"><i data-icon="image"></i>Pictures</button>
     <button class="btn btn-ghost btn-block" id="devMode"><i data-icon="code-xml"></i>Code</button>
     <button class="btn btn-ghost btn-block" id="clipsBtn"><i data-icon="video"></i>Make a clip</button>
     <div class="side-label">Recent</div>
@@ -76,7 +81,7 @@
     <header class="topbar">
       <button class="icon-btn" id="menuBtn" aria-label="Open chats"><i data-icon="panel-left"></i></button>
       <button class="model-pill" id="modelPill" title="Smart or Fast">
-        <span class="mobile-logo">Xeroyo</span><span id="modelName">Smart</span><i data-icon="down"></i>
+        <span class="mobile-logo"><img src="icons/icon-192.png" alt="">Xeroyo</span><span id="modelName">Smart</span><i data-icon="down"></i>
         <span class="dot" id="statusDot"></span>
       </button>
       <div class="grow"></div>
@@ -94,26 +99,28 @@
     <div class="scroll" id="scroll">
       <div class="thread" id="thread"></div>
       <div class="welcome" id="welcome">
-        <img class="hero-mark" src="icons/icon-512.png" alt="">
-        <div class="hello" id="hello"></div>
+        <p class="hello" id="hello"></p>
         <h1 id="homeTitle">What can I help with?</h1>
-      </div>
-      <div id="inspiration" hidden>
-        <button data-style="0"><img src="icons/aurora.jpg" alt=""><span>Photo</span></button>
-        <button data-style="1"><img src="icons/fox.jpg" alt=""><span>3D art</span></button>
-        <button data-style="2"><img src="icons/car.jpg" alt=""><span>Anime</span></button>
       </div>
       <div id="centerDock"></div>
       <div class="cards" id="shortcuts">
-        <button class="card" data-mode="image" data-prompt=""><i data-icon="image"></i>Create image</button>
-        <button class="card" data-mode="code" data-prompt=""><i data-icon="code-xml"></i>Code</button>
-        <button class="card" data-prompt="Help me write "><i data-icon="pen-line"></i>Write</button>
-        <button class="card" data-prompt="Brainstorm ideas for "><i data-icon="lightbulb"></i>Brainstorm</button>
+        <button class="card" data-mode="image" data-prompt=""><img src="icons/start-picture.webp" alt=""><span>Create a picture</span></button>
+        <button class="card" data-mode="code" data-prompt=""><img src="icons/start-code.webp" alt=""><span>Build with code</span></button>
+        <button class="card" data-prompt="Help me write "><img src="icons/start-write.webp" alt=""><span>Write something</span></button>
+        <button class="card" data-prompt="Brainstorm ideas for "><img src="icons/start-ideas.webp" alt=""><span>Find ideas</span></button>
+      </div>
+      <div id="inspiration" hidden>
+        <p class="strip-label">Start from a style</p>
+        <button data-style="0"><img src="icons/aurora.jpg" alt="Northern lights over a mountain lake"><span>Photo</span></button>
+        <button data-style="1"><img src="icons/fox.jpg" alt="A small felt fox reading a book"><span>3D art</span></button>
+        <button data-style="2"><img src="icons/car.jpg" alt="A red car on a coastal road at sunset"><span>Anime</span></button>
       </div>
       <div id="codeIdeas" hidden>
-        <button data-fill="Design a responsive single-file HTML website with inline CSS for ">Build a website<i data-icon="arrow-up-right"></i></button>
-        <button data-fill="Identify and fix the bug in this code, then add a small test.&#10;">Fix a bug<i data-icon="arrow-up-right"></i></button>
-        <button data-fill="Explain this code step by step.&#10;">Explain code<i data-icon="arrow-up-right"></i></button>
+        <p class="strip-label">Start from a task</p>
+        <button data-fill="Design a responsive single-file HTML website with inline CSS for "><i data-icon="panels-top-left"></i><span><b>Build a website</b><small>One file you can open anywhere</small></span></button>
+        <button data-fill="Make a small browser game about "><i data-icon="play"></i><span><b>Make a game</b><small>Playable in the browser</small></span></button>
+        <button data-fill="Identify and fix the bug in this code, then add a small test.&#10;"><i data-icon="wand-sparkles"></i><span><b>Fix a bug</b><small>Paste the code or attach the file</small></span></button>
+        <button data-fill="Explain this code step by step.&#10;"><i data-icon="book-open-text"></i><span><b>Explain code</b><small>Step by step, in plain words</small></span></button>
       </div>
     </div>
 
@@ -137,7 +144,7 @@
       <div id="disclosure" class="fineprint">Xeroyo can make mistakes. Check important information.</div>
     </footer>
     <div id="lowerDock"></div>
-    <div class="drop-overlay" id="dropOverlay"><i data-icon="image"></i>Drop a photo or source file</div>
+    <div class="drop-overlay" id="dropOverlay"><div><i data-icon="upload"></i>Drop a photo or source file</div></div>
   </section>
 
   <aside class="preview" id="preview" hidden>
@@ -163,7 +170,8 @@
       <h2><i data-icon="settings"></i>Settings</h2>
       <button class="icon-btn" type="button" aria-label="Close" id="dismissSettings"><i data-icon="x"></i></button>
     </div>
-    <section class="group"><h3>Answers</h3>
+    <h3 class="section-title">Answers</h3>
+    <div class="group">
       <div class="row"><label for="mode">Mode<small>Smart gives the best answers, Fast the quickest.</small></label>
         <select id="mode"><option value="smart">Smart</option><option value="fast">Fast</option></select></div>
       <div class="row"><label for="style">Answer length<small>How much Xeroyo writes back.</small></label>
@@ -172,17 +180,19 @@
         <input class="switch" type="checkbox" id="webSearch"></div>
       <div class="row stack"><label for="persona">Custom instructions<small>What should Xeroyo know about you, and how should it answer?</small></label>
         <textarea id="persona" rows="3" maxlength="4500" placeholder="Example: Call me Sam. Explain things simply."></textarea></div>
-    </section>
-    <section class="group"><h3>Pictures and voice</h3>
+    </div>
+    <h3 class="section-title">Pictures and voice</h3>
+    <div class="group">
       <div class="row"><label for="imageSize">Picture shape</label>
         <select id="imageSize"><option value="1024x1024">Square</option><option value="768x1344">Tall</option><option value="1344x768">Wide</option></select></div>
       <div class="row"><label for="voice">Voice<small>Used for Read aloud and calls.</small></label><select id="voice"></select></div>
-    </section>
-    <section class="group"><h3>Your data</h3>
+    </div>
+    <h3 class="section-title">Your data</h3>
+    <div class="group">
       <div class="row"><span>Delete all chats<small>Removes every conversation from this account.</small></span><button class="btn btn-danger" type="button" id="deleteChats">Delete</button></div>
       <details class="privacy"><summary>Where do my messages go?</summary>
         <p class="help">Your chats are saved encrypted in your account. To answer you, Xeroyo sends the conversation and attachments to Kilo Gateway, which passes them to free AI models; OVHcloud is the backup. Some of those models keep messages to improve their services. Web questions go to FreeSerp, Jina, Wikipedia and similar public sources, weather questions to Open-Meteo, and picture descriptions to Pollinations. Keep passwords and private details out of messages.</p></details>
-    </section>
+    </div>
     <div class="modal-actions">
       <button class="btn btn-ghost" type="button" id="accountSettings"><i data-icon="user"></i>Account</button>
       <div class="grow"></div>
@@ -199,26 +209,34 @@
     <form id="profileForm" method="post">
       <label for="nameEdit" class="field-label">Username</label><input id="nameEdit" maxlength="24" autocapitalize="none" required>
       <label for="emailEdit" class="field-label">Recovery email</label><input id="emailEdit" type="email" autocapitalize="none" maxlength="254" required>
-      <label class="checkrow"><input type="checkbox" id="allowMail"> Allow password recovery emails</label>
+      <label class="row"><span>Allow password recovery emails</span><input type="checkbox" class="switch" id="allowMail"></label>
       <label class="field-label" for="verifyEdit">Current password</label><input id="verifyEdit" required type="password" autocomplete="current-password">
       <button id="saveEdit" class="btn btn-primary">Save changes</button>
     </form></details>
-    <button class="text-btn" id="resetFromAccount" hidden>Reset by email</button>
+    <div id="legacy" class="notice" hidden><p class="help">Found unencrypted Xeroyo 2 chats on this device. Only import them if they’re yours. After saving, the old chats and any old API key will be removed from local storage.</p><button id="migrate" class="btn">Import my old chats</button></div>
+    <h3 class="section-title">Password</h3>
+    <div class="group">
+      <details id="pwDetails"><summary>Change password</summary>
+        <form id="changeForm" method="post">
+          <label for="oldPw" class="field-label">Current password</label><input required id="oldPw" autocomplete="current-password" type="password" maxlength="256">
+          <label for="nextPw" class="field-label">New password</label><input required id="nextPw" autocomplete="new-password" type="password" maxlength="256" placeholder="At least 12 characters">
+          <label for="againPw" class="field-label">Confirm new password</label><input required id="againPw" autocomplete="new-password" type="password" maxlength="256">
+          <button class="btn btn-primary" id="changeBtn">Update password</button>
+        </form>
+      </details>
+      <button class="item" type="button" id="resetFromAccount" hidden>Reset by email</button>
+      <button type="button" id="recoverySetup" class="item">Set up recovery key</button>
+    </div>
+    <p class="help" id="keyStatus"></p>
+    <h3 class="section-title">Your chats</h3>
+    <div class="group">
+      <button type="button" id="sendBackup" class="item">Transfer to another device</button>
+      <button type="button" class="item" id="backup">Export encrypted backup</button>
+      <button type="button" class="item" id="backupImport" hidden>Import chats from a backup</button>
+    </div>
     <p id="deviceInfo" class="help">This profile is saved here only. To use another device, transfer a backup or import it into a verified shared account.</p>
-    <div id="legacy" hidden><p class="help">Found unencrypted Xeroyo 2 chats on this device. Only import them if they’re yours. After saving, the old chats and any old API key will be removed from local storage.</p><button id="migrate" class="btn">Import my old chats</button></div>
-    <button type="button" id="recoverySetup" class="btn btn-block">Set up recovery key</button><p class="help" id="keyStatus"></p><button type="button" id="sendBackup" class="btn btn-block">Transfer to another device</button>
-    <button class="btn btn-block" id="backup"><i data-icon="download"></i>Export encrypted backup</button>
-    <p class="help">Save before reinstalling. Backups stay on your device until you transfer them.</p>
-    <button class="btn btn-block" id="backupImport" hidden>Import chats from a backup</button>
+    <p class="help">Save a backup before reinstalling. Backups stay on your device until you transfer them.</p>
     <input id="importData" type="file" accept=".xeroyo" hidden>
-    <details id="pwDetails"><summary>Change password</summary>
-      <form id="changeForm" method="post">
-        <label for="oldPw" class="field-label">Current password</label><input required id="oldPw" autocomplete="current-password" type="password" maxlength="256">
-        <label for="nextPw" class="field-label">New password</label><input required id="nextPw" autocomplete="new-password" type="password" maxlength="256" placeholder="At least 12 characters">
-        <label for="againPw" class="field-label">Confirm new password</label><input required id="againPw" autocomplete="new-password" type="password" maxlength="256">
-        <button class="btn btn-primary" id="changeBtn">Update password</button>
-      </form>
-    </details>
     <div class="update"><span>Xeroyo AI · 3.1.2</span><button id="checkUpdates" class="text-btn">Check for updates</button></div>
     <p class="help" id="updateInfo" role="status"></p>
     <p class="error" id="accountError" role="alert"></p>
@@ -226,7 +244,7 @@
   </div>
 </dialog>
 <dialog class="modal" id="clipDialog"><div class="modal-body">
-  <div class="modal-head"><h2><i data-icon="video"></i>Make a clip</h2><button type="button" data-dismiss aria-label="Close" class="icon-btn"><i data-icon="x"></i></button></div>
+  <div class="modal-head"><h2>Make a clip</h2><button type="button" data-dismiss aria-label="Close" class="icon-btn"><i data-icon="x"></i></button></div>
   <canvas hidden id="clipCanvas"></canvas><video id="clipPlayer" hidden controls playsinline muted></video>
   <p id="clipCount" class="help"></p>
   <fieldset id="clipInputs"><div class="pair"><button class="btn" id="clipPick"><i data-icon="plus"></i>Photos</button><button class="btn" id="useRecent"><i data-icon="image"></i>Chat images</button></div>

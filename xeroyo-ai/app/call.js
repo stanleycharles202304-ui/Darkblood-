@@ -227,7 +227,7 @@ function speaker(changed){
 // ---------------------------------------------------------------- the moving light
 function orb(canvas,look){
   const g=canvas.getContext("2d"),calm=matchMedia("(prefers-reduced-motion:reduce)");
-  const TONES={listening:[[122,158,255],[96,212,240],[150,130,255]],thinking:[[150,132,255],[108,122,240],[196,150,255]],speaking:[[176,150,255],[255,170,214],[126,160,255]],idle:[[108,116,150],[92,104,140],[126,126,160]]};
+  const TONES={listening:[[255,148,120],[255,196,140],[226,110,120]],thinking:[[120,176,184],[86,132,150],[255,170,140]],speaking:[[255,190,140],[255,132,110],[255,222,190]],idle:[[120,126,128],[96,106,110],[140,132,126]]};
   const mix=TONES.idle.map(c=>c.slice());
   let smooth=0,turn=0,then=0,frame=0;
   const draw=time=>{
@@ -255,7 +255,7 @@ function orb(canvas,look){
     }
     // sphere
     g.save();g.beginPath();g.arc(0,0,R,0,7);g.clip();
-    g.fillStyle="#10122a";g.fillRect(-R,-R,2*R,2*R);g.fillStyle=glow(-R*.2,-R*.35,R*1.7,[[0,rgb(0,.5)],[.6,rgb(2,.3)],[1,rgb(1,.16)]]);g.fillRect(-R,-R,2*R,2*R);
+    g.fillStyle="#141a1d";g.fillRect(-R,-R,2*R,2*R);g.fillStyle=glow(-R*.2,-R*.35,R*1.7,[[0,rgb(0,.5)],[.6,rgb(2,.3)],[1,rgb(1,.16)]]);g.fillRect(-R,-R,2*R,2*R);
     g.globalCompositeOperation="screen";
     [[0,.52,.95,1],[1,.6,.8,-.8],[2,.5,.9,.6],[0,.62,.62,-1.3]].forEach(([i,far,size,speed],k)=>{
       const a=t*speed+k*1.9,x=Math.cos(a)*R*far,y=Math.sin(a*1.1+k)*R*far;

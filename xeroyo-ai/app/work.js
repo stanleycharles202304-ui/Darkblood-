@@ -11,7 +11,7 @@ function block(){
   return el;
 }
 export function finishedWork(m){
-  if(!m.took)return null;
+  if(!m.took||m.calculated)return null;
   const el=block(),steps=Array.isArray(m.steps)?m.steps:[];
   el.classList.add("finished");
   el.querySelector(".work-now").textContent=(m.stopped?"Stopped after ":"Worked for ")+spent(m.took);
@@ -41,7 +41,8 @@ export function startWork(before){
       clearInterval(clock);
       m.took=Date.now()-began;m.steps=steps.map(s=>s.text).slice(0,40);
       if(stopped)m.stopped=true;
-      el.replaceWith(finishedWork(m));
+      const finished=finishedWork(m);
+      if(finished)el.replaceWith(finished);else el.remove();
     }
   };
 }
