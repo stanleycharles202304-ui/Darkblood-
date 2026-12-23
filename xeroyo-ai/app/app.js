@@ -19,6 +19,9 @@ import {GUIDE,PLACES,openPlace} from "./guide.js";
 import {calls} from "./call.js";
 import {kit,hooks} from "./kit.js";
 import {openExplore,openPlus,runFeature} from "./explore.js";
+import {tray,fileChip} from "./tray.js";
+import {filesOf,imagesOf,packFiles} from "./attachments.js";
+import {studyPage} from "./links.js";
 import "./features.js";
 // Xeroyo — a free AI assistant for Windows, iPhone and iPad.
 import DOMPurify from "./vendor/purify.es.js";
@@ -163,7 +166,7 @@ function saveChats(){
 const drafts=new Map(); // Text typed but not sent, for each chat.
 function clearDraft(){
   if(currentId)drafts.set(currentId,$("input").value);
-  pending=[]; activeFile=null;inputEpoch++; $("input").value="";autoGrow();renderPending();
+  tray.clear();$("input").value="";autoGrow();
   closePreview();$("filter").value="";
 }
 function newChat(preserveDraft=false) {
@@ -227,11 +230,12 @@ function messageEl(m, index) {
     el.innerHTML = `<div class="body">${imgs ? `<div class="msg-images">${imgs}</div>` : ""}${m.content ? `<div class="bubble"></div>` : ""}</div>`;
     if (m.content) {
       const bubble=el.querySelector(".bubble");bubble.textContent=m.content;bubble.dir="auto";
-      if(index===current()?.messages.findLastIndex(x=>x.role==="user")&&!m.images?.length&&!m.file)
+      if(index===current()?.messages.findLastIndex(x=>x.role==="user")&&!m.images?.length&&!filesOf(m).length)
         bubble.insertAdjacentHTML("afterend",`<div class="msg-actions"><button class="icon-btn" data-act="edit" title="Edit message" aria-label="Edit message">${icon("pen-line")}</button></div>`);
     }
-    if (m.file) {
-      const item=document.createElement("span");item.className="file-chip";item.innerHTML=icon("file-code")+escapeHtml(String(m.file.name));el.querySelector(".body").prepend(item);
+    const files=filesOf(m);
+    if(files.length){
+      const row=document.createElement("div");row.className="msg-files";row.append(...files.map(f=>fileChip(f)));el.querySelector(".body").prepend(row);
     }
   } else {
     el.innerHTML = `<img class="avatar" src="icons/icon-192.png" alt=""><div class="body"><div class="name">Xeroyo</div><div class="md" dir="auto"></div>
@@ -323,93 +327,33 @@ function dropOldModels(){
   }catch{}
 }
 
-// ---------------------------------------------------------------- pictures
-let inputEpoch=0;
-let activeFile=null;
-let pending = []; // data URLs waiting to be sent
-function addFiles(files) {
-  const epoch=inputEpoch;
-  for (const f of files) {
-    if(f.size>16*1024*1024){toast("Choose a picture under 16 MB.");continue;}
-    const reader=hooks.files.find(h=>h.match(f));
-    if(reader){
-      if(activeFile){toast("One file at a time. Xeroyo kept "+activeFile.name+".");continue;}
-      const mine=activeFile={name:f.name.slice(0,100),text:"",reading:true};renderPending();
-      reader.read(f,{progress:text=>{mine.status=text;if(activeFile===mine)renderPending();}}).then(out=>{
-        if(activeFile!==mine)return;
-        activeFile={name:out.name||mine.name,text:out.text||"",kind:out.kind};
-        pending.push(...(out.images||[]).slice(0,4-pending.length));renderPending();
-      }).catch(e=>{if(activeFile===mine){activeFile=null;renderPending();}toast(e.message||"Couldn’t read this file.",6000);});
-      continue;
-    }
-    if(!f.type.startsWith("image/")){
-      if(!/\.(txt|md|js|jsx|mjs|ts|tsx|py|css|html?|lua|json|csv|log|ini|toml|svg|rs|php|cs|c|go|cpp|java|swift|kt|rb|sql|sh|xml|yaml|yml)$/i.test(f.name)) {toast("Attach a photo, source file or plain text.");continue;}
-      if(f.size>240000 || activeFile){toast("Choose one small source file at a time.");continue;}
-      f.text().then(text=>{
-        if(epoch!==inputEpoch)return;
-        if(activeFile)return toast("One file at a time. Xeroyo kept "+activeFile.name+".");
-        if(!text.trim() || text.includes("\0"))return toast("Choose a nonempty text file.");
-        if(text.length>FILE_LIMIT)return toast("Limit the file to "+FILE_LIMIT.toLocaleString()+" characters or attach a shorter part.");
-        activeFile={name:f.name.slice(0,100),text};
-        activeFile.code=!/\.(md|txt|csv|log)$/i.test(f.name);
-        renderPending();
-      }).catch(()=>toast("Couldn’t read this file."));
-      continue;
-    }
-    const img = new Image();
-    const url = URL.createObjectURL(f);
-    img.onload = () => {
-      if(epoch!==inputEpoch || pending.length>=4){ URL.revokeObjectURL(url);if(epoch===inputEpoch)toast("Attach up to four pictures.");return; }
-      const scale = Math.min(1, 1024 / Math.max(img.width, img.height));
-      const c = document.createElement("canvas");
-      c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
-      const pen=c.getContext("2d");pen.fillStyle="#fff";pen.fillRect(0,0,c.width,c.height); // JPEG has no transparency.
-      pen.drawImage(img, 0, 0, c.width, c.height);
-      pending.push(c.toDataURL("image/jpeg", 0.85));
-      URL.revokeObjectURL(url);
-      renderPending();
-    };
-    img.onerror = () => { URL.revokeObjectURL(url); toast("Couldn't open that picture."); };
-    img.src = url;
-  }
-}
-const FILE_LIMIT=60000,MESSAGE_LIMIT=30000;
-function renderPending() {
-  const box = $("attachments");
-  box.innerHTML = "";
-  if(activeFile){
-    const file=document.createElement("button");
-    file.className="file-chip";file.innerHTML=icon("file-code")+escapeHtml(activeFile.name)+icon("x");
-    file.title="Remove attachment";file.onclick=()=>{activeFile=null;renderPending();};box.append(file);
-  }
-  pending.forEach((src, i) => {
-    const d = document.createElement("div");
-    d.className = "thumb";
-    d.innerHTML = `<img src="${src}" alt="Attached picture"><button aria-label="Remove">${icon("x")}</button>`;
-    d.querySelector("button").onclick = () => { pending.splice(i, 1); renderPending(); };
-    box.appendChild(d);
-  });
-  updateSendBtn();
-}
+const MESSAGE_LIMIT=30000;
+tray.changed=updateSendBtn;
 
 // ---------------------------------------------------------------- talking to the model
 function buildMessages(chat, useVision) {
   const out = [];
   let budget = 120000;
-  const msgs = chat.messages.filter((m,i,all) => (!m.failed||m.partial) && (!all[i+1]?.failed||all[i+1].partial||i===all.length-1) && (m.content || m.image || m.images?.length));
-  let lastImageIdx = -1;
-  msgs.forEach((m, i) => { if (m.images?.length) lastImageIdx = i; });
+  const msgs = chat.messages.filter((m,i,all) => (!m.failed||m.partial) && (!all[i+1]?.failed||all[i+1].partial||i===all.length-1) && (m.content || m.image || imagesOf(m).length));
+  // Files come on top of the conversation. The newest ones are served first.
+  const question=msgs.findLast(m=>m.role==="user")?.content||"";
+  let room=400000,lastImageIdx = -1;
+  msgs.forEach((m, i) => { if (imagesOf(m).length) lastImageIdx = i; });
   for (let i = msgs.length - 1; i >= 0; i--) {
     const m = msgs[i];
     let text = (m.failed ? m.partial : m.content) || "";
-    if(m.file?.text)text+="\nAttached file "+m.file.name+"\n"+m.file.text;
     if (m.role === "assistant") text = (m.image ? `[I made this picture and it is on screen: ${m.image.prompt}]\n` : "") + text.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
-    const withImages = useVision && i === lastImageIdx && m.images?.length;
+    const withImages = useVision && i === lastImageIdx;
     if (m.images?.length && !withImages) text = "[The user attached " + m.images.length + " picture(s).]\n" + text;
     if (budget - text.length < 0 && out.length) break;
     text = text.slice(0, Math.max(budget, 1500));
     budget -= text.length;
-    out.unshift({ role: m.role, text, images: withImages ? m.images : null });
+    const files=filesOf(m);
+    if(files.length){
+      const packed=room>2000?packFiles(files,question,room):{text:"\n[Earlier files, no longer shown: "+files.map(f=>f.name).join(", ")+"]",cut:[]};
+      text+=packed.text;room-=packed.text.length;(out.cut||=[]).push(...packed.cut);
+    }
+    out.unshift({ role: m.role, text, images: withImages ? imagesOf(m) : null });
   }
   while(out[0]?.role==="assistant")out.shift();
   for(let i=out.length-1;i>0;i--){
@@ -459,10 +403,11 @@ async function saveBlob(blob, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 async function downloadImage(image) {
-  const name = "xeroyo-" + image.prompt.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40).replace(/-$/, "") + ".jpg";
-  if(!/^data:image\/jpeg;base64,/.test(image.url))return toast("Retry this image to save a local copy.");
+  const type=/^data:(image\/(jpeg|png|webp));base64,/.exec(image.url);
+  if(!type)return toast("Retry this image to save a local copy.");
+  const name = "xeroyo-" + image.prompt.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40).replace(/-$/, "") + "." + (type[2]==="jpeg"?"jpg":type[2]);
   const bytes=Uint8Array.from(atob(image.url.split(",")[1]),c=>c.charCodeAt(0));
-  await saveBlob(new Blob([bytes],{type:"image/jpeg"}),name);
+  await saveBlob(new Blob([bytes],{type:type[1]}),name);
 }
 function lightbox(src) {
   const d = document.createElement("div");
@@ -478,35 +423,37 @@ function setBusy(b) {
   updateSendBtn();
 }
 function updateSendBtn() {
-  $("sendBtn").disabled = !$("input").value.trim() && pending.length === 0 && !activeFile;
+  $("sendBtn").disabled = !$("input").value.trim() && tray.empty;
 }
 
 async function send(textOverride,extra={}) {
   if (controller || !profile) return;
   if(recog){recog.onresult=null;recog.abort();}
   const text = (textOverride ?? $("input").value).trim();
-  if (!text && pending.length === 0 && !activeFile) return;
-  if(activeFile?.reading)return toast("Still reading "+activeFile.name+". One moment.");
+  // A tool or a helper that sends its own words leaves what is being typed and attached alone.
+  const own=extra.files||extra.images;
+  if (!text && tray.empty && !own) return;
+  if(!own&&tray.busy)return toast("Still reading "+tray.busy.name+". One moment.");
   if(text.length>MESSAGE_LIMIT)return toast("Send up to "+MESSAGE_LIMIT.toLocaleString()+" characters at a time.");
   if(!settings.noticeSeen){
     if(!await ask("Before you start",$("authNotice").textContent,"I understand"))return;
     settings.noticeSeen=true;persist();
   }
-  const userMsg = { role: "user", content: text, images: pending.slice(), time: Date.now() };
+  const with_=own?{files:extra.files||[],pictures:extra.images||[]}:{files:tray.files,pictures:tray.pictures};
+  const userMsg = { role: "user", content: text, images: with_.pictures.slice(), time: Date.now() };
   if(spoken)userMsg.spoken=true;
-  if(activeFile){
-    userMsg.file=activeFile;
-    if(!text)userMsg.content="Review the attached file and explain it.";
+  if(with_.files.length){
+    userMsg.files=with_.files.map(({stop,reading,status,...f})=>f);
+    if(!text)userMsg.content=with_.files.length>1?"Review the attached files and explain them.":/^(?:Video|Sound)$/.test(with_.files[0].kind)?"Explain what is in this "+(with_.files[0].kind==="Video"?"video.":"recording."):"Review the attached file and explain it.";
   }
-  const wantsPicture=!!text&&!pending.length&&!activeFile&&(PICTURE_OF.test(text)||DRAW_RE.test(text)&&!isCoding(text));
+  const wantsPicture=!!text&&!with_.pictures.length&&!with_.files.length&&(PICTURE_OF.test(text)||DRAW_RE.test(text)&&!isCoding(text));
   // Sync can replace the chat list while the question above is open.
   if (!current()) newChat(true);
   const chat = current();
   const last=chat.messages.at(-2);
-  userMsg.code=!wantsPicture&&(isCoding(text)||!!activeFile?.code||!!(last?.code&&isCodingFollowUp(text)));
-  activeFile=null;
-  inputEpoch++;$("input").value = ""; autoGrow(); pending = []; renderPending();
-  if (chat.messages.length === 0) chat.title = (text || userMsg.file?.name || "Picture").slice(0, 48);
+  userMsg.code=!wantsPicture&&(isCoding(text)||with_.files.some(f=>f.code)||!!(last?.code&&isCodingFollowUp(text)));
+  if(!own){tray.take();$("input").value = ""; autoGrow();}
+  if (chat.messages.length === 0) chat.title = (text || userMsg.files?.[0].name || "Picture").slice(0, 48);
   if (wantsPicture) userMsg.picture = true;
   Object.assign(userMsg,extra);
   for(const f of hooks.sending)await f(userMsg,chat);
@@ -543,8 +490,8 @@ async function respond(chat) {
   const show=piece=>{signal.throwIfAborted();reply.content+=piece;spoken?.(piece);frame||=requestAnimationFrame(draw);};
   const step=text=>{const done=work.step(text);scrollToBottom();return done;};
   const picture=async(request,prompt)=>{
-    const last=earlier.findLast(m=>m.image)?.image,previous=last?.plan||last?.prompt;
-    const result=await makePicture(request,{prompt,previous,size:settings.imageSize,signal,step,onDraft:image=>{draft=image;draw();scrollToBottom(true);}});
+    const last=earlier.findLast(m=>m.image)?.image,previous=last?.plan||(last?.edited?"":last?.prompt);
+    const result=await makePicture(request,{prompt,previous,seed:userMsg.change?last?.seed:undefined,size:settings.imageSize,signal,step,onDraft:image=>{draft=image;draw();scrollToBottom(true);}});
     signal.throwIfAborted();reply.image=result.image;
     return result.missing;
   };
@@ -576,13 +523,15 @@ async function respond(chat) {
     }
   };
   try{
-    const looking=[...earlier.slice(-8),userMsg].some(m=>m.images?.length);
-    const sum=!userMsg.code&&!userMsg.file&&!looking&&!userMsg.picture?calculate(userMsg.content):null;
+    const looking=[...earlier.slice(-8),userMsg].some(m=>imagesOf(m).length);
+    const sum=!userMsg.code&&!filesOf(userMsg).length&&!looking&&!userMsg.picture?calculate(userMsg.content):null;
     if(sum!==null){
       reply.content="**"+sum+"**";reply.calculated=true;
       row.querySelector(".name").textContent="Xeroyo · Calculator";
       return;
     }
+    // Work the device can do by itself, such as turning a photo.
+    for(const f of hooks.direct)if(await f({chat,userMsg,reply,step,signal}))return;
     if(userMsg.picture){
       const missing=await picture(cleanPrompt(userMsg.content));
       if(missing)reply.content="I painted it twice, but the picture maker still left out: "+missing+". Tap Try again for another version.";
@@ -603,7 +552,7 @@ async function respond(chat) {
       // Check the result against the person's own words when they name the picture there.
       const missing=await picture(DRAW_RE.test(userMsg.content)?cleanPrompt(userMsg.content):prompt,prompt);
       return "The picture is on the user's screen now."+(missing?" It is missing: "+missing+". Say so honestly.":"")+" Reply with one short sentence and no image link.";
-    }}),...hooks.tools.flatMap(f=>f({chat,userMsg,signal,step,source,web})||[])];
+    }}),...hooks.tools.flatMap(f=>f({chat,userMsg,signal,step,source,web,reply})||[])];
     // Not while coding: it would leave the page with the program on it.
     if(!userMsg.code)tools.push({name:"open_screen",last:true,description:"Open a part of the Xeroyo app for the user, when they ask to go there.",
       parameters:{type:"object",properties:{screen:{type:"string",enum:[...Object.keys(PLACES),...hooks.features.map(f=>f.id)]}},required:["screen"]},
@@ -613,12 +562,15 @@ async function respond(chat) {
         after=()=>feature?runFeature(screen):openPlace(screen);step("Opening "+(feature?.title||PLACES[screen][0]))();
         return "It opens as soon as you finish this reply. Tell them in one sentence what to do there.";
       }});
-    const messages=toOpenAI(buildMessages({messages:chat.messages.slice(0,-1)},looking),instruction({code:userMsg.code,file:userMsg.file,web,spoken:userMsg.spoken,chat,userMsg}));
+    const talk=buildMessages({messages:chat.messages.slice(0,-1)},looking);
+    if(talk.cut?.length)step("Picked the parts of "+talk.cut.slice(0,3).join(", ")+" that fit your question")();
+    const messages=toOpenAI(talk,instruction({code:userMsg.code,file:filesOf(userMsg).length,web,spoken:userMsg.spoken,chat,userMsg}));
     // Links are opened right away. The AI writes its own searches, with a push when one is clearly needed.
-    const plan=!userMsg.code||/\b(?:search|latest|official docs|https?:)/i.test(userMsg.content)?planSearch(userMsg.content,{files:!!userMsg.file||looking}):null;
-    if(plan?.blocked)throw new Error("That link looks private or isn’t a public https page, so I didn’t open it. Paste the text here instead.");
+    const plan=!userMsg.code||/\b(?:search|latest|official docs|https?:)/i.test(userMsg.content)?planSearch(userMsg.content,{files:!!filesOf(userMsg).length||looking}):null;
+    if(plan?.blocked&&!userMsg.copy)throw new Error("That link looks private or isn’t a public https page, so I didn’t open it. Paste the text here instead.");
     let found="";
-    if(plan?.links){
+    if(userMsg.copy?.length)found=(await Promise.all(userMsg.copy.map(url=>studyPage(url,{signal,desktop:DESKTOP,step,source})))).join("\n\n");
+    else if(plan?.links){
       const read=tools.find(t=>t.name==="read_page")||abilities({signal,desktop:DESKTOP,step,source})[1];
       found=(await Promise.all(plan.query.split(" ").slice(0,3).map(async url=>url+"\n"+await read.run({url})))).join("\n\n");
     }else if(plan&&web)messages[0].content+="\n\nThis message needs current information: call web_search before you answer.";
@@ -764,14 +716,18 @@ $("input").addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey && !e.isComposing && !matchMedia("(pointer: coarse)").matches) { e.preventDefault(); send(); }
 });
 $("input").addEventListener("paste", (e) => {
-  const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith("image/"));
-  if (files.length) { e.preventDefault(); addFiles(files); }
+  const files = [...(e.clipboardData?.files || [])];
+  // Office programs put a picture of the text beside the text itself. Then the text is meant.
+  if (files.length&&!(e.clipboardData.getData("text/plain")&&files.every(f=>f.type.startsWith("image/")))) { e.preventDefault(); tray.add(files); }
 });
 $("sendBtn").onclick = () => send();
 $("stopBtn").onclick=()=>controller?.abort();
 $("attachBtn").onclick = () => openPlus($("attachBtn"));
-hooks.plus.unshift({id:"attach",icon:"image",title:"Photos and files",run:()=>$("fileInput").click()});
-$("fileInput").onchange = (e) => { addFiles(e.target.files); e.target.value = ""; };
+// An iPhone only turns its photos into JPEG when pictures are asked for, and greys out files it doesn't know by name.
+const pick=accept=>{const i=$("fileInput");if(accept)i.accept=accept;else i.removeAttribute("accept");i.click();};
+hooks.plus.unshift({id:"attach",icon:"image",title:"Photos and videos",text:"Pick them or take one now",run:()=>pick("image/*,video/*")},
+  {id:"files",icon:"paperclip",title:"Files",text:"PDF, Office, ZIP, code, sound and more",run:()=>pick("")});
+$("fileInput").onchange = (e) => { tray.add(e.target.files); e.target.value = ""; };
 $("micBtn").onclick = toggleMic;
 $("newChatBtn").onclick = () => { newChat(); closeNav(); $("input").focus(); };
 function openNav(){$("app").classList.remove("compact");$("app").classList.add("nav-open");}
@@ -875,7 +831,7 @@ const main = document.querySelector(".main");
 main.addEventListener("dragenter", (e) => { if ([...e.dataTransfer.types].includes("Files")) { dragDepth++; $("dropOverlay").classList.add("show"); } });
 main.addEventListener("dragleave", () => { if (--dragDepth <= 0) { dragDepth = 0; $("dropOverlay").classList.remove("show"); } });
 main.addEventListener("dragover", (e) => e.preventDefault());
-main.addEventListener("drop", (e) => { e.preventDefault(); dragDepth = 0; $("dropOverlay").classList.remove("show"); addFiles(e.dataTransfer.files); });
+main.addEventListener("drop", (e) => { e.preventDefault(); dragDepth = 0; $("dropOverlay").classList.remove("show"); tray.add(e.dataTransfer.files); });
 
 // Account screen and private session management
 function ask(title,detail,yes){
@@ -1141,7 +1097,7 @@ if(window.visualViewport){
 clips({show(){menu(false);closeNav();},save:saveBlob,latest:()=>chats.flatMap(c=>[...c.messages].reverse().flatMap(m=>m.image?[m.image.url]:m.images||[])).slice(0,6)});
 
 // ---------------------------------------------------------------- features
-Object.assign(kit,{state:()=>profile?.state||{},chats:()=>chats,current,busy:()=>!!controller,persist,renderAll,renderChatList,newChat,send,fillPrompt,saveBlob,renderMarkdown,plainText,speak,closeNav,ask,toast,uid,
+Object.assign(kit,{tray,choose:pick,state:()=>profile?.state||{},chats:()=>chats,current,busy:()=>!!controller,persist,renderAll,renderChatList,newChat,send,fillPrompt,saveBlob,renderMarkdown,plainText,speak,closeNav,ask,toast,uid,
   desktop:DESKTOP,native:NATIVE,ios:IS_IOS,shared:()=>!!profile?.shared,
   openChat(id){if(controller||!chats.some(c=>c.id===id))return;clearDraft();currentId=id;saveChats();renderAll();closeNav();},
   removeChat:deleteChat,openPreview:html=>{previewHtml=html;livePreview.open(html);}});

@@ -5,17 +5,18 @@ export const hooks={
   features:[],     // {id,group,icon,title,text,run()}: a card in Explore, also known to the AI (open_screen)
   plus:[],         // {id,icon,title,text,run()}: a row in the + menu of the message box
   instructions:[], // ({chat,userMsg,code,spoken}) => text for the AI's instructions, or ""
-  tools:[],        // ({chat,userMsg,signal,step,source,web}) => [{name,description,parameters,run(args)}]
+  tools:[],        // ({chat,userMsg,signal,step,source,web,reply}) => [{name,description,parameters,run(args)}]
   message:[],      // (el,m,index) => {}: adds something to a message on the screen
   acts:{},         // name: (m,{button,el,chat,index}) => {}: a click on <button data-act="name"> in a message
-  files:[],        // {accept:".pdf,…",match(file),read(file,{progress}) => {name,text,images?}}: more kinds of attachments
+  files:[],        // {match(file),read(file,{progress,signal}) => {text,images?,kind,detail,note,code}}: more kinds of attachments
+  direct:[],       // async ({chat,userMsg,reply,step,signal}) => true: answers without the AI, by filling in reply
   sending:[],      // async (userMsg,chat) => {}: runs before a message is saved and answered
   answered:[],     // (reply,{chat,userMsg}) => {}: runs when an answer is complete (not when it failed)
   start:[],        // () => {}: someone signed in
   stop:[],         // () => {}: they signed out
 };
 // app.js fills in the rest: state(), settings, chats(), current(), busy(), persist(), renderAll(), newChat(), openChat(id),
-// send(text,extra), fillPrompt(text), saveBlob(blob,name), renderMarkdown(text), openPreview(html), closeNav(), ask(title,detail,yes), toast(text,ms).
+// tray (attachments), choose(accept), editPicture(url,done), send(text,extra), fillPrompt(text), saveBlob(blob,name), renderMarkdown(text), openPreview(html), closeNav(), ask(title,detail,yes), toast(text,ms).
 export const kit={
   $:id=>document.getElementById(id),
   escape:s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])),

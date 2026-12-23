@@ -1,7 +1,7 @@
 // Xeroyo desktop app for Windows.
 // Serves the web app from a private app:// scheme and adds one extra power:
 // reading public HTTPS pages directly (no third-party reader needed).
-const { app, BrowserWindow, protocol, ipcMain, shell, session, Menu } = require("electron");
+const { app, BrowserWindow, protocol, ipcMain, shell, session, Menu, desktopCapturer } = require("electron");
 const path = require("node:path");
 const { readFile } = require("node:fs/promises");
 const { readPage }=require("./reader.js");
@@ -58,6 +58,28 @@ ipcMain.handle("xeroyo:web-search",async(e,q)=>{
   finally{clearTimeout(timer);if(ctl===activeSearch)activeSearch=null;}
 });
 
+// Screen help: the page shows what can be shared, the person picks one, and only that pick is handed out, once.
+const ours=e=>!!e.senderFrame&&e.senderFrame===e.sender.mainFrame&&fromApp(e.senderFrame.url);
+let picked={id:"",at:0};
+ipcMain.handle("xeroyo:screens",async e=>{
+  if(!ours(e))return [];
+  const own=BrowserWindow.fromWebContents(e.sender)?.getMediaSourceId();
+  const list=await desktopCapturer.getSources({types:["screen","window"],thumbnailSize:{width:360,height:225}});
+  return list.filter(s=>s.id!==own).slice(0,40).map(s=>({id:s.id,name:s.name,image:s.thumbnail.isEmpty()?"":s.thumbnail.toDataURL()}));
+});
+ipcMain.handle("xeroyo:choose-screen",(e,id)=>{
+  if(!ours(e)||typeof id!=="string"||!/^(?:screen|window):[\w:-]{1,60}$/.test(id))return false;
+  picked={id,at:Date.now()};return true;
+});
+async function handOut(request,answer){
+  const {id,at}=picked;picked={id:"",at:0};
+  // Without a fresh pick by the person nothing is shared.
+  let source;
+  if(id&&Date.now()-at<20000&&request.frame&&!request.frame.parent&&fromApp(request.frame.url))
+    source=(await desktopCapturer.getSources({types:["screen","window"],thumbnailSize:{width:0,height:0}}).catch(()=>[])).find(s=>s.id===id);
+  try{answer(source?{video:source}:{});}catch{/* Electron reports a refused request this way */}
+}
+
 function createWindow() {
   const win = new BrowserWindow({
     width: 1320, height: 860, minWidth: 380, minHeight: 560,
@@ -100,11 +122,12 @@ function createWindow() {
 app.whenReady().then(() => {
   if (!FIRST) return;
   serveApp();
-  // Only the microphone (voice typing) and clipboard may be requested.
+  session.defaultSession.setDisplayMediaRequestHandler(handOut);
+  // Only the microphone (voice typing, calls, meeting notes), the picked screen and the clipboard may be requested.
   session.defaultSession.setPermissionRequestHandler((wc, permission, cb, details) => {
     // The preview frame has an app:// address too, but runs generated code. It gets no permissions.
     const trusted=details.isMainFrame!==false && fromApp(details.requestingUrl || wc?.getURL());
-    cb(trusted && (permission==="clipboard-sanitized-write" || (permission==="media" && details.mediaTypes?.length>0 && details.mediaTypes.every(t=>t==="audio"))));
+    cb(trusted && (permission==="clipboard-sanitized-write" || (permission==="display-capture" && !!picked.id) || (permission==="media" && details.mediaTypes?.length>0 && details.mediaTypes.every(t=>t==="audio"))));
   });
   if (process.platform === "darwin") {
     Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: "appMenu" }, { role: "editMenu" }, { role: "viewMenu" }, { role: "windowMenu" }]));

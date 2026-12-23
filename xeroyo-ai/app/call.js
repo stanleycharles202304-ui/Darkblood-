@@ -139,15 +139,15 @@ export function wav(pieces,rate){
 }
 const base64=blob=>new Promise((yes,no)=>{const r=new FileReader();r.onload=()=>yes(r.result.split(",")[1]);r.onerror=()=>no(r.error);r.readAsDataURL(blob);});
 const trouble=message=>new Error(message);
-async function transcribe(clip,signal){
-  const ctl=new AbortController(),halt=()=>ctl.abort(),timer=setTimeout(halt,STT_MS);
+export async function transcribe(clip,signal=new AbortController().signal,{ms=STT_MS,tokens=800}={}){
+  const ctl=new AbortController(),halt=()=>ctl.abort(),timer=setTimeout(halt,ms);
   signal.addEventListener("abort",halt,{once:true});
   try{
     signal.throwIfAborted();
     let language="";
     if(!/^en/i.test(navigator.language||"en"))try{language="The speaker probably uses "+new Intl.DisplayNames(["en"],{type:"language"}).of(navigator.language.split("-")[0])+". ";}catch{}
     const r=await fetch(STT.url,{method:"POST",signal:ctl.signal,credentials:"omit",redirect:"error",referrerPolicy:"no-referrer",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({model:STT.model,stream:false,temperature:0,max_tokens:800,reasoning:{enabled:false},messages:[{role:"user",content:[
+      body:JSON.stringify({model:STT.model,stream:false,temperature:0,max_tokens:tokens,reasoning:{enabled:false},messages:[{role:"user",content:[
         {type:"text",text:language+"Transcribe this recording word for word in the language spoken. Reply with only the transcript. If nobody speaks, reply with [silence]."},
         {type:"input_audio",input_audio:{data:await base64(clip),format:"wav"}}]}]})});
     if(!r.ok)throw trouble(r.status===429?"The free voice service is busy right now.":"The voice service isn’t working right now.");

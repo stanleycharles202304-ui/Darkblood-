@@ -20,10 +20,10 @@ async function quick(messages,signal,ms,vision=false){
 export async function planPicture(request,previous,signal){
   const plan=await quick([{role:"system",content:"You write prompts for an image generator. Reply with one English paragraph under 90 words and nothing else. Keep everything the user asked for: each person, animal, object, number, colour, action, place, text and style. Start with the subject that is easiest to forget and say that every subject is large, in front and fully visible. Add fitting light, composition and style details, but no new subjects."+
     (previous?" The previous picture was: "+previous+". If the user is asking for a change, rewrite that prompt with the change and keep the rest.":"")},{role:"user",content:request}],signal,12000);
-  return plan.length>=request.length/3&&plan.length>10&&!/^(?:i'?m sorry|i can'?t|sorry)/i.test(plan)?plan.replace(/^["“]|["”]$/g,"").slice(0,900):request;
+  return plan.length>=request.length/3&&plan.length>10&&!/^(?:i'?m sorry|i can'?t|sorry)/i.test(plan)?plan.replace(/^["“]|["”]$/g,"").slice(0,900):previous?(previous.slice(0,700)+" Important change: "+request).slice(0,900):request;
 }
-async function paint(prompt,{size,signal,line}){
-  const [w,h]=size.split("x").map(Number),seed=Math.floor(Math.random()*1e9);
+async function paint(prompt,{size,signal,line,seed=Math.floor(Math.random()*1e9)}){
+  const [w,h]=size.split("x").map(Number);
   const url="https://image.pollinations.ai/prompt/"+encodeURIComponent(prompt)+"?width="+w+"&height="+h+"&seed="+seed+"&safe=true";
   for(let tries=0;;tries++){
     const limit=AbortSignal.timeout(100000);
@@ -51,14 +51,14 @@ async function paint(prompt,{size,signal,line}){
   }
 }
 // Returns {image,missing}. onDraft shows a first version while a better one is painted.
-export async function makePicture(request,{prompt,previous,size,signal,step,onDraft=()=>{}}){
+export async function makePicture(request,{prompt,previous,seed,size,signal,step,onDraft=()=>{}}){
   if(!prompt){const done=step("Planning the picture");prompt=await planPicture(request,previous,signal);done("Planned the picture");}
   let missing="",image;
   for(let round=0;round<2;round++){
     const line=step(round?"Painting it again with "+missing:"Painting the picture");
     const words=round?"The most important thing in this picture, large and clearly visible in front: "+missing+". "+prompt:prompt;
     let next;
-    try{next=await paint(words.slice(0,1100),{size,signal,line});}
+    try{next=await paint(words.slice(0,1100),{size,signal,line,...(seed!==undefined&&!round?{seed}:{})});}
     catch(e){signal.throwIfAborted();line(round?"Kept the first picture":"The picture didn’t work");if(image)return {image,missing};throw e;}
     line(round?"Painted it again":"Painted the picture");
     image={...next,prompt:request.slice(0,300),plan:prompt};

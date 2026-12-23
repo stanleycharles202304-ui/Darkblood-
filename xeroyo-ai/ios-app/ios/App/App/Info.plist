@@ -27,7 +27,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Take a photo to show Xeroyo when you attach a picture.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Xeroyo uses the microphone while you use the mic button or a voice call.</string>
+	<string>Xeroyo uses the microphone while you use the mic button, a voice call or record a meeting.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Save pictures Xeroyo creates to your Photos.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

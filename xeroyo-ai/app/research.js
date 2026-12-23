@@ -145,6 +145,15 @@ function needsSearch(text){
 }
 // Links as typed in a sentence, without the punctuation that follows them.
 // A closing bracket stays only when the link itself opened one.
+// Share links carry marks of who shared them. Without those it is an ordinary public address.
+const MARKS=/^(?:si|pp|feature|fbclid|gclid|igsh|igshid|ref|ref_src|ref_url|mc_cid|mc_eid|_r|_t|spm|cmpid|smid|utm_.*)$/i;
+export function cleanLink(link){
+  try{
+    const u=new URL(link),all=[...u.searchParams.keys()];
+    for(const k of all)if(MARKS.test(k)||/(^|\.)youtube\.com$|^youtu\.be$/.test(u.hostname)&&!/^[vt]$/.test(k))u.searchParams.delete(k);
+    return [...u.searchParams.keys()].length<all.length?u.href:link;
+  }catch{return link;}
+}
 export function findLinks(text){
   return (text.match(/\bhttps?:\/\/[^\s<>"'\x60]+/gi)||[]).map(link=>{
     for(;;){
@@ -159,7 +168,7 @@ const readable=url=>url.replace(/\/[a-z]{1,20}(?:-(?:[a-z]{1,20}|\d{1,4})){2,}(?
 export function planSearch(value,{files=false}={}){
   const text=value.trim();
   if(!text || files || text.length>450 || /[\n\r{}<>]|[\x60]|(?:^|\s)(?:file|ftp|data|app|blob):/i.test(text) || promptOnly.test(text.replace(/[‘’]/g,"'")))return null;
-  const links=findLinks(text);
+  const links=findLinks(text).map(cleanLink);
   if(links.length){
     // A site to imitate, or a private link beside a coding task, is not a page to read.
     const words=plain(noLinks(text)).trim().replace(opener,"");

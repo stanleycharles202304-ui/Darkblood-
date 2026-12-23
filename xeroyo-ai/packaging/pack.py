@@ -44,7 +44,7 @@ with verified(sys.argv[2],'e3d546f619e6388a29f89ad808ce82e492e989bb9e82303a38f5a
                 meta=plistlib.loads(data)
                 assert meta['CFBundleIdentifier']=='ai.xeroyo.app'
                 meta.update(CFBundleShortVersionString='3.2.0',CFBundleVersion='320',
-                    NSMicrophoneUsageDescription='Xeroyo uses the microphone while you use the mic button or a voice call.',
+                    NSMicrophoneUsageDescription='Xeroyo uses the microphone while you use the mic button, a voice call or record a meeting.',
                     NSSpeechRecognitionUsageDescription='Xeroyo turns your voice into text when you use the mic button or a voice call.')
                 data=plistlib.dumps(meta,fmt=plistlib.FMT_BINARY)
             elif name==prefix+'capacitor.config.json':

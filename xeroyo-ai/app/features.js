@@ -1,1 +1,7 @@
 // Every feature file, one import per line. The order decides the order in Explore.
+import "./files.js";
+import "./links.js";
+import "./media.js";
+import "./picture-edit.js";
+import "./screen.js";
+import "./meeting.js";

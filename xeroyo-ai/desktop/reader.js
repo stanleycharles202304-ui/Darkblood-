@@ -42,7 +42,7 @@ async function readPage(link,signal,hops=0) {
         catch(e){reject(e);}
         res.destroy();return;
       }
-      if(status!==200 || !/^(text\/(plain|html)|application\/(json|xhtml\+xml))\b/i.test(contentType)){
+      if(status!==200 || !/^(text\/(plain|html|css|markdown)|application\/(json|xhtml\+xml))\b/i.test(contentType)){
         resolve({ok:false,status});res.destroy();return;
       }
       const chunks=[];let length=0;
