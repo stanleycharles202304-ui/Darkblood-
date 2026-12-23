@@ -17,8 +17,10 @@ export const GUIDE=`About this app (use it when asked where something is or how 
 - Settings: Answer length, Search the web, Picture shape, Custom instructions (how Xeroyo should answer or what it should know about them), Voice, Delete all chats, and privacy information.
 - Change password: click the name at the bottom of the sidebar (or the round letter at the top right) to open Account, open "Change password", type the current password, then the new one twice (at least 12 characters), then "Update password".
 - Change username or email: Account, then "Edit username or email". This is there when an account server is connected.
+- Two-step sign-in (a code from an authenticator app next to the password, with backup codes): Account, "Two-step sign-in". For shared accounts only.
+- Several people on one device: Account, "Switch person". Everyone has a private profile with their own password, and the sign-in screen lists the people of this device.
 - Forgot password: sign-in screen, "Forgot password?". With an account server a code is sent by email. An account kept only on this device needs its recovery key, which is made in Account under "Set up recovery key".
-- Same chats on phone and PC: connect both to the same account server ("Connect account server" on the sign-in screen), or copy them once with Account, "Transfer to another device".
+- Same chats on phone and PC: connect both to the same account server ("Connect account server" on the sign-in screen), or copy them once with Account, "Transfer to another device". A shared account also opens and works without a connection and syncs later; Account and the sidebar show "Synced" or "Offline".
 - Backup: Account, "Export encrypted backup". Restore it with "Import backup" on the sign-in screen. Updates: Account, "Check for updates". Sign out: the bottom of Account.
 - Xeroyo runs on Windows, iPhone and iPad.`;
 export function openPlace(name){

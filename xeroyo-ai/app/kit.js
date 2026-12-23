@@ -1,6 +1,7 @@
 // The place where features plug into the app, so that each one can live in its own file.
 // A feature file imports {kit,hooks}, registers itself when it is loaded, and is imported once in features.js.
 import ICONS from "./vendor/icons.js";
+import {deviceKeys} from "./merge.js";
 export const hooks={
   features:[],     // {id,group,icon,title,text,run()}: a card in Explore, also known to the AI (open_screen)
   plus:[],         // {id,icon,title,text,run()}: a row in the + menu of the message box
@@ -11,6 +12,7 @@ export const hooks={
   files:[],        // {accept:".pdf,…",match(file),read(file,{progress}) => {name,text,images?}}: more kinds of attachments
   sending:[],      // async (userMsg,chat) => {}: runs before a message is saved and answered
   answered:[],     // (reply,{chat,userMsg}) => {}: runs when an answer is complete (not when it failed)
+  synced:[],       // (ids) => {}: another window or device changed something, for example ids "chat/…", "set/style", "data/folders"
   start:[],        // () => {}: someone signed in
   stop:[],         // () => {}: they signed out
 };
@@ -20,7 +22,8 @@ export const kit={
   $:id=>document.getElementById(id),
   escape:s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])),
   icon:name=>`<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]||""}</svg>`,
-  // Saved with the account, for example kit.data("folders",[]). Change the returned value, then call kit.persist().
+  // Saved with the account and synced, for example kit.data("folders",[]). Change the returned value, then call kit.persist().
+  // Call kit.data() again each time. Give entries of a list an id: two devices can then change it at once without losing anything.
   data(name,empty){const all=kit.state().data||={};return all[name]??=empty;},
   // A dialog in the app's style. Returns {el,body,actions,open(),close()}. html is trusted: escape what people typed.
   dialog({id,title,icon,html="",wide=false}){
@@ -31,8 +34,9 @@ export const kit={
     document.body.append(el);
     return {el,body:el.querySelector(".modal-content"),actions:el.querySelector(".modal-actions"),open(){kit.closeNav?.();if(!el.open)el.showModal();},close(){el.close();}};
   },
-  // A row in Settings that saves itself. type: "switch", "select" ([[value,label],…]) or "text". section is a heading in Settings.
-  setting({section,key,value,label,help="",type="switch",options=[],changed=()=>{}}){
+  // A row in Settings that saves itself and follows the account. device:true keeps it on this device (voices, screen size). type: "switch", "select" ([[value,label],…]) or "text". section is a heading in Settings.
+  setting({section,key,value,label,help="",type="switch",options=[],device=false,changed=()=>{}}){
+    if(device)deviceKeys.add(key);
     kit.settings[key]=value;
     if(type==="select")kit.choices[key]=options.map(o=>o[0]);
     let group=[...document.querySelectorAll("#settings .section-title")].find(h=>h.textContent===section)?.nextElementSibling;

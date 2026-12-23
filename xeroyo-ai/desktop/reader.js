@@ -32,7 +32,7 @@ async function readPage(link,signal,hops=0) {
         const address=results[0].address;
         if (opts.all)cb(null,[{address,family:4}]);else cb(null,address,4);
       },
-      headers:{Accept:"text/html,text/plain,application/json","Accept-Encoding":"identity","User-Agent":"Xeroyo/3.1 (public page reader)"}
+      headers:{Accept:"text/html,text/plain,application/json","Accept-Encoding":"identity","User-Agent":"Xeroyo/3.2 (public page reader)"}
     },res=>{
       const status=res.statusCode;
       const contentType=String(res.headers["content-type"]||"");

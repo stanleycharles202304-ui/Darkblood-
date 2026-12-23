@@ -18,6 +18,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="call.css">
+<link rel="stylesheet" href="accounts.css">
 </head>
 <body>
 <main id="access" class="access">
@@ -30,6 +31,7 @@
     <form hidden id="authForm" class="auth-form" autocomplete="on" method="post">
       <h1 id="authTitle">Create your account</h1>
       <p id="authIntro">Keep your chats and settings private on this device.</p>
+      <div class="people" id="people" role="group" aria-label="People on this device" hidden></div>
       <div id="emailRow"><label for="email">Email</label>
       <div class="input-wrap"><i data-icon="mail"></i><input id="email" name="email" autocomplete="email" inputmode="email" type="email" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="you@example.com"></div></div>
       <label id="userLabel" for="username">Username</label>
@@ -204,6 +206,7 @@
       </details>
       <button class="item" type="button" id="resetFromAccount" hidden>Reset by email</button>
       <button type="button" id="recoverySetup" class="item">Set up recovery key</button>
+      <button type="button" id="twoStep" class="item" hidden><span>Two-step sign-in</span><span class="state" id="twoStepState"></span></button>
     </div>
     <p class="help" id="keyStatus"></p>
     <h3 class="section-title">Your chats</h3>
@@ -218,7 +221,7 @@
     <div class="update"><span>Xeroyo AI · 3.2.0</span><button id="checkUpdates" class="text-btn">Check for updates</button></div>
     <p class="help" id="updateInfo" role="status"></p>
     <p class="error" id="accountError" role="alert"></p>
-    <button class="btn btn-block" id="logout"><i data-icon="log-out"></i>Sign out</button>
+    <div class="account-end"><button class="btn" type="button" id="switchPerson"><i data-icon="user"></i>Switch person</button><button class="btn" id="logout"><i data-icon="log-out"></i>Sign out</button></div>
   </div>
 </dialog>
 <dialog class="modal" id="clipDialog"><div class="modal-body">

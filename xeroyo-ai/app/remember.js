@@ -33,12 +33,3 @@ export async function ticket(){
   const value=await entry();
   if(value?.nonce===nonce)return value;
 }
-export async function rememberShared(endpoint,token){
-  const key=await crypto.subtle.generateKey({name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
-  const iv=crypto.getRandomValues(new Uint8Array(12));
-  const body=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:new TextEncoder().encode(endpoint)},key,new TextEncoder().encode(token));
-  await remember({endpoint,body,iv,key});
-}
-export async function readToken({endpoint,body,iv,key}){
-  return new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv,additionalData:new TextEncoder().encode(endpoint)},key,body));
-}

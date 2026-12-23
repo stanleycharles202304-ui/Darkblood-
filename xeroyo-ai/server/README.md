@@ -13,7 +13,7 @@ npm test
 
 ## Hosting
 
-Use a single long-running instance, a persistent writable directory for SQLite and its journal, an HTTPS reverse proxy and outbound access to Gmail SMTP over TLS on port 465. Do not expose the unencrypted Node port directly. The Dockerfile binds to port 8080 internally. Mount a persistent volume at /data writable by the node user. The non-container default binds to 127.0.0.1. Configure a proxy body limit of at least 19 MiB. The service does not provision hosting or a domain.
+Use a single long-running instance, a persistent writable directory for SQLite and its journal, an HTTPS reverse proxy and outbound access to Gmail SMTP over TLS on port 465. Do not expose the unencrypted Node port directly. The Dockerfile binds to port 8080 internally. Mount a persistent volume at /data writable by the node user. The non-container default binds to 127.0.0.1. Configure a proxy body limit of at least 37 MiB. The service does not provision hosting or a domain.
 
 Configure the following on the host. Leave credentials out of source control, Docker build arguments, mobile apps, browser scripts, logs and chat.
 
@@ -23,6 +23,7 @@ Configure the following on the host. Leave credentials out of source control, Do
 | XEROYO_KEY | A persistent, private 64-character hexadecimal secret from 32 random bytes |
 | MAIL_USER | A dedicated, authorized Gmail sender address |
 | MAIL_APP_PASSWORD | A new Google app password for this sender, stored as a server secret |
+| XEROYO_QUOTA_MB | Optional. Storage for each account, 200 MB if unset |
 | XEROYO_DB | Absolute SQLite file path on persistent storage. Docker uses /data/xeroyo.db |
 | TRUST_EDGE | Leave unset unless only the trusted proxy can reach Node and it overwrites X-Real-IP with the real client IP |
 
@@ -42,9 +43,16 @@ A successful health check reports the service name and mail configuration. Check
 
 1. Choose **Connect account server** on both sign-in screens. Enter the same verified HTTPS URL. A future build can put only the public origin in app/connection.js.
 2. Sign up with an email, username and password of at least 12 characters. Enter the eight digits received by email. Sign in by email or username on the second device.
-3. Check a chat, reply, profile edit and deletion in both directions. With both foreground clients idle, each checks the server every second. Generation, backgrounding, connectivity and conflicts can delay changes. Wait for Synced before closing. Concurrent changes to one chat can produce a second copy. Shared preferences include instructions and image dimensions. Device-specific model choices, provider keys and downloaded models stay off the sync server.
-4. Test **Forgot password?** with the registered address. An eight-digit code expires after ten minutes. A new request replaces the previous code. The response does not reveal which emails have accounts. A password reset signs out all sessions. The unsubscribe link requires confirmation and disables future recovery requests until enabled again in Account.
+3. Check a chat, reply, profile edit and deletion in both directions. With both foreground clients idle, each checks the server every second. Generation, backgrounding, connectivity and conflicts can delay changes. Wait for Synced before closing. Concurrent changes to one chat can produce a second copy. Settings and the data of features (folders, reminders and so on) sync too, each on its own. The chosen voice stays on its device. If both devices changed the same chat, the messages of both are kept in one chat.
+4. Test **Forgot password?** with the registered address. An eight-digit code expires after ten minutes. A new request replaces the previous code. An address without an account is told so ("No account has that email."). To keep that from being used to collect addresses, one network can try 10 addresses in 15 minutes and 40 a day, and after 300 attempts an hour on the whole server the answer no longer tells. A password reset signs out all sessions. The unsubscribe link requires confirmation and disables future recovery requests until enabled again in Account.
+
+5. Turn on **Two-step sign-in** in Account with an authenticator app, then sign in again with a code and once with a backup code. If someone loses both, run `node server.mjs two-step-off <username or email>` on the server with the same environment variables, after you have made sure who is asking.
+6. Stop the server, reload the app and write a message. It shows "Offline · saved on this device" and syncs when the server is back.
+
+## Updating from 3.2.0
+
+The first start cuts the stored accounts into single items and keeps everything. Copy the database before you update. Apps of version 3.2.0 or older are told to update (the health check now reports version 2), and everyone signs in once more.
 
 ## Operational limits
 
-The server uses scrypt password hashes, encrypted conversation data and hashed session tokens. The operator can decrypt chats. Usernames and emails remain accessible to the server. Sessions expire in seven days and clients keep bearer tokens in memory. Account protection limits apply to login, code requests and guesses. There is no general chat cooldown. Each shared account has an 18 MiB snapshot limit and up to 4,000 conversations. Save backups before deleting large image chats. Review privacy, access, retention, deletion, backup and abuse controls before inviting other users. This single-instance build has not been load-tested for a public service.
+The server uses scrypt password hashes, encrypted conversation data and hashed session tokens. The operator can decrypt chats. Usernames and emails remain accessible to the server. A session ends after 30 days without use. Each device keeps an encrypted copy of the account, with the session token inside, so that it opens without a connection. The copy is locked with the account's password, opens without the second step while offline, and is removed on signing out. Account protection limits apply to login, code requests and guesses. There is no general chat cooldown. One chat can be up to 18 MB, one saved list 8 MB and an account 200 MB with 20,000 items. Save backups before deleting large image chats. Review privacy, access, retention, deletion, backup and abuse controls before inviting other users. This single-instance build has not been load-tested for a public service.

@@ -1,0 +1,19 @@
+/* Sign-in choices, "Switch person" and two-step sign-in */
+.people{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 2px}
+.person{display:inline-flex;align-items:center;gap:9px;min-height:44px;padding:5px 15px 5px 6px;border:1px solid var(--line-strong);border-radius:99px;background:var(--field);font-size:14px;font-weight:550;max-width:100%}
+.person span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.person .initial{width:32px;height:32px}
+.person:hover{background:var(--raised)}
+.person[aria-pressed=true]{border-color:var(--accent);background:var(--tint)}
+.item .state{margin-left:auto;color:var(--muted);font-weight:450}
+.account-end{margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.account-end .btn{margin-top:0}
+.code-input{font-variant-numeric:tabular-nums;letter-spacing:.12em}
+#codeDialog .btn,#twoStepDialog .btn{margin-top:14px}
+.qr-box{display:grid;place-items:center;margin:14px 0}
+.qr{width:min(100%,228px);height:auto;border-radius:var(--r-m);display:block}
+.secret-key{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 14px}
+.secret-key code{font-size:14px;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
+.secret-key .text-btn{min-height:44px}
+.backup-codes{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin:14px 0;padding:16px;list-style:none;border:1px solid var(--line);border-radius:var(--r-m);background:var(--field);font:550 15px/1.6 "JetBrains Mono",monospace;user-select:text;-webkit-user-select:text}
+.two-buttons{display:grid;grid-template-columns:1fr 1fr;gap:10px}

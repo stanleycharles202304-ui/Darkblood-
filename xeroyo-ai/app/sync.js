@@ -1,8 +1,11 @@
-import {rememberShared} from "./remember.js";
+import {remember} from "./remember.js";
 import {ACCOUNT_ORIGIN} from "./connection.js";
 import {portableBackup} from "./profile.js";
-import {merge,equal} from "./merge.js";
-export {merge};
+import {toItems,absorbAll,clean,emptyState} from "./merge.js";
+import {rnd,sha,derive,seal,unseal,unsealBytes,unb64,rows,row as readRow,readItems,commit,erase,bell} from "./vault.js";
+// Shared accounts. The server has the account; this device keeps an encrypted copy, so that the app opens and saves
+// without a connection. Changes go to the server one by one as soon as it can be reached.
+const DB="xeroyo.shared",PROTOCOL=2,BATCH=3e6;
 export function serverURL(s){
   try{
     const u=new URL(s);
@@ -18,87 +21,243 @@ export async function api(path,data,token="",endpoint=origin()){
   if(token)headers.Authorization="Bearer "+token;
   let r;
   try{
-    r=await fetch(endpoint+path,{method:"POST",headers,body:JSON.stringify(data),credentials:"omit",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(path==="/sync"?35000:15000)});
-  }catch{throw Error("Can’t reach the account server. Check the address and connection.");}
+    r=await fetch(endpoint+path,{method:"POST",headers,body:JSON.stringify(data),credentials:"omit",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(path==="/push"||path==="/pull"?90000:15000)});
+  }catch{throw Object.assign(Error("Can’t reach the account server. Check the address and connection."),{offline:true});}
   const out=await r.json().catch(()=>null);
-  if(!out || !r.ok){const e=Error(String(out?.error||"Server not responding.").slice(0,200));e.status=r.status;throw e;}
+  if(!out || !r.ok){const e=Error(String(out?.error||"Server not responding.").slice(0,200));e.status=r.status;e.need=out?.need;e.offline=r.status>=502||!out;throw e;}
   return out;
 }
-const clone=v=>JSON.parse(JSON.stringify(v));
-export function sharedSession(first,{changed,busy,generating=()=>false,notice,expired}){
-  const {token}=first,endpoint=origin();
-  const call=(p,d={})=>api(p,d,token,endpoint).catch(e=>{if(e.status===401)expired();throw e;});
-  let rev=first.rev,base=clone(first.state),stopped=false,dirty=false,waiting=false,change=0;
-  let queue=Promise.resolve();
-  const state={...first.state,name:first.name,email:first.email,enabled:first.enabled,current:first.state.chats[0]?.id};
-  function snapshot(){
-    const {persona,imageSize}=state.settings;
-    return clone({chats:state.chats.filter(c=>c.messages.length).map(c=>({
-      ...c,messages:c.messages.filter(m=>m.role!=="assistant"||m.content||m.image)
-    })),settings:{persona,imageSize}});
-  }
-  function absorb(row){
-    const next=dirty?merge(base,snapshot(),row.state):row.state;
-    const empty=state.chats.find(c=>c.id===state.current&&!c.messages.length);
-    rev=row.rev;base=clone(row.state);
-    Object.assign(state,{email:row.email,enabled:row.enabled,name:row.name,settings:{...state.settings,...next.settings},chats:empty?[empty,...next.chats]:next.chats});
-    if(!state.chats.some(c=>c.id===state.current)){
-      const fresh={id:crypto.randomUUID(),title:"New chat",messages:[],updated:Date.now()};
-      state.chats.unshift(fresh);state.current=fresh.id;
-    }
-    changed(state);
-  }
-  function enqueue(task){
-    const work=queue.then(task);queue=work.catch(()=>{});return work;
-  }
+export async function checkServer(endpoint){
+  const row=await api("/health",{},"",endpoint);
+  if(row.service!=="xeroyo")throw Error("This isn’t a Xeroyo account server.");
+  if(!(row.version>=PROTOCOL))throw Error("This account server runs an older version. Update it to use shared accounts.");
+  return row;
+}
+
+const tag=(endpoint,login)=>sha("xeroyo-shared:"+endpoint+":"+login.trim().toLowerCase());
+const lock=(id,part)=>"xeroyo/shared/"+id+"/"+part;
+// The people who have a copy of their shared account on this device, for the sign-in screen.
+export const people=async endpoint=>(await rows(DB)).filter(x=>x.endpoint===endpoint).map(x=>({name:x.label,kind:"shared"}));
+// The copy has a random key of its own. It is wrapped twice: with the password, to open it offline, and with a key
+// that only the server hands out after a sign-in, so that a new password does not cut off changes that were not sent.
+async function wrap(id,raw,password,fromServer){
+  const salt=rnd(16),server=await crypto.subtle.importKey("raw",unb64(fromServer),"AES-GCM",false,["encrypt"]);
+  return {salt,byPassword:await seal(await derive(password,salt),lock(id,"password"),raw),byServer:await seal(server,lock(id,"server"),raw)};
+}
+const importKey=raw=>crypto.subtle.importKey("raw",raw,"AES-GCM",false,["encrypt","decrypt"]);
+async function unwrap(row,password,fromServer){
+  if(fromServer)try{
+    return await unsealBytes(await crypto.subtle.importKey("raw",unb64(fromServer),"AES-GCM",false,["decrypt"]),lock(row.id,"server"),row.byServer);
+  }catch{}
+  if(password)try{return await unsealBytes(await derive(password,row.salt),lock(row.id,"password"),row.byPassword);}catch{}
+  return null;
+}
+async function load(row,key){
+  const core=JSON.parse(await unseal(key,lock(row.id,"core"),row)),items=await readItems(DB,row.id,key);
+  const known=new Map(),base=new Map(),state={...emptyState(),current:core.current};
+  absorbAll(state,items.filter(([id])=>!id.startsWith("base/")),known,true);clean(state);
+  // An item is in step with the server unless its last known version on the server is stored next to it.
+  for(const [id,text] of known)if(!id.startsWith("own/"))base.set(id,text);
+  for(const [id,text] of items)if(id.startsWith("base/")&&text!==undefined){known.set(id,text);if(text)base.set(id.slice(5),text);else base.delete(id.slice(5));}
+  return {core,state,known,base,damaged:items.damaged};
+}
+export async function resumeShared({id,key},hooks){
+  const row=await readRow(DB,id);
+  if(!row)throw Error("Sign in again to open your account.");
+  return session(row,key,await load(row,key),hooks);
+}
+// Opens the copy on this device with the password, for when the server can't be reached.
+export async function openOffline(endpoint,login,password,hooks){
+  const mark=await tag(endpoint,login),row=(await rows(DB)).find(x=>x.endpoint===endpoint&&x.tags?.includes(mark));
+  if(!row){await derive(password,rnd(16));throw Error("Can’t reach the account server, and this account has no copy on this device yet.");}
+  const raw=await unwrap(row,password);
+  if(!raw)throw Error("Can’t reach the account server, and this is not the password last used for this account on this device.");
+  const key=await importKey(raw);
+  return session(row,key,await load(row,key),hooks);
+}
+// After a sign-in on the server: opens the copy on this device, or makes a new one.
+export async function openOnline(endpoint,account,password,hooks){
+  const id=(await sha(endpoint+"|"+account.id)).replace(/[^a-z0-9]/gi,"").slice(0,32),old=await readRow(DB,id);
+  let raw=old&&await unwrap(old,password,account.seal),found;
+  if(raw)try{found=await load(old,await importKey(raw));}catch{raw=null;}
+  raw||=rnd(32);
+  const key=await importKey(raw),keys=await wrap(id,raw,password,account.seal);raw.fill(0);
+  found||={core:{rev:0},state:emptyState(),known:new Map(),base:new Map(),fresh:true};
+  Object.assign(found.core,{token:account.token,name:account.name,email:account.email,enabled:account.enabled,twoStep:account.twoStep});
+  const profile=session({...old,id,endpoint,...keys},key,found,hooks,true);
+  await profile.save();
+  if(found.fresh)await profile.first(); // The first time, wait for the chats and settings.
+  return profile;
+}
+
+function session(row,key,{core,state,known,base,damaged=0,fresh=false},{changed,busy,generating=()=>false,notice:tell,expired,trouble=()=>{}},replace=false){
+  const {id,endpoint}=row,refused=new Map(); // What the server would not take, so that it doesn't hold up the rest.
+  let keys={salt:row.salt,byPassword:row.byPassword,byServer:row.byServer},rev=row.rev||0,head="",stopped=false,replaceAll=replace&&fresh,rewrite=replace;
+  let remote=core.rev||0,token=core.token,saving=Promise.resolve(),syncing=null,again=false,fails=0,timer=0,last=Date.now();
+  // version counts changes made here, settled is the last one that the server has, unsaved: this device's copy is behind.
+  let version=1,settled=0,unsaved=true;
+  Object.assign(state,{name:core.name,email:core.email,enabled:core.enabled,twoStep:!!core.twoStep});
+  const notice=text=>{self.status=text;tell(text);};
+  const enqueue=task=>{const work=saving.then(task);saving=work.catch(()=>{});return work;};
+  const others=bell("xeroyo:"+id,()=>{if(!stopped&&!busy())enqueue(refresh).catch(()=>{});});
+  const local=()=>{const map=toItems(state,true);for(const k of map.keys())if(k.startsWith("own/"))map.delete(k);return map;};
+
+  // ---- the copy on this device
   async function write(){
-    if(stopped||!dirty)return;
-    for(let trial=0;trial<3;trial++){
-      const local=snapshot(),version=change;
-      if(equal(base,local)){dirty=false;notice("Synced");return;}
-      const row=await call("/sync",{rev,state:local});
-      if(row.conflict){
-        // A save counts as busy. Only defer replacing a thread while a
-        // response is streaming into it. Completion schedules another write.
-        if(generating()){notice("Waiting for reply…");return;}
-        absorb(row);continue;
+    const want=toItems(state,true),put=new Map();
+    for(const [item,text] of [...want])if(!item.startsWith("own/")&&base.get(item)!==text)want.set("base/"+item,base.get(item)||"");
+    for(const [item,text] of base)if(!want.has(item))want.set("base/"+item,text);
+    for(const [item,text] of want)if(replaceAll||known.get(item)!==text)put.set(item,text);
+    const drop=[...known.keys()].filter(item=>!want.has(item));
+    const next=JSON.stringify({rev:remote,token,name:state.name,email:state.email,enabled:state.enabled,twoStep:state.twoStep,current:state.current});
+    if(!rewrite&&!put.size&&!drop.length&&head===next)return true;
+    const record={id,endpoint,label:state.name,tags:await Promise.all([state.name,state.email].map(x=>tag(endpoint,x))),...keys,...await seal(key,lock(id,"core"),next)};
+    if(!await commit(DB,record,rev,key,put,drop,{replace:replaceAll}))return false;
+    rev++;known=want;head=next;replaceAll=rewrite=false;others.ring();
+    return true;
+  }
+  async function refresh(){
+    const row=await readRow(DB,id);
+    if(!row||row.rev===rev)return false;
+    const items=await readItems(DB,id,key,rev),mine=new Map([...known].filter(([k])=>!k.startsWith("base/")));
+    rev=row.rev;
+    for(const [k,text] of items)if(k.startsWith("base/"))if(text===undefined)known.delete(k);else known.set(k,text);
+    const touched=absorbAll(state,items.filter(([k])=>!k.startsWith("base/")),mine,true);
+    known=new Map([...[...known].filter(([k])=>k.startsWith("base/")),...mine]);
+    if(touched){version++;changed(state,touched);}
+    return !!touched;
+  }
+  async function keep(){
+    if(stopped)return false;
+    let merged=false;unsaved=false;
+    for(let trial=0;trial<8;trial++){if(await write())return merged;merged=await refresh()||merged;}
+    throw Error("Another window keeps saving. Try again in a moment.");
+  }
+
+  // ---- the server
+  const call=(path,data={})=>api(path,data,token,endpoint).catch(async e=>{
+    if(e.status===401&&!stopped){await enqueue(keep).catch(()=>{});stop();expired();}
+    throw e;
+  });
+  function account(row){
+    if(row.name===undefined)return false;
+    const before=JSON.stringify([state.name,state.email,state.enabled,state.twoStep]);
+    Object.assign(state,{name:row.name,email:row.email,enabled:row.enabled,twoStep:!!row.twoStep});
+    return before!==JSON.stringify([state.name,state.email,state.enabled,state.twoStep]);
+  }
+  async function pull(){
+    for(let more=false,first=true;(first||more)&&!stopped;first=false){
+      const out=await call("/pull",{rev:remote,next:more});
+      // The server no longer has the changes since our last visit: compare everything. Nothing is deleted for that.
+      if(out.full)base.clear();
+      let touched=account(out)?[]:null;
+      if(out.items?.length)touched=absorbAll(state,out.items.map(x=>[x.id,x.body??undefined]),base,true)||touched;
+      if(out.full||remote!==out.rev||touched)unsaved=true;
+      remote=out.rev;more=!!out.more;
+      if(touched||out.full)version++;
+      if(touched)changed(state,touched);
+    }
+  }
+  // Returns true when the server has everything.
+  async function push(){
+    for(let round=0;round<500&&!stopped;round++){
+      if(!pending())return !refused.size;
+      const from=version,now=local(),put=[],drop=[];let size=0;
+      for(const [item,text] of now){
+        if(base.get(item)===text||refused.get(item)===text)continue;
+        if(size&&size+text.length>BATCH||put.length>=1000)break;
+        put.push({id:item,body:text});size+=text.length;
       }
-      rev=row.rev;base=local;
-      if(change===version){dirty=false;notice("Synced");return;}
+      for(const item of base.keys())if(!now.has(item)&&drop.length<1000)drop.push(item);
+      if(!put.length&&!drop.length){settled=from;continue;}
+      unsaved=true;
+      let out;
+      try{out=await call("/push",{rev:remote,put,drop});}
+      catch(e){
+        if(![400,413].includes(e.status)||!put.length)throw e;
+        // Find the one that is refused by sending them singly.
+        for(const x of put){
+          try{
+            const one=await call("/push",{rev:remote,put:[x],drop:[]});
+            if(one.conflict)break;
+            remote=one.rev;base.set(x.id,x.body);
+          }catch(e){if(![400,413].includes(e.status))throw e;refused.set(x.id,x.body);trouble(e.message);}
+        }
+        continue;
+      }
+      if(out.conflict){
+        if(generating())return false; // The end of the answer saves, and that comes back here.
+        await pull();continue;
+      }
+      remote=out.rev;for(const x of put)base.set(x.id,x.body);for(const item of drop)base.delete(item);
     }
-    if(dirty)throw Error("Changes are queued. Keep Xeroyo open to retry.");
+    return false;
   }
-  const save=()=>{dirty=true;change++;notice("Saving…");return enqueue(write);};
-  async function poll(){
-    if(stopped||waiting||document.hidden||busy())return;
-    waiting=true;
-    try{
-      await enqueue(async()=>{
-        if(stopped||busy())return;
-        if(dirty){await write();return;}
-        const start=change;
-        const row=await call("/poll",{rev});
-        if(row.rev!==rev&&!stopped&&!busy()&&!dirty&&change===start)absorb(row);
-        if(!dirty)notice("Synced");
-      });
-    }catch{notice("Reconnecting…");}finally{waiting=false;}
+  function sync(){
+    if(stopped)return Promise.resolve(false);
+    if(syncing){again=true;return syncing;}
+    clearTimeout(timer);
+    return syncing=(async()=>{
+      try{
+        const before=remote;
+        let done=await push();
+        if(!stopped&&!generating()&&!busy()){await pull();done=await push();}
+        if(before!==remote)last=Date.now();
+        if(unsaved)await enqueue(keep);
+        fails=0;notice(done?"Synced":refused.size?"Not everything is synced":"Saving…");
+        return done;
+      }catch(e){
+        fails++;
+        if(!stopped)notice(e.offline?"Offline · saved on this device":"Reconnecting…");
+        return false;
+      }finally{
+        syncing=null;
+        if(!stopped){
+          const wait=again?0:fails?Math.min(30000,1000*2**Math.min(fails,5)):Date.now()-last>300000?5000:1000;
+          again=false;clearTimeout(timer);timer=setTimeout(tick,wait);
+        }
+      }
+    })();
   }
-  const timer=setInterval(poll,1000);
-  document.addEventListener("visibilitychange",poll);
-  return {state,shared:true,save,call,remember:()=>rememberShared(endpoint,token),
+  const tick=()=>{if(document.hidden&&!pending()){timer=setTimeout(tick,1000);return;}sync();};
+  const pending=()=>version!==settled;
+  const wake=()=>{if(!document.hidden){fails=0;sync();}};
+  function stop(){stopped=true;clearTimeout(timer);document.removeEventListener("visibilitychange",wake);removeEventListener("online",wake);others.close();}
+  document.addEventListener("visibilitychange",wake);addEventListener("online",wake);
+
+  const self={
+    state,shared:true,damaged,status:"Synced",on:{},call,sync,pending,
+    remember:()=>remember({endpoint,id,key}),
+    start(){sync();},
+    async first(){await pull();await enqueue(keep);},
+    async save(){
+      version++;last=Date.now();
+      const merged=await enqueue(keep);
+      if(fails===0)notice("Saving…");
+      sync();
+      return merged;
+    },
+    // Without a connection the encrypted copy stays, with what was not sent, until this person signs in again.
     async logout(){
-      await enqueue(write);
-      if(dirty)throw Error("A change is still waiting to sync. Keep the app open and retry.");
-      stopped=true;clearInterval(timer);document.removeEventListener("visibilitychange",poll);await call("/logout").catch(()=>{});},
-    async changePassword(current,password){await call("/password",{current,password});},
-    async backup(password){return portableBackup(state,password);},
+      await enqueue(keep);
+      if(syncing)await syncing;
+      const clear=await sync()&&!pending();
+      if(!clear)return {kept:true,discard:async()=>{stop();await erase(DB,id);}};
+      stop();await api("/logout",{},token,endpoint).catch(()=>{});await erase(DB,id);
+      return {kept:false};
+    },
+    async leave(){await enqueue(keep);stop();},
+    async changePassword(current,password){
+      const out=await call("/password",{current,password});
+      const raw=await unwrap({...row,...keys,id},current,out.seal);
+      if(raw){keys=await wrap(id,raw,password,out.seal);raw.fill(0);rewrite=true;await enqueue(keep);}
+    },
+    async backup(password){return portableBackup({...state},password);},
     async edit(data){
-      return enqueue(async()=>{
-        const row=await call("/profile",data);
-        Object.assign(state,{name:row.name,email:row.email,enabled:row.enabled});
-        changed(state);await pollSoon();
-      });
-    }
+      const out=await call("/profile",data);
+      account(out);changed(state,[]);await enqueue(keep);sync();
+    },
+    update(out){if(account(out)){changed(state,[]);enqueue(keep).catch(()=>{});}}
   };
-  function pollSoon(){setTimeout(poll,0);}
+  return self;
 }

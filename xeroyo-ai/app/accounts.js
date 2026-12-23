@@ -1,15 +1,36 @@
-import {api,origin,serverURL,sharedSession} from "./sync.js";
+import {api,origin,serverURL,checkServer,openOnline,openOffline,resumeShared,people as sharedPeople} from "./sync.js";
 import {ACCOUNT_ORIGIN} from "./connection.js";
-import {openBackup} from "./profile.js";
+import {openBackup,people as devicePeople} from "./profile.js";
+import {askCode,twoStepScreen} from "./twostep.js";
+import {kit} from "./kit.js";
 const $=id=>document.getElementById(id);
 export function accounts({get,set,openLogin,notify,hooks,identity,importChats}){
  let kind="",form={},localOnly=false;
  const cloud=()=>!!origin()&&!localOnly;
  const editData=()=>({name:$("nameEdit").value.trim(),email:$("emailEdit").value.trim(),current:$("verifyEdit").value,enabled:$("allowMail").checked});
- const apply=row=>set(sharedSession(row,hooks));
+ async function apply(row,password){
+  const slow=setTimeout(()=>notify("Loading your chats…",8000),900);
+  try{await set(await openOnline(origin(),row,password,hooks));}finally{clearTimeout(slow);}
+ }
+ // Everyone who uses Xeroyo on this device, each with a private profile and a password of their own.
+ async function showPeople(open){
+  const box=$("people");box.hidden=true;
+  if(!open)return;
+  const list=await (cloud()?sharedPeople(origin()):devicePeople()).catch(()=>[]);
+  if(!list.length||$("authTitle").textContent!=="Welcome back")return;
+  box.innerHTML=list.slice(0,12).map(p=>`<button type="button" class="person" aria-pressed="false" data-name="${kit.escape(p.name)}"><span class="initial">${kit.escape(p.name[0].toUpperCase())}</span><span>${kit.escape(p.name)}</span></button>`).join("");
+  box.hidden=false;
+ }
+ $("people").onclick=e=>{
+  const name=e.target.closest(".person")?.dataset.name;if(!name)return;
+  $("username").value=name;$("password").value="";$("authError").textContent="";
+  $("people").querySelectorAll(".person").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.name===name)));$("password").focus();
+ };
+ $("twoStep").onclick=()=>twoStepScreen(get(),display);
  function display(){
   const user=get();
-  $("syncLabel").textContent=user.shared?"Synced":"On this device";
+  $("syncLabel").textContent=user.shared?user.status:"On this device";
+  $("twoStep").hidden=!user.shared;$("twoStepState").textContent=user.state.twoStep?"On":"Off";
   $("identityEmail").textContent=user.shared?user.state.email:"Encrypted on this device";
   $("editIdentity").hidden=!user.shared;
   $("backupImport").hidden=false;
@@ -36,6 +57,7 @@ export function accounts({get,set,openLogin,notify,hooks,identity,importChats}){
    $("switchServer").hidden=!!ACCOUNT_ORIGIN;
    $("oldAccount").hidden=!origin()||!!backup;
    $("oldAccount").textContent=localOnly?"Return to shared sign-in":"Open an older device profile";
+   showPeople(!create&&!backup);
    $("restore").hidden=$("pasteBackup").hidden=!!backup||shared;
    if(!shared&&!backup){$("enterLabel").textContent=create?"Create device profile":"Open profile";$("authTitle").textContent=create?"Your device profile":"Welcome back";}
  }
@@ -50,8 +72,7 @@ export function accounts({get,set,openLogin,notify,hooks,identity,importChats}){
    try{
     const url=serverURL($("serverAddress").value);
     if(!url)throw Error("Enter a trusted HTTPS address without a path.");
-    const row=await api("/health",{},"",url);
-    if(row.service!=="xeroyo"||row.version!==1)throw Error("This isn’t a Xeroyo account server.");
+    const row=await checkServer(url);
     if(row.mail===false)notify("Shared sign-in is available. Email delivery needs attention on the server.",7000);
     localStorage.setItem("xeroyo.server",url);localOnly=false;
     $("serverDialog").close();openLogin(false);
@@ -99,7 +120,7 @@ export function accounts({get,set,openLogin,notify,hooks,identity,importChats}){
       if(get()){location.reload();return;}
       openLogin(false);$("username").value=$("recoverEmail").value.trim();notify("New password saved. Sign in to continue.",5500);
     }else if(kind==="signup"){
-      const user=await api("/signup",{...form,code});await apply(user);
+      const user=await api("/signup",{...form,code});await apply(user,form.password);
     }else{
       await get().edit({...form,code});display();$("account").close();notify("Account updated.");
     }
@@ -143,13 +164,26 @@ export function accounts({get,set,openLogin,notify,hooks,identity,importChats}){
       if(await importChats(decoded.chats)){$("account").close();notify("Backup chats imported.");}
     }catch(err){$("accountError").textContent=err.message;}
  };
- return {display,fields,cloud,restore:row=>sharedSession(row,hooks),
+ return {display,fields,cloud,resume:saved=>resumeShared(saved,hooks),
    edit(){const s=get().state;$("nameEdit").value=s.name;$("emailEdit").value=s.email||"";$("allowMail").checked=!!s.enabled;},
    async exportKey(){return (await keyPrompt(false))?.password;},
    async login(name,email,password,create){
     if(create){
      if(password.trim().length<12)throw Error("Choose at least 12 characters.");
      await api("/start",{email,name});popup("signup",{email,name,password});
-    }else await apply(await api("/login",{login:name,password}));
+     return;
+    }
+    let row;
+    const enter=async code=>{row=await api("/login",{login:name,password,...(code?{code}:{})});};
+    try{await enter();}
+    catch(e){
+     if(e.offline){
+      await set(await openOffline(origin(),name,password,hooks));
+      notify("The account server can’t be reached. You can keep going: everything stays on this device and syncs later.",7000);return;
+     }
+     if(e.need!=="code")throw e;
+     if(!await askCode(enter))throw Error("Sign-in was not finished. Enter the code from your authenticator app.");
+    }
+    await apply(row,password);
    }};
 }

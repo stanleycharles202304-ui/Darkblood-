@@ -3,7 +3,7 @@ const VERSION = "xeroyo-v3.2.0";
 const SHELL = [
   "./",
   "app.js",
-  "brain.js","tools.js","pictures.js","work.js","guide.js","merge.js","remember.js","device.js","project.js","calculator.js","clip.js","accounts.js","sync.js","connection.js",
+  "brain.js","tools.js","pictures.js","work.js","guide.js","merge.js","vault.js","qr.js","twostep.js","accounts.css","remember.js","device.js","project.js","calculator.js","clip.js","accounts.js","sync.js","connection.js",
   "vendor/katex.js","kit.js","features.js","explore.js","preview.js","preview-frame.html",
   "call.js","call.css","call-mic.js",
   "icons/apple-touch-icon.png",

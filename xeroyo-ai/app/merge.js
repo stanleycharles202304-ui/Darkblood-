@@ -1,22 +1,178 @@
-// Combines two sets of changes to the same chats, from two devices or two windows, without losing either.
-export const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-export function merge(base,local,remote){
-  const asMap=arr=>new Map(arr.map(c=>[c.id,c]));
-  const [old,own,other]=[base,local,remote].map(s=>asMap(s.chats));
-  const list=[];
-  for(const id of new Set([...own.keys(),...other.keys()])){
-    const a=old.get(id),b=own.get(id),c=other.get(id);
-    if(!a){if(b||c)list.push(b||c);continue;}
-    if(!b||!c){
-      const changed=b||c;
-      if(changed&&!equal(changed,a))list.push({...changed,id:crypto.randomUUID(),title:"Recovered · "+changed.title.slice(0,50)});
-      continue;
-    }
-    if(equal(a,b)){list.push(c);continue;}
-    if(!equal(a,c)&&!equal(c,b))list.push({...c,id:crypto.randomUUID(),title:"Other device · "+c.title.slice(0,50)});
-    list.push(b);
+// Combines changes made to the same things in two places (two devices, or two windows) without losing either side.
+// A state is cut into items, "chat/<id>", "set/<setting>", "own/<setting of this device>" and "data/<name>", each
+// kept as JSON text. That text is what is compared, encrypted, stored and synced, so a change to one chat stays small.
+export const deviceKeys=new Set(["voice"]); // Settings that only make sense on the device where they were made.
+const same=(a,b)=>a===b||JSON.stringify(a)===JSON.stringify(b);
+const plain=v=>!!v&&typeof v==="object"&&!Array.isArray(v);
+const unsafe=k=>k==="__proto__"||k==="constructor"||k==="prototype";
+// An answer that never arrived, because the app was closed or the reply has just begun, is not kept.
+const finished=m=>m.role!=="assistant"||!!(m.content||m.image||m.failed||m.partial);
+
+export function toItems(state,shared=false){
+  const map=new Map();
+  for(const c of state.chats){
+    const messages=c.messages.every(finished)?c.messages:c.messages.filter(finished);
+    if(!shared||messages.length)map.set("chat/"+c.id,JSON.stringify(messages===c.messages?c:{...c,messages}));
   }
-  const prefs={...remote.settings};
-  for(const k of Object.keys(local.settings))if(!equal(local.settings[k],base.settings[k]))prefs[k]=local.settings[k];
-  return {chats:list.sort((a,b)=>b.updated-a.updated),settings:prefs};
+  for(const [kind,values] of [["set/",state.settings||{}],["data/",state.data||{}]])for(const k of Object.keys(values)){
+    const text=JSON.stringify(values[k]);
+    if(text!==undefined)map.set((kind==="set/"&&deviceKeys.has(k)?"own/":kind)+k,text);
+  }
+  return map;
+}
+export const emptyState=()=>({chats:[],current:null,settings:{},data:{}});
+export const isChat=c=>plain(c)&&typeof c.id==="string"&&typeof c.title==="string"&&Array.isArray(c.messages)&&
+  c.messages.every(m=>plain(m)&&(m.role==="user"||m.role==="assistant")&&typeof m.content==="string");
+export function clean(state){
+  state.chats=(state.chats||[]).filter(isChat);state.settings||={};state.data||={};
+  for(const c of state.chats)if(!c.messages.every(finished))c.messages=c.messages.filter(finished);
+  return state;
+}
+const sort=state=>state.chats.sort((a,b)=>(b.updated||0)-(a.updated||0));
+const split=id=>{const n=id.indexOf("/");return [id.slice(0,n),id.slice(n+1)];};
+
+// Gives a live object new contents. Parts that are still there stay the same objects, because the app may be using them.
+function graft(own,next){
+  if(own===next)return own;
+  if(Array.isArray(own)&&Array.isArray(next)){
+    const ids=new Map(own.filter(x=>plain(x)&&x.id!==undefined).map(x=>[x.id,x]));
+    own.splice(0,Infinity,...next.map(x=>plain(x)&&ids.has(x.id)?graft(ids.get(x.id),x):x));
+    return own;
+  }
+  if(!plain(own)||!plain(next))return next;
+  for(const k of Object.keys(own))if(!Object.hasOwn(next,k))delete own[k];
+  for(const k of Object.keys(next))if(!unsafe(k))own[k]=graft(own[k],next[k]);
+  return own;
+}
+function put(state,id,text){
+  const [kind,name]=split(id),value=text===undefined?undefined:JSON.parse(text);
+  if(unsafe(name))return;
+  if(kind==="chat"){
+    const at=state.chats.findIndex(c=>c.id===name);
+    if(value===undefined){if(at>=0)state.chats.splice(at,1);return;}
+    if(!isChat(value)||value.id!==name)return;
+    if(at>=0)graft(state.chats[at],value);else state.chats.push(value);
+    return;
+  }
+  const values=kind==="data"?state.data||={}:state.settings||={};
+  if(value===undefined)delete values[name];else values[name]=graft(values[name],value);
+}
+
+// Three-way merge of saved data. Lists are combined by the id of their entries, objects field by field.
+export function mergeValue(base,own,other,depth=0){
+  if(same(own,other)||same(other,base))return own;
+  if(same(own,base))return other;
+  if(own===undefined)return other; // Changed on one side and deleted on the other: the change stays.
+  if(other===undefined)return own;
+  if(plain(own)&&plain(other)&&depth<8){
+    const was=plain(base)?base:{},out={};
+    for(const k of new Set([...Object.keys(own),...Object.keys(other)])){
+      if(unsafe(k))continue;
+      const v=mergeValue(was[k],own[k],other[k],depth+1);
+      if(v!==undefined)out[k]=v;
+    }
+    return out;
+  }
+  if(Array.isArray(own)&&Array.isArray(other)&&depth<8){
+    const was=Array.isArray(base)?base:[],all=[...own,...other,...was];
+    if(all.every(x=>plain(x)&&["string","number"].includes(typeof x.id))){
+      const by=list=>new Map(list.map(x=>[x.id,x])),[b,a,c]=[was,own,other].map(by),out=[];
+      for(const id of new Set([...a.keys(),...c.keys()])){
+        const v=mergeValue(b.get(id),a.get(id),c.get(id),depth+1);
+        if(v!==undefined)out.push(v);
+      }
+      return out;
+    }
+    const text=list=>new Set(list.map(x=>JSON.stringify(x))),[b,a,c]=[was,own,other].map(text);
+    return [...own.filter(x=>{const t=JSON.stringify(x);return c.has(t)||!b.has(t);}),...other.filter(x=>{const t=JSON.stringify(x);return !a.has(t)&&!b.has(t);})];
+  }
+  // Two versions of a longer text: keep both, one after the other.
+  if(typeof own==="string"&&typeof other==="string"&&(own.length>80||own.includes("\n"))){
+    if(own.includes(other))return own;
+    return other.includes(own)?other:own+"\n\n— Also written on another device —\n\n"+other;
+  }
+  return own;
+}
+
+const twin=(a,b)=>!!a&&!!b&&a.role===b.role&&(a.time&&b.time?a.time===b.time:a.content===b.content);
+// Questions with their answers, in the order in which they were asked.
+function exchanges(list){
+  const out=[];
+  for(const m of list){if(m.role==="user"||!out.length)out.push([m]);else out.at(-1).push(m);}
+  return out;
+}
+function mergeMessages(base,own,other){
+  const n=base.length;
+  if(own.length<n||other.length<n||!base.every((m,i)=>twin(m,own[i])&&twin(m,other[i])))return null;
+  const head=base.map((m,i)=>mergeValue(m,own[i],other[i])),tail=exchanges(own.slice(n));
+  for(const group of exchanges(other.slice(n))){
+    const mine=tail.find(g=>twin(g[0],group[0]));
+    if(!mine){tail.push(group);continue;}
+    mine[0]=mergeValue(undefined,mine[0],group[0]);
+    mine.push(...group.slice(1).filter(m=>!mine.some(x=>twin(x,m))));
+  }
+  tail.sort((a,b)=>(a[0].time||0)-(b[0].time||0));
+  return [...head,...tail.flat()];
+}
+function digest(text){
+  let a=0x811c9dc5,b=0x9e3779b9;
+  for(let i=0;i<text.length;i++){const c=text.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b^c,2654435761)+a|0;}
+  return (a>>>0).toString(36)+(b>>>0).toString(36);
+}
+const label=(word,title)=>title.startsWith(word)?title:word+title.slice(0,50);
+
+// Brings one item that changed elsewhere into the state. Texts are JSON, undefined means that the item does not exist.
+// Returns true if the state changed.
+export function absorb(state,id,own,base,other){
+  if(own===other||other===base)return false;
+  const [kind,name]=split(id),live=kind==="chat"&&state.chats.find(c=>c.id===name);
+  // While an answer is being written into this chat it is combined, not replaced.
+  if(own===base&&!(live&&other!==undefined&&!live.messages.every(finished))){put(state,id,other);return true;}
+  if(kind!=="chat"){
+    if(other===undefined)return false;
+    if(own===undefined){put(state,id,other);return true;}
+    if(kind!=="data"){
+      // A setting that was changed in both places: the one made here stays, unless it was only the default.
+      if(base!==undefined)return false;
+      put(state,id,other);return true;
+    }
+    const parse=t=>t===undefined?undefined:JSON.parse(t);
+    const next=mergeValue(parse(base),state.data[name],parse(other));
+    state.data[name]=graft(state.data[name],next);
+    return true;
+  }
+  const chat=state.chats.find(c=>c.id===name);
+  if(other===undefined){
+    if(chat)chat.title=label("Recovered · ",chat.title);
+    return !!chat;
+  }
+  const theirs=JSON.parse(other),old=base===undefined?null:JSON.parse(base);
+  if(!isChat(theirs))return false;
+  if(!chat){theirs.title=label("Recovered · ",theirs.title);state.chats.push(theirs);return true;}
+  const before=old?.messages||[],messages=mergeMessages(before,chat.messages,theirs.messages);
+  if(!messages){
+    // One side went back and changed what was said. Keep the other side as a chat of its own, unless it adds nothing.
+    const added=theirs.messages.filter(m=>!before.some(x=>same(x,m))&&!chat.messages.some(x=>twin(x,m)));
+    if(!added.length)return false;
+    const copy=(name.slice(0,60)+"-"+digest(JSON.stringify(theirs.messages)));
+    if(state.chats.some(c=>c.id===copy))return false;
+    state.chats.push({...theirs,id:copy,title:label("Other device · ",theirs.title)});
+    return true;
+  }
+  const fields=({messages,...rest})=>rest,next=mergeValue(old?fields(old):undefined,fields(chat),fields(theirs));
+  next.updated=Math.max(chat.updated||0,theirs.updated||0);
+  for(const k of Object.keys(chat))if(k!=="messages"&&!Object.hasOwn(next,k))delete chat[k];
+  for(const k of Object.keys(next))chat[k]=next[k];
+  chat.messages.splice(0,Infinity,...messages);
+  return true;
+}
+// changes: [[id,text or undefined]]. base is updated to what the other side has now. Returns the ids that changed here, or null.
+export function absorbAll(state,changes,base,shared){
+  const own=toItems(state,shared),changed=[];
+  for(const [id,text] of changes){
+    if(absorb(state,id,own.get(id),base.get(id),text))changed.push(id);
+    if(text===undefined)base.delete(id);else base.set(id,text);
+  }
+  if(!changed.length)return null;
+  sort(state);return changed;
 }

@@ -79,21 +79,22 @@ async function check(name,run){
     await post('/start',{name:'Sync_user',email});
     const first=await post('/signup',{name:'Sync_user',email,password,code:(await waitMail(1)).code});
     const chat={id:'garden',title:'Garden',updated:1,messages:[{role:'user',content:'Hello'},{role:'assistant',content:'Hi'}]};
-    await post('/sync',{rev:first.rev,state:{chats:[chat],settings:{}}},first.token);
+    const item=c=>({id:'chat/'+c.id,body:JSON.stringify(c)});
+    await post('/push',{rev:first.rev,put:[item(chat)]},first.token);
     const p=await open({},p=>p.addInitScript(u=>{if(top===self)localStorage.setItem('xeroyo.server',u);},base));
     await p.fill('#username',email);await p.fill('#password',password);await p.click('#enterBtn');await p.waitForSelector('#app:visible');
     await p.locator('.chat-item').first().click();
     await p.fill('#input','Draw a red fox');await p.click('#sendBtn');await p.waitForSelector('#ask[open]');
     const other={id:'phone',title:'From the phone',updated:2,messages:[{role:'user',content:'New'},{role:'assistant',content:'Reply'}]};
     await p.waitForFunction(()=>document.getElementById('syncLabel').textContent==='Synced');
-    const now=await post('/poll',{rev:-1},first.token);
-    assert.ok((await post('/sync',{rev:now.rev,state:{chats:[other,chat],settings:now.state.settings}},first.token)).rev);
+    const now=await post('/pull',{rev:0},first.token);
+    assert.ok((await post('/push',{rev:now.rev,put:[item(other)]},first.token)).rev);
     await p.waitForFunction(()=>document.getElementById('chatList').textContent.includes('From the phone'));
     await p.click('#yes');await p.waitForSelector('.gen img');
     assert.match(await p.innerText('#thread'),/Draw a red fox/);
     await p.waitForFunction(()=>document.getElementById('syncLabel').textContent==='Synced');
-    const saved=await post('/poll',{rev:-1},first.token);
-    assert.match(JSON.stringify(saved.state.chats),/Draw a red fox/);await p.context().close();
+    const saved=await post('/pull',{rev:0},first.token);
+    assert.match(JSON.stringify(saved.items),/Draw a red fox/);await p.context().close();
   });
 
   await check('The unsubscribe button in the email works in a real browser',async()=>{

@@ -465,7 +465,7 @@ pre code{color:#d9dcd8;font-size:13px;line-height:1.7}
 #profileForm .btn,#changeBtn{margin-top:18px}
 .update{justify-content:space-between;color:var(--secondary);padding:4px 0;font-size:14px;margin-top:20px;border-top:1px solid var(--line)}
 .update .text-btn{min-height:44px;font-size:14px}
-#logout{margin-top:12px;color:var(--bad);background:none}
+#logout{color:var(--bad);background:none}
 #logout:hover{background:#ffa3a014}
 #account .notice{margin-top:18px}
 
