@@ -242,6 +242,35 @@ async function check(name,run){
     await p.click('#family summary');await p.fill('#famPassword','wrong password');await p.click('#famForgot button');await p.waitForFunction(()=>/not right/.test(document.querySelector('#famForgot .x-error').textContent));await shot(p,'family-on');
     await p.fill('#famPassword',password);await p.click('#famForgot button');await p.waitForSelector('#family',{state:'hidden'});await send(p,'hello');assert.doesNotMatch(task(calls.at(-1)),/FAMILY MODE/);await p.context().close();
   })),
+  ()=>check('Repeats keep their hour when clocks change and after a journey, and midnight changes the day',async()=>{
+    const {p,calls}=await open(()=>sse('Hi'),{timezoneId:'Europe/Amsterdam'});
+    const got=await p.evaluate(async()=>{
+      const {following,when}=await import('./explore/reminders.js'),{localTime}=await import('./explore/ui.js'),{kit}=await import('./kit.js'),out=[];
+      let at=+new Date('2027-03-27T02:30');for(let i=0;i<2;i++){at=following(at,'daily',at,'02:30');out.push(localTime(at));}
+      out.push(localTime(following(+new Date('2027-10-29T08:00'),'weekdays',0,'08:00')),localTime(following(+new Date('2026-12-31T23:59'),'weekly',0)));
+      const t=new Date();t.setDate(t.getDate()+2);t.setUTCHours(13,0,0,0); // 8 o'clock in New York in winter
+      const shift=8-new Intl.DateTimeFormat('en',{timeZone:'America/New_York',hour:'numeric',hourCycle:'h23'}).format(t);t.setUTCHours(13+shift);
+      kit.data('reminders',[]).push({id:'j',text:'Pills',at:+t,repeat:'daily',clock:'08:00',zone:'America/New_York'},{id:'o',text:'Call',at:+t,repeat:'none'});await kit.persist();return {out,once:+t};
+    });
+    assert.deepEqual(got.out,['2027-03-28T03:30','2027-03-29T02:30','2027-11-01T08:00','2027-01-07T23:59']);
+    await signIn(p);const now=await p.evaluate(async()=>{const {kit}=await import('./kit.js');return kit.data('reminders').map(r=>[r.id,new Date(r.at).getHours(),r.at]);});
+    assert.equal(now[0][1],8);assert.equal(now[1][2],got.once);
+    await p.evaluate(async()=>{const {kit}=await import('./kit.js');kit.data('reminders').splice(0);await kit.persist();});
+    const late=new Date();late.setHours(23,58,0,0);const base=+late;
+    await p.clock.install({time:base});await signIn(p);
+    const local=await p.evaluate(()=>{const d=new Date();return (24*60-d.getHours()*60-d.getMinutes())%1440;});await p.clock.fastForward(Math.max(0,(local-2)*6e4));
+    await p.evaluate(async()=>{const {addReminder}=await import('./explore/reminders.js'),{startTimer}=await import('./explore/timer.js'),{drawHome}=await import('./explore/home.js');const d=new Date();d.setDate(d.getDate()+1);d.setHours(0,5,0,0);addReminder('Night',d);startTimer(240,'Tea');drawHome();});
+    assert.match(await p.innerText('#homeExtras'),/Tomorrow.+Night/);await p.clock.runFor(180000);
+    assert.match(await p.innerText('#homeExtras'),/Night/);assert.doesNotMatch(await p.innerText('#homeExtras'),/Tomorrow/);assert.match(await p.innerText('.x-timers'),/1:0\d|0:5\d/);
+    assert.match(await p.evaluate(async()=>{const {hooks}=await import('./kit.js');return hooks.instructions.map(f=>{try{return f({chat:{messages:[]},userMsg:{content:''}});}catch{return '';}}).join(' ');}),/local time is 00:0\d/);
+    await p.clock.runFor(300000);assert.match(await p.innerText('.x-timers'),/Time is up/);assert.match(await p.innerText('.x-alarm'),/Night/);await p.context().close();
+  }),
+  ()=>check('Explore has every tool once, in groups that belong together',async()=>{
+    const {p}=await open(()=>sse('Hi'));await p.click('#exploreBtn');
+    const titles=await p.locator('#explore .tile b').allInnerTexts(),groups=await p.locator('#explore .section-title').allInnerTexts();
+    assert.equal(new Set(titles).size,titles.length);assert.deepEqual(groups,['Write and learn','Files and links','Pictures','Every day','Games','Yours']);
+    assert.equal(titles.length,await p.evaluate(async()=>(await import('./kit.js')).hooks.features.length));await p.context().close();
+  }),
   ()=>check('Usage counts what really happened',()=>both(async size=>{
     const {p}=await open((m,b,n)=>n===1?use('web_search',{query:'rocket launch'}):n===3?503:sse(/snake/.test(lastText(b))?'```html\n<!doctype html><button>x</button><script>nope()</script>\n```':/reported/.test(lastText(b))?'```html\n<!doctype html><button>x</button><script>var a=1</script>\n```':'Fine'),{...size,other:u=>/freeserp/.test(u)?plain(JSON.stringify({ok:true,results:[1,2].map(n=>({url:'https://s'+n+'.example.com/a',title:'Rocket launch '+n,snippet:'Snippet'}))})):/r\.jina/.test(u)?plain('Text'):'offline'});
     await send(p,'did it launch');await send(p,'hello');await send(p,'make a snake game');

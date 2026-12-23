@@ -53,8 +53,9 @@ export function drawHome(){
   if(box.dataset.html!==html){box.dataset.html=html;box.innerHTML=html;}
 }
 kit.setting({section:"Home screen",key:"tips",value:true,label:"Tip of the day",help:"One short tip on the home screen.",changed:drawHome});
-(hooks.synced||=[]).push(()=>drawHome());
-hooks.start.push(()=>{drawHome();new MutationObserver(drawHome).observe(kit.$("welcome"),{attributes:true,attributeFilter:["hidden"]});});
+hooks.synced.push(()=>drawHome());
+let turning=0;
+hooks.start.push(()=>{clearInterval(turning);turning=setInterval(()=>{if(!document.hidden)drawHome();},30000);drawHome();new MutationObserver(drawHome).observe(kit.$("welcome"),{attributes:true,attributeFilter:["hidden"]});});
 document.addEventListener("close",()=>{if(box)drawHome();},true);
 
 // ---------------------------------------------------------------- briefing

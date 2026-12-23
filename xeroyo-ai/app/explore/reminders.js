@@ -10,15 +10,31 @@ export const when=t=>{
   return (off===0?"Today":off===1?"Tomorrow":off===-1?"Yesterday":d.toLocaleDateString([],{weekday:"short",day:"numeric",month:"short",...(d.getFullYear()!==new Date().getFullYear()?{year:"numeric"}:{})}))+", "+time;
 };
 // The next time after now, at the same time on the clock, also when the clocks change.
-export function following(at,repeat,now=Date.now()){
-  const d=new Date(at);
-  do d.setDate(d.getDate()+(repeat==="weekly"?7:1));while(d<=now||repeat==="weekdays"&&(d.getDay()===0||d.getDay()===6));
+// clock "HH:MM" is the time the person chose: an hour that is skipped once doesn't move the days after it.
+export function following(at,repeat,now=Date.now(),clock=""){
+  const d=new Date(at),[h,m]=(clock||localTime(at).slice(11)).split(":").map(Number);
+  do{d.setDate(d.getDate()+(repeat==="weekly"?7:1));d.setHours(h,m,0,0);}while(d<=now||repeat==="weekdays"&&(d.getDay()===0||d.getDay()===6));
   return +d;
 }
 export function addReminder(text,at,repeat="none"){
   const r={id:id(),text:words(text,200),at:+at,repeat:Object.hasOwn(REPEATS,repeat)?repeat:"none"};
   if(r.repeat==="weekdays"&&[0,6].includes(new Date(r.at).getDay()))r.at=following(r.at,"weekdays",r.at);
+  if(r.repeat!=="none"){r.clock=localTime(r.at).slice(11);r.zone=zone();}
   reminders().push(r);saved();return r;
+}
+const zone=()=>Intl.DateTimeFormat().resolvedOptions().timeZone||"";
+// After a journey "every day at 8" means 8 o'clock there. Something planned once keeps its moment.
+function travelled(){
+  let moved=false;
+  for(const r of coming()){
+    if(r.repeat==="none"||!r.zone||r.zone===zone())continue;
+    try{
+      const p=Object.fromEntries(new Intl.DateTimeFormat("en-u-ca-gregory-nu-latn",{timeZone:r.zone,year:"numeric",month:"numeric",day:"numeric"}).formatToParts(r.at).map(x=>[x.type,+x.value])),[h,m]=r.clock.split(":").map(Number);
+      r.at=+new Date(p.year,p.month-1,p.day,h,m);
+    }catch{}
+    r.zone=zone();moved=true;
+  }
+  if(moved)saved();
 }
 export function removeReminder(rid){const l=reminders(),at=l.findIndex(r=>r.id===rid);if(at<0)return null;const [r]=l.splice(at,1);saved();return r;}
 function saved(){kit.persist();replan();if(view?.el.open)draw();}
@@ -26,11 +42,11 @@ export function replan(){
   if(!background())return;
   const now=Date.now()+2000,items=[];
   for(const r of coming()){
-    const d=new Date(r.at),on={hour:d.getHours(),minute:d.getMinutes()},base={title:"Reminder",body:r.text};
+    const d=new Date(r.at),[hour,minute]=(r.clock||localTime(r.at).slice(11)).split(":").map(Number),on={hour,minute},base={title:"Reminder",body:r.text};
     // iOS repeats start at once, so a first time further away is planned on its own days.
     const soon=r.at-now<({weekly:7,weekdays:3}[r.repeat]||1)*864e5;
     if(r.repeat==="none")items.push({...base,at:Math.max(r.at,now)});
-    else if(!soon)for(let i=0,at=r.at;i<8;i++,at=following(at,r.repeat,at))items.push({...base,at});
+    else if(!soon)for(let i=0,at=r.at;i<8;i++,at=following(at,r.repeat,at,r.clock))items.push({...base,at});
     else if(r.repeat==="weekdays")for(const weekday of [2,3,4,5,6])items.push({...base,on:{...on,weekday}});
     else items.push({...base,on:r.repeat==="weekly"?{...on,weekday:d.getDay()+1}:on});
   }
@@ -62,15 +78,15 @@ function check(){
   const late=[],fresh=[];
   for(const r of ready){
     (now-r.at>12e4?late:fresh).push(r);r.last=r.at;
-    if(r.repeat==="none")r.fired=true;else r.at=following(r.at,r.repeat,now);
+    if(r.repeat==="none")r.fired=true;else r.at=following(r.at,r.repeat,now,r.clock);
   }
   saved();
   if(late.length)ring(late,true);
   if(fresh.length){ring(fresh);fresh.forEach(r=>notify("Reminder",r.text,"reminder-"+r.id));}
 }
-(hooks.synced||=[]).push(()=>{check();replan();if(view?.el.open)draw();});
-hooks.start.push(()=>{clearInterval(watching);watching=setInterval(check,5000);check();replan();});
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&watching)check();});
+hooks.synced.push(()=>{check();replan();if(view?.el.open)draw();});
+hooks.start.push(()=>{clearInterval(watching);watching=setInterval(check,5000);travelled();check();replan();});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&watching){travelled();check();}});
 
 // ---------------------------------------------------------------- the list
 export async function truth(){
@@ -133,7 +149,7 @@ cards.reminder=(box,card)=>{
   truth().then(t=>{const el=box.querySelector(".x-truth");if(el)el.textContent=t;});
   permission().then(p=>{if(p==="ask")box.querySelector(".x-allow").innerHTML=button("allow","Allow notifications");});
 };
-hooks.instructions.push(()=>"The user's local time is "+new Date().toLocaleTimeString("en",{hour:"2-digit",minute:"2-digit",hour12:false})+".");
+hooks.instructions.push(()=>"The user's local time is "+new Date().toLocaleTimeString("en",{hour:"2-digit",minute:"2-digit",hourCycle:"h23"})+".");
 hooks.tools.push(({chat,userMsg})=>userMsg.code||!hooks.isOn("reminders")?[]:[{
   name:"set_reminder",last:true,description:"Set a reminder for the user. Use it whenever they ask to be reminded of something. A time without a day is the next time that hour comes: at 14:00, \"at 6\" is 18:00 today.",
   parameters:schema({text:say("What to remind them of, short, in their language, such as: Call mum"),when:say("Local date and time as YYYY-MM-DDTHH:MM. Leave out when in_minutes is given"),in_minutes:num("Only for \"in 10 minutes\" or \"in 2 hours\": the number of minutes from now"),repeat:say("How often",{enum:Object.keys(REPEATS)})},["text"]),
@@ -145,7 +161,7 @@ hooks.tools.push(({chat,userMsg})=>userMsg.code||!hooks.isOn("reminders")?[]:[{
     if(at>Date.now()+3*366*864e5)return "Error: that is more than three years away.";
     const r=addReminder(text,at,repeat);
     showCard(chat,{kind:"reminder",id:r.id,text:r.text,at:r.at,repeat:r.repeat});
-    return "Saved: “"+r.text+"”, "+new Date(r.at).toLocaleString("en",{weekday:"long",day:"numeric",month:"long",hour:"2-digit",minute:"2-digit",hour12:false})+(r.repeat!=="none"?", "+REPEATS[r.repeat].toLowerCase():"")+". "+await truth()+" Confirm the day and time in one sentence"+(background()?".":" and say honestly that it only appears while Xeroyo is open; the card has a button that puts it in their calendar.");
+    return "Saved: “"+r.text+"”, "+new Date(r.at).toLocaleString("en",{weekday:"long",day:"numeric",month:"long",hour:"2-digit",minute:"2-digit",hourCycle:"h23"})+(r.repeat!=="none"?", "+REPEATS[r.repeat].toLowerCase():"")+". "+await truth()+" Confirm the day and time in one sentence"+(background()?".":" and say honestly that it only appears while Xeroyo is open; the card has a button that puts it in their calendar.");
   }},{
   name:"reminders",description:"List the user's reminders, or delete one, when they ask for it.",
   parameters:schema({action:say("What to do",{enum:["list","delete"]}),id:say("Only for delete: the id from the list")},["action"]),

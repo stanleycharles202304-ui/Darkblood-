@@ -7,7 +7,7 @@ This update is based on the existing Darkblood- project. The shared interface an
 Extract the downloaded ZIP once. Before updating, open **Account → Export encrypted backup** on the device with your existing chats. Keep the file, original username and password safe. Keep the old installation until the history has been checked on the new one.
 
 - **Windows 10 or 11 x64**. Close Xeroyo and run Xeroyo-AI-3.2.0-Windows-x64-Setup.exe. The installer adds a desktop shortcut and a Start menu item for your user. No developer tools are required to run the installed app. Windows may flag an unsigned installer.
-- **iPhone or iPad**. Use Xeroyo-AI-3.2.0-iOS-unsigned.ipa with Sideloadly on your PC and your authorized signing setup. The native shell is arm64, minimum iOS 16. Build 320 uses ai.xeroyo.app before signing. Changes to the signing identity or bundle identifier may create a separate data container. Some native splash or icon artwork can come from the older compiled asset catalog.
+- **iPhone or iPad**. Use Xeroyo-AI-3.2.0-iOS-unsigned.ipa with Sideloadly on your PC and your authorized signing setup. The native shell is arm64, minimum iOS 16. Build 320 uses ai.xeroyo.app before signing. Changes to the signing identity or bundle identifier may create a separate data container. Reminders appear while the app is open; notifications when it is closed need a build of ios-app made in Xcode, because the older shell has no notification plugin. Some native splash or icon artwork can come from the older compiled asset catalog.
 - **Source**. The root CHECKSUMS.txt lists SHA-256 hashes for the unpacked Windows and iOS installers.
 
 ## Accounts and backups

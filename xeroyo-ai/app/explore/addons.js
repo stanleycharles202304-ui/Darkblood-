@@ -11,6 +11,7 @@ function list(){
   for(let i=hooks.features.length-1;i>=0;i--)if(hooks.features[i].id.startsWith("my-"))hooks.features.splice(i,1);
   hooks.features.push(...mine().map(t=>({id:"my-"+t.id,group:"My tools",icon:t.icon,title:t.name,text:"Your own tool",run:()=>use(t)})));
 }
+hooks.synced.push(()=>{list();if(view?.el.open&&!edit)draw();});
 export const helper=()=>kit.current()?.helper||null;
 export function dropHelper(){const c=kit.current();if(c&&!c.messages.length){delete c.helper;kit.persist();}}
 function use(t){
