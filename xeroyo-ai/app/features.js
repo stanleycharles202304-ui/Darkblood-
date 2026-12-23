@@ -10,3 +10,4 @@ import "./gallery.js";
 import "./care.js";
 import "./memory.js";
 import "./think.js";
+import "./lang.js";
