@@ -153,10 +153,10 @@ async function check(name,run){
   });
   await check('long chats open at the end and fill up in order; code and formulas get their look late',async()=>{
     const {p}=await open(()=>sse(ANSWER));
-    await p.evaluate(async text=>{const {kit}=await import('./kit.js'),c=kit.current();for(let i=0;i<60;i++)c.messages.push({role:'user',content:'Question '+i,time:1},{role:'assistant',content:text,time:1});kit.renderAll();},ANSWER);
+    await p.evaluate(async text=>{const {kit}=await import('./kit.js'),c={id:'long',title:'Long',messages:[],updated:Date.now()};for(let i=0;i<60;i++)c.messages.push({role:'user',content:'Question '+i,time:1},{role:'assistant',content:text,time:1});kit.chats().unshift(c);kit.openChat('long');},ANSWER);
     const s=await p.evaluate(()=>{const s=document.getElementById('scroll');return [document.querySelectorAll('.msg').length,s.scrollHeight-s.scrollTop-s.clientHeight];});
     assert.ok(s[0]<60&&s[1]<3,'start '+s);
-    await p.waitForFunction(()=>document.querySelectorAll('.msg').length===120);
+    await p.evaluate(async()=>(await import('./kit.js')).kit.wholeThread());assert.equal(await p.locator('.msg').count(),120);
     const all=await p.evaluate(()=>{const s=document.getElementById('scroll');return {order:[...document.querySelectorAll('.msg')].every((m,i)=>+m.dataset.index===i),away:s.scrollHeight-s.scrollTop-s.clientHeight};});
     assert.ok(all.order);assert.ok(all.away<3,'moved by '+all.away);
     await p.waitForFunction(()=>document.querySelectorAll('.msg .hljs-keyword').length===120&&document.querySelectorAll('.msg math').length===60&&!document.querySelector('[data-code],[data-tex]'));

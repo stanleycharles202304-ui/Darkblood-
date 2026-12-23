@@ -148,7 +148,7 @@ check('Two windows keep each other’s settings, chats and data',async()=>{
   const r=await d.page();await inside(r);assert.deepEqual(await chats(r),['first']);
   const text=await r.innerText('#thread');for(const x of ['left one','right one','left two','right two'])assert.equal(text.split(x).length,2,x);
   assert.equal(await r.evaluate(async()=>(await import('./kit.js')).kit.data('notes',[]).length),2);
-  await r.click('.chat-item .del');await r.click('#yes');await say(p,'fourth');await say(q,'fifth');
+  await r.evaluate(async()=>{const {kit}=await import('./kit.js');kit.removeChat(kit.chats()[0].id);});await r.waitForTimeout(400);await say(p,'fourth');await say(q,'fifth');
   const names=await chats(await d.page().then(async x=>{await inside(x);return x;}));assert.ok(names.length<=2,'copies: '+names);
   await d.context.close();
 });

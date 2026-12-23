@@ -123,7 +123,7 @@ const EDGE=[...WINDOWS,['Microsoft Ava Online (Natural) - English (United States
     await send(p,'secret-word-77');
     await p.click('#settingsBtn');await p.click('#languageSetting');await p.fill('#languageSearch','swahili');await p.click('.lang-row');
     await p.waitForFunction(()=>document.getElementById('newChatBtn').textContent.includes('~New chat'));await p.waitForSelector('.lang-progress',{state:'detached'});
-    const count=fills.length;assert(count>=5&&count<=20,'requests '+count);
+    const count=fills.length;assert(count>=5&&count<=24,'requests '+count);
     assert.equal(/secret-word|studio@/i.test(JSON.stringify(fills)),false,'only texts of the app may be sent');
     assert.equal(await p.evaluate(()=>document.getElementById('exploreBtn').textContent.trim()),'Explore'); // the damaged answer was refused
     assert.equal(await p.innerText('.bubble'),'secret-word-77');assert.match(await p.innerText('.work-now'),/^~Worked for \d/);

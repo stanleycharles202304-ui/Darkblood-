@@ -58,7 +58,7 @@ export function editProject(id){
   const into=moveNew;moveNew=null;
   const d=view2=kit.dialog({id:"project",title:old?"Project":"New project",icon:"folder-open",html:`
     <label class="field-label" for="projectName">Name</label><input id="projectName" maxlength="60" autocomplete="off" placeholder="Example: Science homework">
-    <fieldset class="swatches"><legend class="field-label">Colour</legend>${COLORS.map(c=>`<label><input type="radio" name="projectColor" value="${c}"${c===p.color?" checked":""} aria-label="${c}"><i class="spot" data-color="${c}"></i></label>`).join("")}</fieldset>
+    <fieldset class="project-colors"><legend class="field-label">Colour</legend>${COLORS.map(c=>`<label><input type="radio" name="projectColor" value="${c}"${c===p.color?" checked":""} aria-label="${c}"><i class="spot" data-color="${c}"></i></label>`).join("")}</fieldset>
     <label class="field-label" for="projectGoal">Goal</label><textarea id="projectGoal" rows="2" maxlength="600" placeholder="What do you want to reach?"></textarea>
     <label class="field-label" for="projectRules">Instructions</label><textarea id="projectRules" rows="3" maxlength="4000" placeholder="How should Xeroyo help in this project?"></textarea>
     <div class="files-head"><span class="field-label">Files Xeroyo can use here</span><button type="button" class="btn" id="projectAdd">${kit.icon("plus")}Add files</button></div>

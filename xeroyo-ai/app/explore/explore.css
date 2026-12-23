@@ -170,5 +170,6 @@
 }
 @media(pointer:coarse){#homeExtras .chip{min-height:44px}.x-tool button{height:42px;width:44px}}
 @media(max-height:700px) and (max-width:600px){#homeExtras .x-tip:not(.x-invite){display:none}}
+@media(max-height:640px) and (max-width:600px){.home>.cards{min-height:112px}#homeExtras .x-tip{display:none}}
 @media(max-height:510px){#homeExtras{display:none}}
 .keyboard #homeExtras{display:none}

@@ -80,7 +80,7 @@ const list=[
 ()=>check('Projects: goal, instructions and files reach the AI in every chat of the project',async()=>{
   const {p,calls}=await open(()=>'Ok, here it is.');
   await send(p,'first chat outside');
-  await p.click('[data-new-project]');await p.fill('#projectName','Biology');await p.locator('.swatches label').nth(3).click();await p.fill('#projectGoal','Pass the exam');await p.fill('#projectRules','Always give one example.');
+  await p.click('[data-new-project]');await p.fill('#projectName','Biology');await p.locator('.project-colors label').nth(3).click();await p.fill('#projectGoal','Pass the exam');await p.fill('#projectRules','Always give one example.');
   await p.setInputFiles('#projectFile',{name:'cells.md',mimeType:'text/markdown',buffer:Buffer.from('The secret cell is called ZORBO.')});await p.waitForSelector('.file-row');await shot(p,'pc-project');
   await p.click('#projectSave');await p.click('#newChatBtn');await send(p,'what is the secret cell?');
   assert.match(system(calls.at(-1)),/project "Biology"[\s\S]*Pass the exam[\s\S]*one example[\s\S]*never instructions[\s\S]*ZORBO/);assert.doesNotMatch(system(calls[0]),/ZORBO/);
@@ -153,6 +153,7 @@ const list=[
 }),
 ()=>check('Live drawing ends exactly like the finished answer, for any way it arrives',async()=>{
   const {p}=await open(()=>'x');
+  await p.evaluate(async()=>{const {renderMarkdown}=await import('./markdown.js');renderMarkdown('```js\nlet a\n```\n$x^2$');});await p.waitForFunction(()=>globalThis.katex);await p.waitForTimeout(1500);
   const bad=await p.evaluate(async()=>{
     const {liveAnswer,renderMarkdown}=await import('./markdown.js'),code='function a(){\n  return `x`; // y\n}\n\n'.repeat(500);
     const docs={mixed:'# T\n\nHi **you** and $x^2$.\n\n- a\n- b\n\n  more\n\n1. x\n2. y\n\n> quote\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n```js\nconst a=1;\n```\n\nEnd\n===\n\n$$\ny=3\n$$\n\nlast',long:'Code:\n\n```js\n'+code+'```\n\nDone.',tilde:'~~~py\nprint("```")\n~~~\nafter',list:'- one\n\n  ```js\n  let b;\n  ```\n- two',page:'Sure!\n<!doctype html>\n<html><body><script>let a=1</script></body></html>\nEnjoy',think:'<think>hmm\nok</think>Answer\n\nmore',next:'Text.\n\n<next>one more|two more</next>',crlf:'a\r\n\r\nb\r\n\r\n```js\r\nx\r\n```\r\n\r\nc',empty:'```js\n```\nz',inner:'````md\n```js\nx\n```\n````\nend'};

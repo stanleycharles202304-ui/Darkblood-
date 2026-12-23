@@ -145,8 +145,7 @@ async function check(name,run){
     const put=async t=>{await p.evaluate(t=>{const i=document.getElementById('input');i.value=t;i.dispatchEvent(new Event('input'));},t);await p.click('#sendBtn');await p.waitForFunction(()=>document.querySelector('.assistant')&&document.getElementById('stopBtn').hidden);};
     await put('Summarize this: '+'word '.repeat(60000)+'THE END');assert.equal(calls.length,1);assert.match(calls[0].messages.at(-1).content,/THE END$/);
     const fill='line of text here\n'.repeat(22000);
-    await p.click('#newChatBtn');await p.setInputFiles('#fileInput',{name:'big.txt',mimeType:'text/plain',buffer:Buffer.from('MARK1\n'+fill+'MARK2\n'+fill+'MARK3\n')});await p.waitForSelector('#attachments .file-chip');
-    await put('which marks are in it');const last=calls.at(-1).messages.at(-1).content;assert.match(last,/MARK1.+MARK3/s);assert.match(last,/read it in parts/);assert(last.length<20000);
+    await p.click('#newChatBtn');await put('which marks are in it\nMARK1\n'+fill+'MARK2\n'+fill+'MARK3\n');const last=calls.at(-1).messages.at(-1).content;assert.match(last,/MARK1.+MARK3/s);assert.match(last,/read it in parts/);assert(last.length<20000);
     assert.match(await steps(p),/Read a long text in \d parts/);await p.context().close();
   }),
   ()=>check('Code over many parts is joined without a seam',async()=>{

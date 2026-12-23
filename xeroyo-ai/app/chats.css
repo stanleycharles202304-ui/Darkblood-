@@ -42,13 +42,13 @@
 .project-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .project-chip:hover{background:var(--hover);color:var(--ink)}
 @media(pointer:coarse){.project-chip{min-height:44px}}
-.swatches{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap}
-.swatches label{position:relative;display:grid;place-items:center;width:44px;height:44px;cursor:pointer}
-.swatches .field-label{padding:0}
-.swatches input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
-.swatches .spot{width:24px;height:24px;transition:transform .16s var(--ease)}
-.swatches :checked+.spot{box-shadow:0 0 0 3px var(--panel),0 0 0 5px var(--ink)}
-.swatches :focus-visible+.spot{outline:2px solid var(--accent-bright);outline-offset:7px}
+.project-colors{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap}
+.project-colors label{position:relative;display:grid;place-items:center;width:44px;height:44px;cursor:pointer}
+.project-colors .field-label{padding:0}
+.project-colors input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.project-colors .spot{width:24px;height:24px;transition:transform .16s var(--ease)}
+.project-colors :checked+.spot{box-shadow:0 0 0 3px var(--panel),0 0 0 5px var(--ink)}
+.project-colors :focus-visible+.spot{outline:2px solid var(--accent-bright);outline-offset:7px}
 .files-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px}
 .files-head .field-label{margin:0}
 .file-row{display:flex;align-items:center;gap:11px;min-height:52px;border-bottom:1px solid var(--line);font-size:14.5px}
