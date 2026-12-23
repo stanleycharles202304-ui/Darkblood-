@@ -187,7 +187,7 @@ async function check(name,run){
   ()=>check('Formulas are drawn, prices stay text, and a page without code marks can be run',async()=>{
     const {p}=await open((m,b,n)=>n===1?sse('Area:\n\n$$A = \\pi r^2$$\n\nInline \\(x^2\\) and $\\frac{1}{2}$. It costs $5 or $10. Broken: $$\\nope{$$'):sse('Here it is:\n<!DOCTYPE html>\n<html><body><h1>Hi</h1><script>1</script></body></html>\nEnjoy!'));
     await send(p,'explain the area of a circle to me');
-    assert.equal(await p.locator('.msg math').count(),3);const text=await p.locator('.msg').last().innerText();
+    await p.waitForFunction(()=>document.querySelectorAll('.msg math').length>=3);assert.equal(await p.locator('.msg math').count(),3);const text=await p.locator('.msg').last().innerText();
     assert.match(text,/It costs \$5 or \$10/);assert.ok(!text.includes('\\pi'));
     await send(p,'make me a hello page in html');
     assert.equal(await p.locator('[data-act="preview"]').count(),1);assert.match(await p.locator('.msg').last().innerText(),/Enjoy!/);await p.context().close();

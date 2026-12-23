@@ -1129,4 +1129,5 @@ export default ["+1 min",
 "{1}: {2} answer",
 "{1}: {2} answers",
 "{1}Transcribe this recording word for word in the language spoken. Reply with only the transcript. If nobody speaks, reply with [silence].",
-"{1}{2} of {3}"];
+"{1}{2} of {3}",
+"“{1}” is ready in your decks."];

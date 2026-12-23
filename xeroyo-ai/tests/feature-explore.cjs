@@ -279,6 +279,14 @@ async function check(name,run){
     const at=await p.evaluate(()=>{const r=n=>document.querySelector(`.x-board [aria-label^="${n}"]`).getBoundingClientRect(),t=document.querySelector('#chess .x-timers').getBoundingClientRect();return [r('a1').left<r('h1').left,t.bottom<=r('a8').top+1];});assert.deepEqual(at,[true,true]);
     await p.context().close();
   }),
+  ()=>check('A deck that is ready late does not end the quiz that was started meanwhile, and marks reach a renewed deck',async()=>{
+    let go2;const wait=new Promise(r=>go2=r),{p}=await open(async()=>{await wait;return sse(JSON.stringify(deck));});
+    await p.evaluate(async d=>{const {saveDeck}=await import('./explore/study.js');saveDeck({title:'Old',cards:d.cards});(await import('./kit.js')).kit.settings.noticeSeen=true;},deck);
+    await go(p,'study');await p.fill('#studyText','planets');await p.click('#study [data-do=make]');await p.click('#study .x-list [data-do=quiz]');await p.waitForSelector('.x-question');
+    go2();await p.waitForFunction(()=>/is ready in your decks/.test(document.getElementById('toast').textContent));assert.equal(await p.locator('.x-question').count(),1);
+    await p.evaluate(async()=>{const {kit}=await import('./kit.js'),d=kit.state().data;d.decks=JSON.parse(JSON.stringify(d.decks));});
+    await answer(p,true);assert.equal(await p.evaluate(async()=>(await import('./kit.js')).kit.data('decks').find(d=>d.title==='Old').cards.filter(c=>c.box===1).length),1);await p.context().close();
+  }),
   ()=>check('Explore has every tool once, in groups that belong together',async()=>{
     const {p}=await open(()=>sse('Hi'));await p.click('#exploreBtn');
     const titles=await p.locator('#explore .tile b').allInnerTexts(),groups=await p.locator('#explore .section-title').allInnerTexts();
