@@ -35,12 +35,13 @@ export function createService({database,secret,deliver,base,extraOrigins=[],now=
   "CREATE TABLE IF NOT EXISTS limits(id TEXT PRIMARY KEY,n INTEGER,expires INTEGER)"
  ].join(";"));
  const one=(q,...v)=>db.prepare(q).get(...v),run=(q,...v)=>db.prepare(q).run(...v);
+ const FULL="This account is over its 18 MB sync limit. Export a backup, then delete older chats with pictures.";
  const sign=value=>createHmac("sha256",Buffer.from(secret,"hex")).update(value).digest("hex");
  const vaultKey=Buffer.from(sign("vault-key-v1"),"hex");
  function seal(uid,data){
    const iv=randomBytes(12),enc=createCipheriv("aes-256-gcm",vaultKey,iv);
    enc.setAAD(Buffer.from(uid));const raw=Buffer.from(JSON.stringify(data));
-   if(raw.length>MAX)fail(413,"This account is over its 18 MB sync limit. Export and remove older image chats.");
+   if(raw.length>MAX)fail(413,FULL);
    const encrypted=Buffer.concat([enc.update(raw),enc.final()]);
    return Buffer.concat([iv,enc.getAuthTag(),encrypted]);
  }
@@ -232,9 +233,9 @@ export function createService({database,secret,deliver,base,extraOrigins=[],now=
      }
      if(req.method!=="POST"||!req.headers["content-type"]?.startsWith("application/json"))fail(400,"Use JSON requests.");
      const max=req.url==="/sync"?MAX+8192:16384;
-     if(+req.headers["content-length"]>max)fail(413,"Request too large.");
+     if(+req.headers["content-length"]>max)fail(413,req.url==="/sync"?FULL:"Request too large.");
      let size=0;const chunks=[];
-     for await(const part of req){size+=part.length;if(size>max)fail(413,"Request too large.");chunks.push(part);}
+     for await(const part of req){size+=part.length;if(size>max)fail(413,req.url==="/sync"?FULL:"Request too large.");chunks.push(part);}
      let data;
      try{data=JSON.parse(Buffer.concat(chunks).toString("utf8"));}catch{fail(400,"Invalid request.");}
      if(!data||Array.isArray(data)||typeof data!=="object")fail(400,"Invalid request.");

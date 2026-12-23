@@ -312,7 +312,8 @@ function addFiles(files) {
       if(!/\.(txt|md|js|jsx|mjs|ts|tsx|py|css|html?|lua|json|csv|log|ini|toml|svg|rs|php|cs|c|go|cpp|java|swift|kt|rb|sql|sh|xml|yaml|yml)$/i.test(f.name)) {toast("Attach a photo, source file or plain text.");continue;}
       if(f.size>240000 || activeFile){toast("Choose one small source file at a time.");continue;}
       f.text().then(text=>{
-        if(epoch!==inputEpoch || activeFile)return;
+        if(epoch!==inputEpoch)return;
+        if(activeFile)return toast("One file at a time. Xeroyo kept "+activeFile.name+".");
         if(!text.trim() || text.includes("\0"))return toast("Choose a nonempty text file.");
         if(text.length>FILE_LIMIT)return toast("Limit the file to "+FILE_LIMIT.toLocaleString()+" characters or attach a shorter part.");
         activeFile={name:f.name.slice(0,100),text};

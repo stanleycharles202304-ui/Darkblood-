@@ -507,7 +507,7 @@ pre code{color:#d9dcd8;font-size:13px;line-height:1.7}
 @media(hover:none),(max-width:840px){.user .msg-actions{opacity:1}}
 
 /* ---------------------------------------------------------------- toast */
-.toast{position:fixed;z-index:30;bottom:calc(26px + var(--bottom));left:50%;max-width:min(92%,480px);width:max-content;border-radius:var(--r);color:#1a1f21;background:var(--ink);font-size:14.5px;font-weight:540;line-height:1.45;padding:12px 18px;box-shadow:var(--shadow);transform:translate(-50%,12px);transition:opacity .2s,transform .24s var(--ease),visibility .2s;pointer-events:none;opacity:0;visibility:hidden}
+.toast{position:fixed;z-index:30;top:calc(64px + var(--top));left:50%;max-width:min(92%,480px);width:max-content;border-radius:var(--r);color:#1a1f21;background:var(--ink);font-size:14.5px;font-weight:540;line-height:1.45;padding:12px 18px;box-shadow:var(--shadow);transform:translate(-50%,-10px);transition:opacity .2s,transform .24s var(--ease),visibility .2s;pointer-events:none;opacity:0;visibility:hidden}
 .toast.show{opacity:1;visibility:visible;transform:translate(-50%,0)}
 
 /* ---------------------------------------------------------------- motion */
@@ -621,7 +621,6 @@ pre code{color:#d9dcd8;font-size:13px;line-height:1.7}
   #ask .modal-body{padding-top:24px}
   #ask .modal-actions .grow{display:none}
   #ask .modal-actions .btn{flex:1}
-  .toast{top:calc(62px + var(--top));bottom:auto;transform:translate(-50%,-10px)}
 }
 @media(max-width:350px){
   .modal-actions .btn{padding-inline:12px}
