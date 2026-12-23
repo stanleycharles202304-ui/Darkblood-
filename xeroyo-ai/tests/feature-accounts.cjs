@@ -205,8 +205,8 @@ check('Large accounts arrive in parts, one chat that is too big does not hold up
   await p.waitForFunction(()=>/18 MB sync limit/.test(document.getElementById('toast').textContent));
   await until(async()=>(await post('/pull',{rev},s.token)).items?.some(x=>x.id==='chat/small'));
   await p.waitForFunction(()=>document.getElementById('syncLabel').textContent==='Not everything is synced');
-  await p.evaluate(async()=>{const {kit}=await import('./kit.js'),list=kit.chats();list.splice(list.findIndex(c=>c.id==='huge'),1);await kit.persist();});
-  d.restored=true;const before=(await chats(p)).sort();await until(()=>!d.restored);await post('/push',{rev:(await post('/pull',{rev:0},s.token)).rev,put:[chat('late','z')]},s.token);
+  await p.evaluate(async()=>{const {kit}=await import('./kit.js'),list=kit.chats();list.splice(list.findIndex(c=>c.id==='huge'),1);await kit.persist();kit.renderChatList();});
+  d.restored=true;const before=(await chats(p)).sort();await until(()=>!d.restored);for(let out={conflict:true};out.conflict;)out=await post('/push',{rev:out.rev??rev,put:[chat('late','z')]},s.token);
   await p.waitForFunction(()=>document.getElementById('chatList').textContent.includes('late'));
   assert.deepEqual((await chats(p)).sort(),[...before,'late'].sort());await p.reload();await inside(p);assert.equal((await chats(p)).length,before.length+1);
   await d.context.close();
@@ -237,6 +237,7 @@ check('Two-step sign-in from set-up to backup codes',async()=>{
   const secret=await secretOf(p);await p.fill('#twoCode','000000');await p.click('#twoStepDialog .btn-primary');await p.waitForFunction(()=>/not right/.test(document.querySelector('#twoStepDialog .error').textContent));
   await p.fill('#twoCode',code(secret));await p.click('#twoStepDialog .btn-primary');await p.waitForSelector('.backup-codes');await shot(p,'backup-codes');
   const codes=await p.locator('.backup-codes li').allInnerTexts();assert.equal(codes.length,10);await p.click('[data-done]');assert.match(await p.innerText('#twoStep'),/On/);
+  await p.locator('#logout').scrollIntoViewIfNeeded();await shot(p,'account');
   assert.equal(await p.locator('.backup-codes').count(),0);
   shift+=60000;await signIn(q,'Greta');await q.waitForSelector('#secondCode');await shot(q,'second-step');
   await q.fill('#secondCode','123456');await q.click('#codeDialog .btn-primary');await q.waitForFunction(()=>/not right/.test(document.querySelector('#codeDialog .error').textContent));
