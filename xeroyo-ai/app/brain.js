@@ -10,6 +10,7 @@ const ULTRA=kilo("nvidia/nemotron-3-ultra-550b-a55b:free",{context:1e6}), SOLAR=
   PARTICLE=kilo("particle-ai/particle-1:free",{vision:true,context:1e6}), SUPER=kilo("nvidia/nemotron-3.5-super-vl:free",{vision:true,context:1e6}),
   LIGHT=kilo("nvidia/nemotron-3.5-lightning:free",{context:1e6}), FLINT=kilo("recursive/flint-v1.1:free",{context:262144}), AUTO=kilo("kilo-auto/free",{context:256000}),
   OMNI=kilo("nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",{vision:true,context:256000}),
+  ANY=kilo("openrouter/free",{vision:true,context:200000}),
   // Without an account OVHcloud takes two short prompts a minute, so it is only a last resort and gets the last message alone.
   QWEN={url:OVH,model:"Qwen3.8-27B",vision:true,longest:1000,context:32000};
 export const HOSTS="Kilo Gateway";
@@ -20,8 +21,8 @@ const ORDER={
   fast:[SOLAR,ULTRA,PARTICLE,LIGHT,AUTO,OMNI,QWEN],
   code:[ULTRA,SOLAR,LIGHT,AUTO,SUPER,PARTICLE,FLINT,QWEN],
   think:[ULTRA,PARTICLE,SUPER,AUTO,SOLAR,FLINT,QWEN],
-  vision:[PARTICLE,OMNI,SUPER,QWEN],
-  visionCode:[SUPER,PARTICLE,OMNI]
+  vision:[PARTICLE,OMNI,SUPER,ANY,QWEN],
+  visionCode:[SUPER,PARTICLE,OMNI,ANY]
 };
 
 const FIRST_MS=8000, FIRST_CODE_MS=20000, QUIET_MS=40000, THINK_MS=45000, THINK_CODE_MS=90000, THINK_LONG_MS=110000, ROUNDS=4;
@@ -125,7 +126,7 @@ export async function* askSmart(messages,{signal,code=false,fast=false,vision=fa
   const specs=tools.map(({name,description,parameters})=>({type:"function",function:{name,description,parameters}}));
   const problems=[],talk=[...messages],failed=new Set();
   const patience=code||vision||think?FIRST_CODE_MS:FIRST_MS,thought=think||vision&&code?THINK_LONG_MS:code?THINK_CODE_MS:THINK_MS;
-  let part="",any=false,more=0,halves=0,rounds=0,mine=null;
+  let part="",any=false,more=0,halves=0,rounds=0,mine=null,again=0;
 
   // Starts with the first service that shows life. Returns {service,reply,first,end} or null when none is left.
   async function open(request){
@@ -177,7 +178,12 @@ export async function* askSmart(messages,{signal,code=false,fast=false,vision=fa
   for(;;){
     const from=part?[...talk,{role:"assistant",content:part},{role:"user",content:CONTINUE}]:talk;
     const run=await open(from);
-    if(!run)break;
+    if(!run){
+      // All of them busy or down at the same moment usually passes: wait a little and go round once more.
+      if(again++||!problems.some(p=>["busy","down","stopped answering"].includes(p)))break;
+      await new Promise(done=>{const t=setTimeout(done,3000);signal.addEventListener("abort",()=>{clearTimeout(t);done();},{once:true});});
+      signal.throwIfAborted();failed.clear();continue;
+    }
     const {service}=run,before=part,began=run.began;
     let out,held=part?"":null,over=false;
     const say=text=>{

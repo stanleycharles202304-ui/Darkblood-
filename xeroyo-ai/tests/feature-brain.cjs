@@ -180,6 +180,11 @@ async function check(name,run){
     await send(p,'what are you');assert.match(system(calls[2]),/several online AI models behind the scenes/);assert.match(system(calls[2]),/language of the user's last message/);
     const page=await p.evaluate(()=>document.body.textContent);assert.doesNotMatch(page,/nemotron|solar-?mini|particle-1|flint|qwen/i);await p.context().close();
   }),
+  ()=>check('When every service is busy it goes round once more, then says so',async()=>{
+    let down=true;const {p,calls}=await open(()=>down?503:sse('Back again'));
+    setTimeout(()=>{down=false;},2500);assert.match(await send(p,'why is snow white'),/Back again/);
+    down=true;const n=calls.length;assert.match(await send(p,'and ice'),/busy right now/);assert(calls.length-n<=20);await p.context().close();
+  }),
   ()=>check('A quiet service gets company, and the first one to answer wins',async()=>{
     const {p,calls}=await open((m,b,n)=>n===1?new Promise(()=>{}):sse('Quick one'));
     const start=Date.now();assert.match(await send(p,'why is grass green'),/Quick one/);assert(Date.now()-start<5000);assert.equal(calls.length,2);await p.context().close();
