@@ -246,9 +246,9 @@ function showSources(md,sources){
 }
 const PAGE=40; // Long chats show their last messages. Earlier ones come in while scrolling up.
 let first=0,shownChat=null;
-function showEarlier(){
-  const c=current(),s=$("scroll"),from=Math.max(0,first-PAGE),before=s.scrollHeight;
-  if(!c||!first)return;
+function showEarlier(to=first-PAGE){
+  const c=current(),s=$("scroll"),from=Math.max(0,to),before=s.scrollHeight;
+  if(!c||from>=first)return;
   const rows=document.createDocumentFragment();
   for(let i=from;i<first;i++)rows.append(messageEl(c.messages[i],i));
   first=from;$("thread").prepend(rows);
@@ -440,6 +440,7 @@ async function send(textOverride,extra={}) {
   if (wantsPicture) userMsg.picture = true;
   Object.assign(userMsg,more);
   for(const f of hooks.sending)await f(userMsg,chat,{aside});
+  if(controller)return; // A double tap: the first one is on its way.
   chat.messages.push(userMsg);
   chat.updated = Date.now();
   saveChats();
@@ -1092,7 +1093,7 @@ if(window.visualViewport){
 clips({show(){menu(false);closeNav();},save:saveBlob,latest:()=>chats.flatMap(c=>[...c.messages].reverse().flatMap(m=>m.image?[m.image.url]:m.images||[])).slice(0,6)});
 
 // ---------------------------------------------------------------- features
-Object.assign(kit,{wholeThread(){while(first)showEarlier();},tray,choose:pick,state:()=>profile?.state||{},chats:()=>chats,current,busy:()=>!!controller,persist,renderAll,renderChatList,newChat,send,fillPrompt,saveBlob,renderMarkdown,plainText,speak,closeNav,ask,toast,uid,
+Object.assign(kit,{wholeThread(){showEarlier(0);},tray,choose:pick,state:()=>profile?.state||{},chats:()=>chats,current,busy:()=>!!controller,persist,renderAll,renderChatList,newChat,send,fillPrompt,saveBlob,renderMarkdown,plainText,speak,closeNav,ask,toast,uid,
   desktop:DESKTOP,native:NATIVE,ios:IS_IOS,shared:()=>!!profile?.shared,
   openChat,renderThread,showEarlier,firstShown:()=>first,saveChats,respond,openNav,openSettings,stop:()=>controller?.abort(),
   addChat(c){clearDraft();chats.unshift(c);currentId=c.id;saveChats();renderAll();},

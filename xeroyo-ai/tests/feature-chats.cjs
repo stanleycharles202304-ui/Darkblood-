@@ -104,8 +104,8 @@ const list=[
 ()=>check('Message actions: menu, rating that changes later answers, follow-ups, branch, compare',async()=>{
   const {p,calls}=await open((b,n)=>/wants to compare/.test(b.messages[0].content)?'A second, very different answer.':n===1?'The sky is blue because of **scattering**.\n\n<next>Why is it red at night?|What about Mars?|Explain scattering</next>':'Answer '+n+'.');
   const text=await send(p,'why is the sky blue');assert.doesNotMatch(text,/next>|Mars/);assert.deepEqual(await p.locator('.next button').allTextContents(),['Why is it red at night?','What about Mars?','Explain scattering']);await shot(p,'pc-answer');
-  await p.fill('#input','my draft');await p.click('.next button >> nth=1');await p.waitForTimeout(100);await idle(p);
-  assert.equal(said(calls[1]),'What about Mars?');assert.equal(await p.inputValue('#input'),'my draft');await p.fill('#input','');
+  await p.fill('#input','my draft');await p.locator('.next button').nth(1).evaluate(b=>{b.click();b.click();});await p.waitForTimeout(100);await idle(p);
+  assert.equal(said(calls[1]),'What about Mars?');assert.equal(await p.inputValue('#input'),'my draft');assert.equal(await p.locator('.msg').count(),4);await p.fill('#input','');
   // About an older answer
   await p.locator('.assistant [data-act=more]').first().click();await shot(p,'pc-more');await choose(p,'simple');await p.waitForTimeout(100);await idle(p);
   assert.match(said(calls[2]),/five/);assert.match(system(calls[2]),/earlier answer of yours[\s\S]*scattering/);
@@ -128,6 +128,9 @@ const list=[
   await p.locator('.user').first().hover();await p.locator('.user [data-act=edit]').first().click();await p.fill('.edit textarea','better question');await shot(p,'pc-edit');await p.click('.edit .btn-primary');await p.waitForTimeout(150);await idle(p);
   assert.equal(await p.locator('.msg').count(),2);assert.equal(said(calls.at(-1)),'better question');assert.equal((await titles(p))[0],'better question');
   await p.click('#toast button');assert.equal(await p.locator('.msg').count(),4);assert.match(await p.innerText('#thread'),/first question[\s\S]*Reply 1[\s\S]*second question[\s\S]*Reply 2/);assert.equal((await titles(p))[0],'first question');
+  // Messages written after an edit come back too
+  await p.locator('.user [data-act=edit]').last().click();await p.fill('.edit textarea','third question');await p.click('.edit .btn-primary');await p.waitForTimeout(150);await idle(p);await send(p,'and more');
+  await p.locator('[data-act=undo-edit]').click();assert.doesNotMatch(await p.innerText('#thread'),/and more/);await p.click('#toast button');assert.match(await p.innerText('#thread'),/third question[\s\S]*and more/);await p.locator('[data-act=undo-edit]').click();
   await p.locator('.user').last().hover();await p.locator('.user [data-act=edit]').last().click();await p.keyboard.press('Escape');assert.match(await p.locator('.user .bubble').last().innerText(),/second/);
   await p.context().close();
 }),
@@ -243,6 +246,12 @@ const list=[
   // Long text can still be changed
   await kit(p,'kit=>kit.send("word ".repeat(12000))');await idle(p);await p.locator('.user [data-act=edit]').last().click();await p.locator('.edit textarea').press('End');await p.keyboard.type('END');assert.match(await p.inputValue('.edit textarea'),/END$/);
   await p.context().close();
+}),
+()=>check('Closing the app in the middle of a saved answer shows it as stopped',async()=>{
+  const {p}=await open(()=>'x');await feed(p);await p.fill('#input','tell me');await p.click('#sendBtn');await put(p,'Half an answer');await p.waitForFunction(()=>/Half/.test(document.querySelector('.writing .md')?.textContent));
+  await kit(p,'kit=>kit.persist()');await p.reload();await p.waitForSelector('#authForm:visible, #app:visible');
+  if(await p.locator('#access:visible').count()){await p.fill('#username','Studio');await p.fill('#password',PASS);await p.click('#enterBtn');await p.waitForSelector('#app:visible');}
+  assert.match(await p.locator('.msg').last().innerText(),/Half an answer\s+Stopped\./);assert.equal(await p.locator('[data-act=regen]').count(),1);await p.context().close();
 }),
 ()=>check('A picture that is stopped leaves no empty frame, and a retry gets a plain name',async()=>{
   const {p}=await open(()=>'x');await feed(p);await p.fill('#input','draw a red fox');await p.click('#sendBtn');await p.waitForSelector('.painting');await p.click('#stopBtn');await idle(p);

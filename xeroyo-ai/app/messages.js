@@ -9,7 +9,7 @@ const edits=new WeakMap(); // The conversation as it was before a message was ed
 export function actionRow(m){
   if(m.role==="user")return `<div class="msg-actions">${edits.has(m)?button("undo-edit","undo-2","Undo edit"):""}${button("copy-msg","copy","Copy")}${button("edit","pen-line","Edit message")}</div>`;
   const text=m.image?button("download-img","download","Download picture"):button("copy-msg","copy","Copy")+button("speak","volume-2","Read aloud");
-  return `<div class="msg-actions">${text}${m.failed?"":button("good","thumbs-up","Good answer",m.rating==="good")+button("bad","thumbs-down","Bad answer",m.rating==="bad")}${button("regen","refresh-cw","Try again")}${button("more","more","More")}</div>`;
+  return `<div class="msg-actions">${text}${m.failed||m.care?"":button("good","thumbs-up","Good answer",m.rating==="good")+button("bad","thumbs-down","Bad answer",m.rating==="bad")}${button("regen","refresh-cw","Try again")}${button("more","more","More")}</div>`;
 }
 
 hooks.instructions.push(({code,spoken,userMsg})=>code||spoken||userMsg?.spoken?"":"When a process, a plan or who-talks-to-whom is clearer as a picture, you can add one small diagram in a ```mermaid block (only flowchart or sequenceDiagram, short labels).");
@@ -59,7 +59,7 @@ hooks.acts.more=(m,{button:at,chat,index})=>{
     {id:"shorter",icon:"minimize-2",title:"Make it shorter",run:()=>about(m,t("Make that answer shorter."))},
     {id:"longer",icon:"maximize-2",title:"Make it longer",run:()=>about(m,t("Make that answer longer, with more detail."))},
     {id:"summary",icon:"text-quote",title:"Summarise",run:()=>about(m,t("Summarise that in a few short points."),{code:false})},"line");
-  if(text&&!m.failed&&!m.calculated&&chat.messages[index-1]?.role==="user")items.push({id:"compare",icon:"columns-2",title:"Compare with a second answer",run:()=>compare(chat,m,index)});
+  if(text&&!m.failed&&!m.care&&!m.calculated&&chat.messages[index-1]?.role==="user")items.push({id:"compare",icon:"columns-2",title:"Compare with a second answer",run:()=>compare(chat,m,index)});
   items.push({id:"branch",icon:"git-branch",title:"Continue in a new chat",run:()=>branch(chat,index)},
     {id:"share",icon:"share-2",title:"Share",run:()=>kit.shareChat(chat.id,index)});
   menu(at,items,{label:"More for this answer"});
@@ -90,7 +90,7 @@ hooks.acts.edit=(m,{el,chat,index})=>{
     const text=box.value.trim();
     if(!text||text===m.content.trim())return cancel();
     if(kit.busy()||kit.current()!==chat||chat.messages[index]!==m)return cancel();
-    const {role,content,time,code,picture,spoken,about,danger,copy,build,change,...keep}=m,old={chat:chat.id,title:chat.title,index,tail:chat.messages.splice(index)};
+    const {role,content,time,code,picture,spoken,about,danger,memorized,copy,build,change,...keep}=m,old={chat:chat.id,title:chat.title,index,tail:chat.messages.splice(index)};
     editing=old;
     const sent=kit.send(text,{...keep,aside:true});old.sent=sent;
     if(old.tail.length>1)kit.toast("Edited. The answers after it were replaced.",9000,{label:"Undo",run:()=>undo(old)});
@@ -102,8 +102,14 @@ async function undo(old){
   if(kit.busy()){kit.stop();await old.sent;}
   const chat=kit.chats().find(c=>c.id===old.chat);
   if(!chat||kit.busy())return;
-  chat.messages.splice(old.index,Infinity,...old.tail);chat.title=old.title;chat.updated=Date.now();
-  kit.saveChats();kit.renderAll();kit.toast("Your first message is back.");
+  const title=chat.title,gone=chat.messages.splice(old.index,Infinity,...old.tail);
+  const show=()=>{chat.updated=Date.now();kit.saveChats();kit.renderAll();};
+  chat.title=old.title;show();
+  // What was written after the edit is not lost by a tap.
+  kit.toast("Your first message is back.",9000,gone.length>2?{label:"Undo",run(){
+    if(kit.busy()||!kit.chats().includes(chat)||chat.messages[old.index]!==old.tail[0])return;
+    chat.messages.splice(old.index,Infinity,...gone);chat.title=title;show();
+  }}:undefined);
 }
 hooks.acts["undo-edit"]=m=>undo(edits.get(m));
 
