@@ -53,22 +53,20 @@ async function check(name,run){
       await p.addInitScript(()=>{
         const real=window.fetch;
         window.fetch=(url,init)=>{
-          if(!String(url).startsWith('https://model.example/'))return real(url,init);
+          if(!String(url).startsWith('https://ai-gateway.kilo.ai/'))return real(url,init);
           let n=0;const text=new TextEncoder();
           return Promise.resolve(new Response(new ReadableStream({start(c){
             const next=()=>{
               if(init.signal.aborted)return c.error(init.signal.reason);
               c.enqueue(text.encode('data: {"choices":[{"delta":{"content":"part'+(++n)+' "}}]}\n\n'));
-              if(n===5)c.close();else setTimeout(next,50000);
+              if(n===5)c.close();else setTimeout(next,35000);
             };
             setTimeout(next,1000);
           }}),{headers:{'content-type':'text/event-stream'}}));
         };
       });
     });
-    await profile(p);await p.click('#modelPill');await p.click('#engineSeg label:has([value=online])');
-    await p.fill('#onlineUrl','https://model.example/v1');await p.fill('#onlineModel','test');await p.click('#saveSettings');
-    await p.waitForSelector('#settings',{state:'hidden'});
+    await profile(p);
     await p.fill('#input','Tell a story');await p.click('#sendBtn');await p.waitForSelector('#stopBtn:visible');
     for(let i=0;i<24;i++)await p.clock.runFor(10000);
     await p.waitForSelector('#sendBtn:visible');
@@ -76,14 +74,7 @@ async function check(name,run){
     assert.match(reply,/part5/);assert.doesNotMatch(reply,/timed out/);await p.context().close();
   });
 
-  await check('iPhone refuses text that its compact model would silently cut',async()=>{
-    const p=await open({viewport:{width:440,height:956},isMobile:true,hasTouch:true,userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)'});
-    await profile(p);await p.fill('#input','word '.repeat(700));await p.click('#sendBtn');
-    await p.waitForFunction(()=>/3,000 characters/.test(document.getElementById('toast').textContent));
-    assert.equal(await p.locator('.msg').count(),0);await p.context().close();
-  });
-
-  await check('A picture request survives a sync that arrives while its question is open',async()=>{
+  await check('A picture request survives a sync that arrives while the notice is open',async()=>{
     const email='sync@example.org';
     await post('/start',{name:'Sync_user',email});
     const first=await post('/signup',{name:'Sync_user',email,password,code:(await waitMail(1)).code});

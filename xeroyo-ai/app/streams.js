@@ -15,16 +15,3 @@ export async function* streamLines(response) {
     }
   } finally {await reader.cancel().catch(()=>{});}
 }
-export async function* decodeChat(response,ollama=false) {
-  for await(const line of streamLines(response)) {
-    if(!ollama && !line.startsWith("data:"))continue;
-    const data=ollama?line:line.slice(5).trim();
-    if(data==="[DONE]")return;
-    if(!data)continue;
-    let packet;
-    try { packet=JSON.parse(data); } catch { throw new Error("The provider interrupted its response. Try again."); }
-    if(packet.error)throw new Error("The provider stopped the response. Check your model and access in Settings.");
-    const piece=ollama?packet.message?.content:packet.choices?.[0]?.delta?.content;
-    if(typeof piece==="string")yield piece;
-  }
-}

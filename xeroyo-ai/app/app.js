@@ -926,7 +926,7 @@ $("migrate").onclick=async()=>{
     }))}));
   const old=chats;chats=[...chats,...added];
   if(!await saveChats()){chats=old;$("accountError").textContent="Import failed. Your original chats are still available.";return;}
-  for(const key of ["chats","current",...Object.keys(settings)])localStorage.removeItem("xeroyo."+key);
+  for(const key of ["chats","current","engine","textModel","visionModel","coderModel","ollamaUrl","ollamaModel","ollamaVision","persona","onlineUrl","onlineModel","onlineKey","imageEngine","sdUrl","imageSize"])localStorage.removeItem("xeroyo."+key);
   $("legacy").hidden=true;$("account").close();renderAll();toast("Old chats are now in your account.");
 };
 async function enter(value){

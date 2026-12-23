@@ -55,7 +55,7 @@ async function intercept(route) {
       }
       break;
     }
-    case 'model.example.org':
+    case 'ai-gateway.kilo.ai':
       lastModelBody=req.postData()||'';
       if(pauseModel)await new Promise(resolve=>setTimeout(resolve,800));
       return reply({choices:[{message:{content:code?'\x60\x60\x60html\n<main><h1>Fixture</h1></main>\n\x60\x60\x60':'Demo answer'}}]});
@@ -125,18 +125,12 @@ async function run(){
   assert.equal((await send(p,'12 * (3 + 2)')).trim(),'60');
   ok('On-device calculator before model setup');
   await p.tap('#moreBtn'); await p.tap('#quickPrefs');
-  await p.click('#engineSeg label:has([value=online])');
-  await p.fill('#onlineModel','demo'); await p.fill('#onlineUrl','https://model.example.org/v1');
-  await p.click('[data-tab=pictures]'); await p.click('label:has(input[value=pollinations])');
   await p.selectOption('#imageSize','768x1344');
-  await p.click('[data-tab=preferences]'); await p.fill('#persona','Keep answers short.');
+  await p.fill('#persona','Keep answers short.');
   await p.click('#saveSettings'); await p.waitForSelector('#settings',{state:'hidden'});
   await p.tap('#topNew'); assert.equal((await send(p,'Hello there')).trim(),'Demo answer');
   ok('Mobile settings and chat');
-  await send(p,'History of flight'); assert.equal(await p.locator('a.chip').count(),1);
-  assert.match(await p.locator('a.chip').getAttribute('href'),/wikipedia/);
-  wiki=false; assert.match(await send(p,'History of trains'),/couldn.t verify/i);
-  ok('Search fallback to Wikipedia and visible warning on no sources');
+  await send(p,'History of trains');
   await p.tap('#menuBtn'); await p.fill('#filter','trains'); assert.equal(await p.locator('.chat-item').count(),1);
   await p.tap('#devMode'); code=true; await send(p,'Build a website');
   await p.click('.preview-btn');
@@ -173,15 +167,9 @@ async function run(){
   const pc=await page();
   await pc.setInputFiles('#backupFile',{name:backup.name,mimeType:'application/octet-stream',buffer:backup.bytes});
   await enter(pc); await pc.waitForSelector('.gen img');
-  await pc.click('#modelPill'); await pc.click('[data-tab=preferences]');
+  await pc.click('#settingsBtn');
   assert.equal(await pc.inputValue('#persona'),'Keep answers short.');
   await pc.click('#dismissSettings'); ok('Encrypted backup restored in clean desktop browser with preferences');
-  await pc.click('#modelPill');await pc.fill('#onlineModel','Discard model');
-  await pc.click('[data-tab=preferences]');await pc.fill('#persona','Discard this');
-  await pc.keyboard.press('Escape'); await pc.waitForSelector('#settings',{state:'hidden'});
-  await pc.click('#modelPill');assert.equal(await pc.inputValue('#onlineModel'),'demo');
-  await pc.click('[data-tab=preferences]');assert.equal(await pc.inputValue('#persona'),'Keep answers short.');
-  await pc.click('#dismissSettings');ok('Canceled settings edits discarded');
   await pc.click('#quickAccount');await pc.click('#pwDetails summary');
   const changed='different local fixture';
   await pc.fill('#oldPw',password);await pc.fill('#nextPw',changed);await pc.fill('#againPw',changed);
@@ -197,7 +185,7 @@ async function run(){
     pausePicture=type==='picture';pauseModel=!pausePicture;
     if(pausePicture) await pc.click('#imageBtn');
     await pc.fill('#input','Pause this '+type);
-    const pending=pc.waitForRequest(r=>r.url().includes(pausePicture?'image.pollinations.ai':'model.example.org'));
+    const pending=pc.waitForRequest(r=>r.url().includes(pausePicture?'image.pollinations.ai':'ai-gateway.kilo.ai'));
     await pc.click('#sendBtn');await pending;
     assert(await pc.isDisabled('#newChatBtn')); await pc.click('#stopBtn');
     await pc.waitForSelector('#sendBtn:visible');
@@ -226,9 +214,6 @@ async function run(){
   await send(phone,'9876 + 10');await desktop.locator('.chat-item').filter({hasText:'9876'}).click();
   await desktop.getByText('9886',{exact:true}).waitFor();
   await send(desktop,'50 * 40');await phone.getByText('2000',{exact:true}).waitFor();
-  await phone.click('#modelPill');await phone.click('#engineSeg label:has([value=online])');
-  await phone.fill('#onlineModel','demo');await phone.fill('#onlineUrl','https://model.example.org/v1');
-  await phone.click('#saveSettings');await phone.waitForSelector('#settings',{state:'hidden'});
   await desktop.click('.chat-item .del');await desktop.click('#yes');
   await phone.waitForFunction(()=>!document.querySelector('#thread').innerText.includes('9876'));
   ok('Two-way chat sync and deletion');

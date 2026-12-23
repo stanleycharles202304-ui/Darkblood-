@@ -31,8 +31,8 @@ await phone.tap('#moreBtn');await phone.tap('#quickIdentity');await phone.tap('#
 await pc.waitForFunction(()=>document.getElementById("displayName").textContent==="Skylight");console.log("Phone username visible on desktop");
 await phone.tap("#moreBtn");await phone.tap("#quickIdentity");await shot(phone,'Phone-SharedAccount');await phone.tap('#accountClose');
 for(const p of [phone,pc]){
- await p.route("https://model.example/**",route=>route.fulfill({json:{choices:[{message:{content:"Sync check passed."}}]},headers:{"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization,content-type"}}));
- await p.click('#modelPill');await p.click('#engineSeg label:has([value=online])');await p.fill('#onlineUrl','https://model.example/v1');await p.fill('#onlineModel','test');await p.click('#saveSettings');await p.waitForTimeout(270);
+ await p.route("https://ai-gateway.kilo.ai/**",route=>route.fulfill({json:{choices:[{message:{content:"Sync check passed."}}]},headers:{"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization,content-type"}}));
+ 
 }
 const send=async(p,t)=>{await p.fill('#input',t);await p.click('#sendBtn');await p.waitForSelector('#sendBtn:visible');};
 await phone.tap('#input');await phone.keyboard.type('...');assert.equal(await phone.inputValue('#input'),'...');
