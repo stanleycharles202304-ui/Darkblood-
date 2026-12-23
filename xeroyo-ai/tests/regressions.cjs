@@ -59,7 +59,7 @@ async function check(name,run){
             const next=()=>{
               if(init.signal.aborted)return c.error(init.signal.reason);
               c.enqueue(text.encode('data: {"choices":[{"delta":{"content":"part'+(++n)+' "}}]}\n\n'));
-              if(n===5)c.close();else setTimeout(next,35000);
+              if(n===5){c.enqueue(text.encode('data: [DONE]\n\n'));c.close();}else setTimeout(next,35000);
             };
             setTimeout(next,1000);
           }}),{headers:{'content-type':'text/event-stream'}}));

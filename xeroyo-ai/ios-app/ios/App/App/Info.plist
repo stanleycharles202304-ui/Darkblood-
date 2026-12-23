@@ -27,13 +27,13 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Take a photo to show Xeroyo when you attach a picture.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Xeroyo uses the microphone only while you tap the mic button to talk instead of typing.</string>
+	<string>Xeroyo uses the microphone while you use the mic button or a voice call.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Save pictures Xeroyo creates to your Photos.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Choose pictures to show Xeroyo.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Xeroyo turns your voice into text when you tap the mic button.</string>
+	<string>Xeroyo turns your voice into text when you use the mic button or a voice call.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
