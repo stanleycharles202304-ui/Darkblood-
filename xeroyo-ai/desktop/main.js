@@ -16,6 +16,8 @@ protocol.registerSchemesAsPrivileged([
   { scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
 ]);
 app.setAppUserModelId?.("ai.xeroyo.desktop");
+// Link hints in a generated page could otherwise look up host names, although its network is off.
+app.commandLine.appendSwitch("blink-settings", "dnsPrefetchingEnabled=false");
 // A second copy must not open a window on the same data. The first copy is focused instead.
 const FIRST = app.requestSingleInstanceLock();
 if (!FIRST) app.quit();
@@ -78,6 +80,12 @@ function createWindow() {
     return { action: "deny" };
   });
   win.webContents.on("will-navigate", (e, url) => { if (!fromApp(url)) e.preventDefault(); });
+  // The only frame is the preview of generated pages. It may load its host page and nothing else.
+  win.webContents.on("will-frame-navigate", (e) => {
+    if (!e.isMainFrame && e.url.split("#")[0] !== ORIGIN + "/preview-frame.html") e.preventDefault();
+  });
+  // The app makes no WebRTC connections. This stops a generated page from reaching out over WebRTC.
+  win.webContents.setWebRTCIPHandlingPolicy("disable_non_proxied_udp");
   win.loadURL(ORIGIN + "/index.html");
 }
 
@@ -86,7 +94,8 @@ app.whenReady().then(() => {
   serveApp();
   // Only the microphone (voice typing) and clipboard may be requested.
   session.defaultSession.setPermissionRequestHandler((wc, permission, cb, details) => {
-    const trusted=fromApp(details.requestingUrl || wc?.getURL());
+    // The preview frame has an app:// address too, but runs generated code. It gets no permissions.
+    const trusted=details.isMainFrame!==false && fromApp(details.requestingUrl || wc?.getURL());
     cb(trusted && (permission==="clipboard-sanitized-write" || (permission==="media" && details.mediaTypes?.length>0 && details.mediaTypes.every(t=>t==="audio"))));
   });
   if (process.platform === "darwin") {

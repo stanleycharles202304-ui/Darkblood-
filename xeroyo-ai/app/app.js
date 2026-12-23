@@ -10,6 +10,7 @@ import ICONS from "./vendor/icons.js";
 import hljs from "./vendor/highlight.js";
 import {gather,publicURL,planSearch,isCoding} from "./research.js";
 import {decodeChat} from "./streams.js";
+import {previewPane,combine,isPage,hasScript} from "./preview.js";
 // Xeroyo — a free AI assistant that runs on your own device.
 import DOMPurify from "./vendor/purify.es.js";
 import { Marked } from "./vendor/marked.esm.js";
@@ -114,9 +115,8 @@ marked.use({
       if(text.length<30000 && /^[a-z0-9+#-]+$/.test(language) && hljs.getLanguage(language)){
         try{highlighted=hljs.highlight(text,{language,ignoreIllegals:true}).value;}catch{}
       }
-      const isHtml = ["html", "htm", "svg", "xml"].includes(language) && /<(html|body|div|svg|section|main|!doctype)/i.test(text);
       return `<div class="code-block"><div class="code-head"><span class="lang">${escapeHtml(language || "code")}</span><span class="grow"></span>` +
-        (isHtml ? `<button class="preview-btn" data-act="preview">${icon("eye")}Preview</button>` : "") +
+        (isPage(language,text) ? `<button class="preview-btn" data-act="preview">${hasScript(text)?icon("play")+"Run":icon("eye")+"Preview"}</button>` : "") +
         `<button title="Download code" aria-label="Download code" data-act="download">${icon("download")}<span>Save</span></button>` +
         `<button data-act="copy">${icon("copy")}<span>Copy</span></button></div><pre><code>${highlighted}</code></pre></div>`;
     },
@@ -822,17 +822,16 @@ async function respond(chat) {
 }
 
 // ---------------------------------------------------------------- preview
+// Generated pages run in an isolated frame. See preview.js and preview-frame.html.
 let previewHtml = "";
-function openPreview(html) {
-  previewHtml = html;
-  $("preview").hidden = false;
-  const frame = $("previewFrame");
-  frame.srcdoc='<meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; style-src &apos;unsafe-inline&apos;; img-src data:; base-uri &apos;none&apos;; form-action &apos;none&apos;">'+
-    DOMPurify.sanitize(html,{WHOLE_DOCUMENT:true,FORBID_TAGS:["script","iframe","object","embed","base","meta","link","form"],FORBID_ATTR:["href","srcset","action"]});
+const livePreview=previewPane();
+function openPreview(btn) {
+  const all=[...btn.closest(".md").querySelectorAll(".code-block")];
+  const blocks=all.map(el=>({lang:el.querySelector(".lang").textContent,code:el.querySelector("code").textContent}));
+  previewHtml=combine(blocks,all.indexOf(btn.closest(".code-block")));
+  livePreview.open(previewHtml);
 }
-function closePreview(){
-  previewHtml="";$("preview").hidden=true;$("previewFrame").removeAttribute("srcdoc");
-}
+function closePreview(){previewHtml="";livePreview.close();}
 function downloadText(name, text, type = "text/html") { saveBlob(new Blob([text], { type }), name); }
 
 // ---------------------------------------------------------------- voice
@@ -1050,7 +1049,7 @@ $("thread").addEventListener("click", async (e) => {
   }
   if (act === "copy" || act === "preview" || act === "download") {
     const code = btn.closest(".code-block").querySelector("code").textContent;
-    if (act === "preview") openPreview(code);
+    if (act === "preview") openPreview(btn);
     else if(act==="download"){
       const lang=btn.closest(".code-block").querySelector(".lang").textContent;
       const map=new Map(Object.entries({javascript:"js",typescript:"ts",python:"py",csharp:"cs",ruby:"rb",kotlin:"kt",rust:"rs",bash:"sh",shell:"sh",markdown:"md",powershell:"ps1"}));

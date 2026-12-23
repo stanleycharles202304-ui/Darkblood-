@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; frame-src 'self' blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; frame-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0d0e13">
 <meta name="description" content="Xeroyo: a free AI assistant that runs on your own device.">
@@ -143,10 +143,16 @@
     <div class="preview-bar">
       <i data-icon="eye"></i><b>Live preview</b>
       <div class="grow"></div>
+      <button class="icon-btn" id="previewReload" title="Reload" aria-label="Reload preview"><i data-icon="refresh-cw"></i></button>
       <button class="icon-btn" id="previewDownload" title="Download HTML" aria-label="Download HTML"><i data-icon="download"></i></button>
       <button class="icon-btn" id="previewClose" title="Close" aria-label="Close preview"><i data-icon="x"></i></button>
     </div>
-    <iframe id="previewFrame" sandbox="" referrerpolicy="no-referrer" title="Design preview"></iframe>
+    <!-- Runs untrusted generated code. Never add allow-same-origin, allow-top-navigation or allow-popups. -->
+    <iframe id="previewFrame" sandbox="allow-scripts allow-forms" allow="camera 'none'; microphone 'none'; geolocation 'none'; clipboard-read 'none'; clipboard-write 'none'; display-capture 'none'; fullscreen 'none'" referrerpolicy="no-referrer" title="Live preview"></iframe>
+    <div class="preview-issues" id="previewIssues" hidden>
+      <i data-icon="triangle-alert"></i><div id="previewIssueList" role="status"></div>
+      <button class="icon-btn" id="previewIssuesClose" title="Dismiss" aria-label="Dismiss page errors"><i data-icon="x"></i></button>
+    </div>
   </aside>
 </div>
 
