@@ -64,8 +64,7 @@
     </div>
     <button class="btn btn-block" id="newChatBtn"><i data-icon="square-pen"></i>New chat<span class="grow"></span><kbd>Ctrl I</kbd></button>
     <label class="filter"><i data-icon="search"></i><input id="filter" type="search" placeholder="Search chats" aria-label="Search chats"><kbd>Ctrl K</kbd></label>
-    <button class="btn btn-ghost btn-block" id="studio"><i data-icon="image"></i>Pictures</button>
-    <button class="btn btn-ghost btn-block" id="devMode"><i data-icon="code-xml"></i>Code</button>
+    <button class="btn btn-ghost btn-block" id="exploreBtn"><i data-icon="sparkles"></i>Explore</button>
     <button class="btn btn-ghost btn-block" id="clipsBtn"><i data-icon="video"></i>Make a clip</button>
     <div class="side-label">Recent</div>
     <nav class="chat-list" id="chatList" aria-label="Chats"></nav>
@@ -80,10 +79,7 @@
   <section class="main">
     <header class="topbar">
       <button class="icon-btn" id="menuBtn" aria-label="Open chats"><i data-icon="panel-left"></i></button>
-      <button class="model-pill" id="modelPill" title="Smart or Fast">
-        <span class="mobile-logo"><img src="icons/icon-192.png" alt="">Xeroyo</span><span id="modelName">Smart</span><i data-icon="down"></i>
-        <span class="dot" id="statusDot"></span>
-      </button>
+      <div class="model-pill" id="modelPill"><span class="mobile-logo"><img src="icons/icon-192.png" alt=""></span><span id="modelName">Xeroyo</span></div>
       <div class="grow"></div>
       <button class="icon-btn" id="topNew" title="New chat" aria-label="New chat"><i data-icon="square-pen"></i></button>
       <button class="icon-btn" id="quickAccount" title="Your account" aria-label="Your account"><span class="initial"></span></button>
@@ -104,35 +100,19 @@
       </div>
       <div id="centerDock"></div>
       <div class="cards" id="shortcuts">
-        <button class="card" data-mode="image" data-prompt=""><img src="icons/start-picture.webp" alt=""><span>Create a picture</span></button>
-        <button class="card" data-mode="code" data-prompt=""><img src="icons/start-code.webp" alt=""><span>Build with code</span></button>
+        <button class="card" data-prompt="Make a picture of "><img src="icons/start-picture.webp" alt=""><span>Create a picture</span></button>
+        <button class="card" data-prompt="Build me "><img src="icons/start-code.webp" alt=""><span>Build with code</span></button>
         <button class="card" data-prompt="Help me write "><img src="icons/start-write.webp" alt=""><span>Write something</span></button>
         <button class="card" data-prompt="Brainstorm ideas for "><img src="icons/start-ideas.webp" alt=""><span>Find ideas</span></button>
       </div>
-      <div id="inspiration" hidden>
-        <p class="strip-label">Start from a style</p>
-        <button data-style="0"><img src="icons/aurora.jpg" alt="Northern lights over a mountain lake"><span>Photo</span></button>
-        <button data-style="1"><img src="icons/fox.jpg" alt="A small felt fox reading a book"><span>3D art</span></button>
-        <button data-style="2"><img src="icons/car.jpg" alt="A red car on a coastal road at sunset"><span>Anime</span></button>
       </div>
-      <div id="codeIdeas" hidden>
-        <p class="strip-label">Start from a task</p>
-        <button data-fill="Design a responsive single-file HTML website with inline CSS for "><i data-icon="panels-top-left"></i><span><b>Build a website</b><small>One file you can open anywhere</small></span></button>
-        <button data-fill="Make a small browser game about "><i data-icon="play"></i><span><b>Make a game</b><small>Playable in the browser</small></span></button>
-        <button data-fill="Identify and fix the bug in this code, then add a small test.&#10;"><i data-icon="wand-sparkles"></i><span><b>Fix a bug</b><small>Paste the code or attach the file</small></span></button>
-        <button data-fill="Explain this code step by step.&#10;"><i data-icon="book-open-text"></i><span><b>Explain code</b><small>Step by step, in plain words</small></span></button>
-      </div>
-    </div>
 
     <footer class="composer-wrap" id="composeWrap">
       <div class="composer" id="composer">
         <div class="attachments" id="attachments"></div>
         <textarea id="input" rows="1" placeholder="Message Xeroyo…" aria-label="Message"></textarea>
         <div class="composer-row">
-          <button class="icon-btn" id="attachBtn" title="Attach a photo or source file" aria-label="Attach a photo or source file"><i data-icon="plus"></i></button>
-          <button class="icon-btn" id="imageBtn" title="Create an image" aria-label="Create an image"><i data-icon="image"></i></button>
-          <button class="icon-btn" id="codeBtn" title="Code" aria-label="Code"><i data-icon="code-xml"></i></button>
-          <button id="modeBadge" hidden><span id="modeName"></span><i data-icon="x"></i></button>
+          <button class="icon-btn" id="attachBtn" title="Add photos, files and more" aria-label="Add photos, files and more"><i data-icon="plus"></i></button>
           <div class="grow"></div>
           <button class="icon-btn" id="micBtn" title="Voice input" aria-label="Voice input"><i data-icon="mic"></i></button>
           <button class="icon-btn" id="callBtn" title="Start a voice call" aria-label="Start a voice call"><i data-icon="audio-lines"></i></button>
@@ -172,8 +152,6 @@
     </div>
     <h3 class="section-title">Answers</h3>
     <div class="group">
-      <div class="row"><label for="mode">Mode<small>Smart gives the best answers, Fast the quickest.</small></label>
-        <select id="mode"><option value="smart">Smart</option><option value="fast">Fast</option></select></div>
       <div class="row"><label for="style">Answer length<small>How much Xeroyo writes back.</small></label>
         <select id="style"><option value="balanced">Balanced</option><option value="short">Short</option><option value="detailed">Detailed</option></select></div>
       <div class="row"><label for="webSearch">Search the web<small>Looks things up by itself when a question needs it.</small></label>

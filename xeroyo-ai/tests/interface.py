@@ -45,7 +45,7 @@ def mock(route):
  if req.url.startswith('https://image.pollinations.ai/'):
   return route.fulfill(body=img,headers=h,content_type='image/png')
  if req.url.startswith('https://api.github.com/'):
-  return route.fulfill(json={'tag_name':'v3.1.3'},headers=h)
+  return route.fulfill(json={'tag_name':'v3.9.9'},headers=h)
  print('UNEXPECTED',req.url[:100]);route.abort()
 g.route("**/*",mock)
 C=g.click;F=g.fill;L=g.locator
@@ -89,18 +89,17 @@ try:
  stub['type']='empty';send('try empty');assert 'Try again' in last();test('empty response handled')
  stub['type']='text';num=L('.chat-item').count();L('[data-act=regen]').first.click();L('#sendBtn').wait_for();assert L('.chat-item').count()==num+1 and L('.msg').count()==2;test('retry forks earlier messages')
  F('#filter','old music');assert L('.chat-item').count()==1;F('#filter','');test('history search')
- C('#newChatBtn');C('[data-mode=code]');C('[data-fill*="Identify"]')
- assert "Identify" in L('#input').input_value()
+ C('#newChatBtn');assert L('#modelName').inner_text()=='Xeroyo' and L('#mode,#imageBtn,#codeBtn').count()==0;test('one model and no modes to choose')
  g.set_input_files('#fileInput',{'name':'app.js','mimeType':'text/javascript','buffer':b"const n=12; // test fixture"})
  L('.file-chip').first.wait_for();n=len(requests);send('Fix this code for the latest date')
  assert "const n=12" in requests[-1][1] and "software engineer" in requests[-1][1]
  assert not any("freeserp" in u for u,_ in requests[n:]);test("attached code and programming instructions kept out of search")
  n=len(requests);send('Search today for user@example.org')
  assert not any('jina.ai' in u for u,_ in requests[n:]);test('email excluded from search')
- C('#newChatBtn');C('[data-mode=image]');C('[data-style="2"]');assert 'vintage' in L('#input').input_value();send('a red robot');expect(L('.gen img')).to_have_attribute('src',re.compile('data:image/jpeg'));test('image saved locally')
+ C('#newChatBtn');C('[data-prompt^="Make a picture"]');assert 'picture' in L('#input').input_value();send('Make a picture of a red robot');expect(L('.gen img')).to_have_attribute('src',re.compile('data:image/jpeg'));test('image saved locally')
  C('#newChatBtn');g.set_input_files('#fileInput','app/icons/favicon-32.png');L('.thumb').wait_for();send('read photo');assert 'image_url' in requests[-1][1];test('photo attachment')
  send('Make music');assert last()=='Hey Alex!',last()
- g.wait_for_timeout(200);C('#quickAccount');C('#checkUpdates');expect(L('#updateInfo')).to_contain_text('3.1.3');test('release check')
+ g.wait_for_timeout(200);C('#quickAccount');C('#checkUpdates');expect(L('#updateInfo')).to_contain_text('3.9.9');test('release check')
  C('#pwDetails summary');F('#oldPw',pw);F('#nextPw',newpw);F('#againPw',newpw);C('#changeBtn');L('#account').wait_for(state='hidden');test('password change')
  C('#quickAccount')
  with g.expect_download() as d:C('#backup')
@@ -119,10 +118,10 @@ try:
  for width,height in [(320,600),(390,844),(430,932),(820,1120),(1024,768),(1320,860)]:
   g.set_viewport_size({'width':width,'height':height});C('#topNew');g.wait_for_timeout(100)
   assert g.evaluate("document.getElementById('app').scrollWidth<=innerWidth+1"),width
-  for el in ['#sendBtn','#input','[data-mode=image]']:
+  for el in ['#sendBtn','#input','#shortcuts .card >> nth=0']:
    box=L(el).bounding_box();assert box and box['x']>=0 and box['x']+box['width']<=width+1 and box['y']+box['height']<=height+1,(width,el,box)
   C('#moreBtn');C('#quickPrefs')
-  for el in ['#mode','#persona','#imageSize','#voice','#deleteChats']:
+  for el in ['#style','#persona','#imageSize','#voice','#deleteChats']:
    L(el).scroll_into_view_if_needed();box=L(el).bounding_box();assert box and box['x']>=0 and box['x']+box['width']<=width+1,(width,el,box)
   C('#dismissSettings');test('layout and settings '+str(width))
  assert not errors,errors

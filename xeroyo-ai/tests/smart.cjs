@@ -165,11 +165,9 @@ async function check(name,run){
   }),
   ()=>check('Settings are kept, and changing them needs no Save',async()=>{
     const {p,calls}=await open(()=>sse('Hi!'));
-    await p.click('#settingsBtn');await p.selectOption('#mode','fast');await p.selectOption('#style','short');await p.fill('#persona','Call me Captain.');await p.keyboard.press('Escape');
+    await p.click('#settingsBtn');await p.selectOption('#style','short');await p.fill('#persona','Call me Captain.');await p.keyboard.press('Escape');
     await p.waitForSelector('#settings',{state:'hidden'});await p.waitForFunction(()=>/Settings saved/.test(document.getElementById('toast').textContent));await signIn(p);
-    assert.equal(await p.innerText('#modelName'),'Fast');
-    await send(p,'hello');assert.match(calls[0].messages[0].content,/Keep answers short.+Call me Captain\./s);assert.match(calls[0].model,/solar/);
-    await p.click('#modelPill');assert.equal(await p.innerText('#modelName'),'Smart');
+    await send(p,'hello');assert.match(calls[0].messages[0].content,/Keep answers short.+Call me Captain\./s);
     await p.click('#settingsBtn');await p.click('#deleteChats');await p.click('#yes');await p.waitForFunction(()=>!document.querySelector('.chat-item'));
     await p.context().close();
   }),
@@ -193,6 +191,11 @@ async function check(name,run){
     assert.match(text,/It costs \$5 or \$10/);assert.ok(!text.includes('\\pi'));
     await send(p,'make me a hello page in html');
     assert.equal(await p.locator('[data-act="preview"]').count(),1);assert.match(await p.locator('.msg').last().innerText(),/Enjoy!/);await p.context().close();
+  }),
+  ()=>check('The + menu and Explore open and close',async()=>{
+    const {p}=await open(()=>sse('Hi!'));
+    await p.click('#attachBtn');assert.match(await p.innerText('#plusMenu'),/Photos and files/);await p.keyboard.press('Escape');assert.equal(await p.locator('#plusMenu').count(),0);
+    await p.click('#exploreBtn');await p.waitForSelector('#explore[open]');await p.keyboard.press('Escape');await p.waitForSelector('#explore',{state:'hidden'});await p.context().close();
   }),
   ()=>check('Two open windows keep each other’s messages',async()=>{
     const {p}=await open(()=>sse('Noted.'));await send(p,'first window start');

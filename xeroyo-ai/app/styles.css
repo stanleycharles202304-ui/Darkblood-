@@ -683,3 +683,14 @@ html.keyboard{--bottom:0px}
 .keyboard .access{display:block}
 .keyboard .access-right{margin-top:0;padding-top:calc(var(--top) + 14px)}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* ---------------------------------------------------------------- Explore and the + menu */
+.modal.wide{width:min(860px,calc(100vw - 28px))}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-bottom:22px}
+.tile{display:flex;gap:12px;align-items:flex-start;text-align:start;padding:14px;border-radius:var(--r);border:1px solid var(--line);background:var(--surface);color:inherit;font:inherit;cursor:pointer;transition:transform .2s var(--ease),border-color .2s}
+.tile:hover{transform:translateY(-2px)}
+.tile .icon{flex:none;width:20px;height:20px;margin-top:2px}
+.tile b{display:block;font-weight:600}.tile small{display:block;opacity:.7;line-height:1.4;margin-top:3px}
+.composer-row{position:relative}
+.plus-menu{position:absolute;bottom:calc(100% + 8px);left:0;top:auto;right:auto;z-index:20;min-width:250px}
+.plus-menu small{display:block;opacity:.65;font-size:12.5px}

@@ -133,7 +133,7 @@ async function run(){
   ok('Mobile settings and chat');
   await send(p,'History of trains');
   await p.tap('#menuBtn'); await p.fill('#filter','trains'); assert.equal(await p.locator('.chat-item').count(),1);
-  await p.tap('#devMode'); code=true; await send(p,'Build a website');
+  await p.tap('#newChatBtn'); code=true; await send(p,'Build a website');
   await p.click('.preview-btn');
   await p.frameLocator('#previewFrame').getByText('Fixture').waitFor();
   const html=await download(p,'#previewDownload');
@@ -141,7 +141,7 @@ async function run(){
   await p.tap('#previewClose');
   assert.equal((await download(p,'[data-act=project]')).bytes.subarray(0,2).toString(),'PK');
   ok('History filter, code preview, ZIP download');
-  code=false; await p.tap('#topNew'); await p.tap('[data-mode=image]'); await send(p,'A library');
+  code=false; await p.tap('#topNew'); await send(p,'Make a picture of a library');
   assert.match(await p.locator('.gen img').getAttribute('src'),/^data:image\/jpeg/);
   assert.equal((await download(p,'[data-act=download-img]')).bytes.readUInt16BE(),0xffd8);
   ok('Image response and JPEG download');
@@ -184,8 +184,7 @@ async function run(){
   await pc.keyboard.press('Control+i'); await pc.waitForSelector('#welcome:visible');
   for(const type of ['chat','picture']){
     pausePicture=type==='picture';pauseModel=!pausePicture;
-    if(pausePicture) await pc.click('#imageBtn');
-    await pc.fill('#input','Pause this '+type);
+    await pc.fill('#input',(pausePicture?'Make a picture of ':'Pause this ')+type);
     const pending=pc.waitForRequest(r=>r.url().includes(pausePicture?'image.pollinations.ai':'ai-gateway.kilo.ai'));
     await pc.click('#sendBtn');await pending;
     assert(await pc.isDisabled('#newChatBtn')); await pc.click('#stopBtn');
@@ -240,7 +239,7 @@ async function run(){
   await desktop.setInputFiles('#importData',{name:backup.name,mimeType:'application/octet-stream',buffer:backup.bytes});
   await desktop.fill('#backupName','Tester');await desktop.fill('#backupPass',password);await desktop.click('#keyOk');
   await desktop.click('#ask #yes');await desktop.waitForSelector('#account',{state:'hidden'});
-  await phone.waitForFunction(()=>document.querySelector('#chatList').textContent.includes('A library'));
+  await phone.waitForFunction(()=>document.querySelector('#chatList').textContent.includes('a library'));
   assert.equal(await phone.inputValue('#input'),'');
   ok('Confirmed backup import restores conversation on synced phone');
   // Align just after a poll so two independent saves start from the same revision.
