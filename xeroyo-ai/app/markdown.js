@@ -147,7 +147,8 @@ export function liveAnswer(md,{text,top=()=>"",after=()=>{}}){
     last.innerHTML=colour(source.slice(code.at),language,source.slice(0,code.at));
     if(!end&&!final){if(near)pre.scrollTop=pre.scrollHeight;return 0;}
     const box=pre.parentElement,drawing=language==="mermaid"&&diagram(source);
-    if(source.length<LONG)pre.firstChild.innerHTML=colour(source,language);
+    if(source.length<LONG||code.plain&&hljs)pre.firstChild.innerHTML=paint(source,language);
+    if(!hljs&&/^[a-z0-9+#-]+$/.test(language))pre.firstChild.dataset.code=language; // need() adds the colours.
     box.querySelector(".code-head").innerHTML=codeHead(source,language,drawing);
     box.classList.remove("writing");
     if(drawing){box.classList.add("drawn");pre.before(nodes(`<div class="diagram">${clean(drawing)}</div>`));}
@@ -183,7 +184,7 @@ export function liveAnswer(md,{text,top=()=>"",after=()=>{}}){
         cut();
         md.append(nodes(`<div class="code-block writing"><div class="code-head"><span class="lang">${escapeHtml(language||"code")}</span></div><pre><code><span class="piece"></span></code></pre></div>`));
         const pre=md.lastElementChild.querySelector("pre");
-        code={open:fence[0],mark:fence[1],language,pre,last:pre.firstChild.firstChild,at:0,seen:0};
+        code={open:fence[0],mark:fence[1],language,pre,last:pre.firstChild.firstChild,at:0,seen:0,plain:!hljs};
         writeCode(rest);
       }else{
         // Replace only what changed in the last part.
