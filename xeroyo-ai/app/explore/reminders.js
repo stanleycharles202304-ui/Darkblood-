@@ -2,12 +2,16 @@
 import {kit,hooks} from "../kit.js";
 import {esc,words,id,day,localTime,button,clicks,cards,showCard,schema,say,num,onTop,beep} from "./ui.js";
 import {permission,allow,notify,plan,background} from "./notify.js";
-const REPEATS={none:"Once",daily:"Every day",weekdays:"Monday to Friday",weekly:"Every week"};
+const REPEATS={none:"once",daily:"every day",weekdays:"Monday to Friday",weekly:"every week"}; // for the AI
+const often=r=>kit.t(r==="daily"?"Every day":r==="weekdays"?"Monday to Friday":r==="weekly"?"Every week":"Once");
 export const reminders=()=>kit.data("reminders",[]);
 export const coming=()=>reminders().filter(r=>!r.fired).sort((a,b)=>a.at-b.at);
-export const when=t=>{
-  const d=new Date(t),time=d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}),off=Math.round((new Date(day(t)+"T12:00")-new Date(day()+"T12:00"))/864e5);
-  return (off===0?"Today":off===1?"Tomorrow":off===-1?"Yesterday":d.toLocaleDateString([],{weekday:"short",day:"numeric",month:"short",...(d.getFullYear()!==new Date().getFullYear()?{year:"numeric"}:{})}))+", "+time;
+const clockTime=t=>kit.date(new Date(t),{hour:"2-digit",minute:"2-digit"});
+// short leaves out "Today".
+export const when=(t,short=false)=>{
+  const d=new Date(t),time=clockTime(t),off=Math.round((new Date(day(t)+"T12:00")-new Date(day()+"T12:00"))/864e5);
+  if(short&&off===0)return time;
+  return (Math.abs(off)<2?kit.t(off===0?"Today":off===1?"Tomorrow":"Yesterday"):kit.date(d,{weekday:"short",day:"numeric",month:"short",...(d.getFullYear()!==new Date().getFullYear()?{year:"numeric"}:{})}))+", "+time;
 };
 // The next time after now, at the same time on the clock, also when the clocks change.
 // clock "HH:MM" is the time the person chose: an hour that is skipped once doesn't move the days after it.
@@ -105,7 +109,7 @@ export function calendarFile(r){
 }
 const calendar=r=>kit.saveBlob(new Blob([calendarFile(r)],{type:"text/calendar"}),"reminder.ics");
 let view;
-const row=r=>`<article class="x-row"><div><b dir="auto" data-raw>${esc(r.text)}</b><small>${esc(when(r.fired?r.last||r.at:r.at))}${r.repeat!=="none"?" · "+REPEATS[r.repeat]:""}${r.fired?" · passed":""}</small></div>
+const row=r=>`<article class="x-row"><div><b dir="auto" data-raw>${esc(r.text)}</b><small>${esc(when(r.fired?r.last||r.at:r.at))}${r.repeat!=="none"?" · "+often(r.repeat):""}${r.fired?" · "+kit.t("Passed"):""}</small></div>
   <div class="x-buttons">${r.fired?"":`<button type="button" class="icon-btn" data-do="calendar" data-value="${esc(r.id)}" aria-label="Add to calendar" title="Add to calendar">${kit.icon("calendar-plus")}</button>`}<button type="button" class="icon-btn" data-do="remove" data-value="${esc(r.id)}" aria-label="Delete ${esc(r.text)}" title="Delete">${kit.icon("trash-2")}</button></div></article>`;
 function draw(){
   const next=coming(),past=reminders().filter(r=>r.fired);
@@ -116,7 +120,7 @@ export function openReminders(){
   if(!view){
     view=kit.dialog({id:"reminders",title:"Reminders",html:`<form class="x-form"><label class="field-label" for="remText">Remind me to</label><input id="remText" maxlength="200" placeholder="Call mum" autocomplete="off">
       <div class="x-chips">${button("quick","In 10 minutes",{data:"10"})}${button("quick","In an hour",{data:"60"})}${button("quick","Tonight",{data:"night"})}${button("quick","Tomorrow morning",{data:"morning"})}</div>
-      <div class="x-fields"><label>When<input type="datetime-local" id="remWhen"></label><label>Repeat<select id="remRepeat">${Object.entries(REPEATS).map(([v,t])=>`<option value="${v}">${t}</option>`).join("")}</select></label></div>
+      <div class="x-fields"><label>When<input type="datetime-local" id="remWhen"></label><label>Repeat<select id="remRepeat">${Object.keys(REPEATS).map(v=>`<option value="${v}">${esc(often(v))}</option>`).join("")}</select></label></div>
       <div class="x-buttons"><button class="btn btn-primary">${kit.icon("plus")}Add reminder</button></div></form>
       <h3 class="section-title">Your reminders</h3><div class="x-list"></div><p class="help x-truth"></p>${button("allow","Allow notifications",{icon:"bell"})}`});
     const set=t=>{kit.$("remWhen").value=localTime(t);};
@@ -142,7 +146,7 @@ hooks.features.push({id:"reminders",group:"Every day",icon:"bell",title:"Reminde
 // ---------------------------------------------------------------- in the chat
 cards.reminder=(box,card)=>{
   const r=reminders().find(r=>r.id===card.id),gone=!r||r.fired;
-  box.innerHTML=`<div class="x-card-head">${kit.icon("bell")}<div><b dir="auto" data-raw>${esc(card.text)}</b><small>${esc(when(r?r.at:card.at))}${card.repeat!=="none"?" · "+REPEATS[card.repeat]:""}${gone?" · done or removed":""}</small></div></div>
+  box.innerHTML=`<div class="x-card-head">${kit.icon("bell")}<div><b dir="auto" data-raw>${esc(card.text)}</b><small>${esc(when(r?r.at:card.at))}${card.repeat!=="none"?" · "+often(card.repeat):""}${gone?" · "+kit.t("Done or removed"):""}</small></div></div>
     ${gone?"":`<small class="x-truth"></small><div class="x-buttons">${button("calendar","Add to calendar",{icon:"calendar-plus"})}${button("list","All reminders")}<span class="x-allow"></span></div>`}`;
   if(gone)return;
   clicks(box,{calendar:()=>calendar(r),list:openReminders,async allow(){await ask();kit.renderAll();}});
@@ -161,7 +165,7 @@ hooks.tools.push(({chat,userMsg})=>userMsg.code||!hooks.isOn("reminders")?[]:[{
     if(at>Date.now()+3*366*864e5)return "Error: that is more than three years away.";
     const r=addReminder(text,at,repeat);
     showCard(chat,{kind:"reminder",id:r.id,text:r.text,at:r.at,repeat:r.repeat});
-    return "Saved: “"+r.text+"”, "+new Date(r.at).toLocaleString("en",{weekday:"long",day:"numeric",month:"long",hour:"2-digit",minute:"2-digit",hourCycle:"h23"})+(r.repeat!=="none"?", "+REPEATS[r.repeat].toLowerCase():"")+". "+await truth()+" Confirm the day and time in one sentence"+(background()?".":" and say honestly that it only appears while Xeroyo is open; the card has a button that puts it in their calendar.");
+    return "Saved: “"+r.text+"”, "+new Date(r.at).toLocaleString("en",{weekday:"long",day:"numeric",month:"long",hour:"2-digit",minute:"2-digit",hourCycle:"h23"})+(r.repeat!=="none"?", "+REPEATS[r.repeat]:"")+". "+await truth()+" Confirm the day and time in one sentence"+(background()?".":" and say honestly that it only appears while Xeroyo is open; the card has a button that puts it in their calendar.");
   }},{
   name:"reminders",description:"List the user's reminders, or delete one, when they ask for it.",
   parameters:schema({action:say("What to do",{enum:["list","delete"]}),id:say("Only for delete: the id from the list")},["action"]),

@@ -45,7 +45,7 @@ export function drawHome(){
   const n=Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5)%TIPS.length,[tip,act]=TIPS[n],real=!act||!/^[a-z]+$/.test(act)||hooks.features.some(f=>f.id===act);
   const chips=[tool&&`<span class="chip x-tool">${kit.icon(tool.icon)}<b data-raw>${esc(tool.name)}</b><button type="button" data-do="drop" aria-label="Stop using ${esc(tool.name)}">${kit.icon("x")}</button></span>`,
     hooks.isOn("briefing")&&`<button type="button" class="chip" data-do="briefing">${kit.icon("sun")}Today’s briefing</button>`,
-    soon&&`<button type="button" class="chip" data-do="reminders">${kit.icon("bell")}<span class="x-cut" data-raw>${esc(when(soon.at).replace(/^Today, /,"")+" · "+soon.text)}</span></button>`,
+    soon&&`<button type="button" class="chip" data-do="reminders">${kit.icon("bell")}<span class="x-cut" data-raw>${esc(when(soon.at,true)+" · "+soon.text)}</span></button>`,
     family()&&`<button type="button" class="chip" data-do="family">${kit.icon("shield-check")}Family mode</button>`].filter(Boolean).join("");
   const card=tourWaiting()?`<div class="x-tip x-invite"><span>${kit.icon("compass")}New here? See how Xeroyo works in five short steps.</span><button type="button" class="text-btn" data-do="tour">Show me</button><button type="button" class="icon-btn" data-do="notour" aria-label="No, thanks">${kit.icon("x")}</button></div>`:
     kit.settings.tips&&d.tipClosed!==day()&&real?`<div class="x-tip"><span>${kit.icon("lightbulb")}${esc(tip)}</span>${act?`<button type="button" class="text-btn" data-do="tip" data-value="${n}">Try it</button>`:""}<button type="button" class="icon-btn" data-do="notip" aria-label="Close the tip">${kit.icon("x")}</button></div>`:"";
@@ -72,17 +72,17 @@ export function openBriefing(){
   view.open();load(false);
 }
 function load(again){
-  view.el.querySelector(".x-date").textContent=new Date().toLocaleDateString([],{weekday:"long",day:"numeric",month:"long"});
+  view.el.querySelector(".x-date").textContent=kit.date(new Date(),{weekday:"long",day:"numeric",month:"long"});
   const until=new Date();until.setHours(23,59,59);
   const today=coming().filter(r=>r.at<=until);
-  view.el.querySelector(".x-day").innerHTML=today.length?`<ul class="x-plain">${today.map(r=>`<li class="x-say"><b>${esc(when(r.at).replace(/^Today, /,""))}</b> <span dir="auto" data-raw>${esc(r.text)}</span></li>`).join("")}</ul>`:'<p class="help x-say">No reminders for the rest of today.</p>';
+  view.el.querySelector(".x-day").innerHTML=today.length?`<ul class="x-plain">${today.map(r=>`<li class="x-say"><b>${esc(when(r.at,true))}</b> <span dir="auto" data-raw>${esc(r.text)}</span></li>`).join("")}</ul>`:'<p class="help x-say">No reminders for the rest of today.</p>';
   weather(again);news(again);
 }
 const tool=(name,signal,source=()=>1)=>abilities({signal,desktop:kit.desktop,source,step:()=>()=>{}}).find(t=>t.name===name);
 async function weather(again){
   const el=view.el.querySelector(".x-weather"),d=data(),old=d.weather;
   if(!d.city){el.innerHTML=`<form class="x-inline"><input id="homeCity" maxlength="80" placeholder="Your city" aria-label="Your city" autocomplete="address-level2"><button class="btn btn-primary">Save</button></form><p class="help">Only the name of the city is sent to the weather service, Open-Meteo.</p>`;return;}
-  if(!again&&old?.city===d.city&&Date.now()-old.at<18e5)return showWeather(el,old.now);
+  if(!again&&old?.city===d.city&&Date.now()-old.at<18e5&&day(old.at)===day())return showWeather(el,old.now);
   const job=working(el,"Checking the weather");jobs.push(job);
   try{
     const out=await tool("weather",job.signal).run({place:d.city});
@@ -91,7 +91,7 @@ async function weather(again){
   }catch(e){job.done();el.hidden=false;if(e.name!=="AbortError")el.innerHTML=`<p class="help">The weather could not be loaded. Check your connection and tap Refresh.</p>${button("city","Change city")}`;}
 }
 function showWeather(el,w){
-  const n=w.now,round=v=>Math.round(+v),name=(date,i)=>i===0?"Today":new Date(date+"T12:00").toLocaleDateString([],{weekday:"short"});
+  const n=w.now,round=v=>Math.round(+v),name=(date,i)=>i===0?"Today":kit.date(new Date(date+"T12:00"),{weekday:"short"});
   el.innerHTML=`<div class="x-now"><strong>${round(n.temperature_2m)}°</strong><span>${esc(words(w.place).split(",")[0])}, ${esc(n.sky||"")}. Feels like ${round(n.apparent_temperature)}°, ${round(w.days?.[0]?.low)}° to ${round(w.days?.[0]?.high)}° today, ${round(w.days?.[0]?.rainChance)}% chance of rain.</span></div>
     <ul class="x-days">${(w.days||[]).slice(1).map((d,i)=>`<li><b>${esc(name(d.day,i+1))}</b><span>${round(d.high)}° / ${round(d.low)}°</span><small>${esc(d.sky||"")}</small></li>`).join("")}</ul><p class="help">From Open-Meteo. <button type="button" class="text-btn" data-do="city">Change city</button></p>`;
 }
@@ -138,6 +138,6 @@ async function news(again){
 }
 function showNews(el,{stories,at,plain}){
   const host=u=>new URL(u).hostname.replace(/^www\./,"");
-  el.innerHTML=stories.map(s=>`<article class="x-story" data-raw><b>${esc(s.headline)}</b>${s.detail?`<p>${esc(s.detail)}</p>`:""}<a href="${esc(publicURL(s.source.url)||"#")}" target="_blank" rel="noopener noreferrer">${esc(host(s.source.url))}</a></article>`).join("")+`<p class="help">${plain?"From Wikipedia’s page of the day, at":"Summed up by the AI at"} ${esc(new Date(at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}))}. Open the source to check the details.</p>`;
+  el.innerHTML=stories.map(s=>`<article class="x-story" data-raw><b>${esc(s.headline)}</b>${s.detail?`<p>${esc(s.detail)}</p>`:""}<a href="${esc(publicURL(s.source.url)||"#")}" target="_blank" rel="noopener noreferrer">${esc(host(s.source.url))}</a></article>`).join("")+`<p class="help">${plain?"From Wikipedia’s page of the day, at":"Summed up by the AI at"} ${esc(kit.date(new Date(at),{hour:"2-digit",minute:"2-digit"}))}. Open the source to check the details.</p>`;
 }
 hooks.features.push({id:"briefing",group:"Every day",icon:"sun",title:"Daily briefing",text:"Weather for your city, your reminders and the top news",optional:true,run:openBriefing});

@@ -140,7 +140,7 @@ function gymHome(){
     <div class="x-buttons">${button("build","Make my workout",{main:true,icon:"dumbbell"})}</div><div id="gymBusy" hidden></div><p class="help">${CARE}</p>`;
 }
 const moveRows=w=>{const rows=[];for(const m of w.moves){const same=rows.find(r=>r.name===m.name&&r.seconds===m.seconds);if(same)same.times++;else rows.push({...m,times:1});}
-  return `<ul class="x-moves-list">${rows.map(m=>`<li><b>${esc(m.name)}</b><small>${m.times>1?m.times+" × ":""}${m.seconds>=60&&m.seconds%60===0?m.seconds/60+" min":m.seconds+" s"}${m.how?" · "+esc(m.how):""}</small></li>`).join("")}</ul>`;};
+  return `<ul class="x-moves-list">${rows.map(m=>`<li><b>${esc(m.name)}</b><small>${m.times>1?m.times+" × ":""}${m.seconds>=60&&m.seconds%60===0?m.seconds/60+" min":m.seconds+" s"}${m.how?` · <span>${esc(m.how)}</span>`:""}</small></li>`).join("")}</ul>`;};
 function overview(w){
   gym.plan=w;
   gym.body.firstElementChild.innerHTML=`<div class="x-card"><div class="x-card-head">${kit.icon("dumbbell")}<div><b>${esc(w.title)}</b><small>About ${long(w)} minutes</small></div></div>${moveRows(w)}</div><div class="x-buttons">${button("begin","Start",{main:true,icon:"play"})}${button("home","Back")}</div><p class="help">${CARE}</p>`;
