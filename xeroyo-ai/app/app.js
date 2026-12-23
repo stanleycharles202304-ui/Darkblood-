@@ -7,8 +7,7 @@ import {ticket,forget,readToken} from "./remember.js";
 import {origin,api} from "./sync.js";
 import {resumeDevice,profileCount,signIn,backupName} from "./profile.js";
 import ICONS from "./vendor/icons.js";
-import hljs from "./vendor/highlight.js";
-import "./vendor/katex.js"; // sets globalThis.katex
+import {renderMarkdown,plainText,liveAnswer} from "./markdown.js";
 import {publicURL,planSearch,isCoding,isCodingFollowUp} from "./research.js";
 import {askSmart} from "./brain.js";
 import {abilities} from "./tools.js";
@@ -18,11 +17,12 @@ import {previewPane,combine,isPage,hasScript,testPage} from "./preview.js";
 import {GUIDE,PLACES,openPlace} from "./guide.js";
 import {calls} from "./call.js";
 import {kit,hooks} from "./kit.js";
+import {renderChatList} from "./chats.js";
+import {actionRow} from "./messages.js";
+import {readAloud,stopReading,readingText} from "./read.js";
 import {openExplore,openPlus,runFeature} from "./explore.js";
 import "./features.js";
 // Xeroyo — a free AI assistant for Windows, iPhone and iPad.
-import DOMPurify from "./vendor/purify.es.js";
-import { Marked } from "./vendor/marked.esm.js";
 
 // ---------------------------------------------------------------- platform
 const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -85,9 +85,14 @@ function hydrateIcons(root = document) {
   root.querySelectorAll("i[data-icon]").forEach((el) => { el.outerHTML = icon(el.dataset.icon); });
 }
 let toastTimer;
-function toast(text, ms = 3200) {
+// action: {label,run}, a button in the toast such as Undo.
+function toast(text, ms = 3200, action) {
   const t = $("toast");
-  t.textContent = text; t.classList.add("show");
+  t.textContent = text; t.classList.add("show");t.classList.toggle("with-action",!!action);
+  if(action){
+    const b=document.createElement("button");b.type="button";b.textContent=action.label;
+    b.onclick=()=>{t.classList.remove("show","with-action");action.run();};t.append(b);
+  }
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), ms);
 }
 const escapeHtml = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -96,62 +101,6 @@ const escapeHtml = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&l
 const settings=kit.settings;
 Object.assign(settings,{noticeSeen:false,style:"balanced",webSearch:true,imageSize:"1024x1024",persona:"",voice:""});
 const CHOICES=Object.assign(kit.choices,{style:Object.keys(STYLES),imageSize:["1024x1024","768x1344","1344x768"]});
-
-// ---------------------------------------------------------------- markdown
-const marked = new Marked({ gfm: true, breaks: true });
-// Formulas: $$..$$, \\[..\\], \\(..\\) and $..$, but not prices such as $5 and $10.
-const formula=(tex,display)=>{
-  try{return globalThis.katex.renderToString(tex,{displayMode:display,output:"mathml",throwOnError:true,trust:false,maxExpand:200,maxSize:20}).replace(/<annotation[\s\S]*?<\/annotation>/g,"");}
-  catch{return "<code>"+escapeHtml(tex)+"</code>";}
-};
-marked.use({
-  extensions:[
-    {name:"mathBlock",level:"block",start:src=>src.match(/\$\$|\\\[/)?.index,
-      tokenizer(src){const m=/^ {0,3}(?:\$\$([\s\S]{1,2000}?)\$\$|\\\[([\s\S]{1,2000}?)\\\])[ \t]*(?:\n|$)/.exec(src);if(m)return {type:"mathBlock",raw:m[0],tex:(m[1]??m[2]).trim()};},
-      renderer:t=>'<p class="formula">'+formula(t.tex,true)+"</p>"},
-    {name:"mathInline",level:"inline",start:src=>src.match(/\$|\\[(\[]/)?.index,
-      tokenizer(src){
-        const m=/^\$\$([^$]{1,800}?)\$\$/.exec(src)||/^\\\(([\s\S]{1,800}?)\\\)/.exec(src)||/^\\\[([\s\S]{1,800}?)\\\]/.exec(src)||/^\$(?!\s)((?:\\.|[^$\\\n]){0,300}?(?:\\.|[^$\\\s]))\$(?!\d)/.exec(src);
-        if(!m||m[0][1]!=="$"&&m[0][0]==="$"&&!/[\\^_=+<>]|^[a-zA-Z]$/.test(m[1]))return;
-        return {type:"mathInline",raw:m[0],tex:m[1].trim()};
-      },
-      renderer:t=>formula(t.tex,false)}
-  ],
-  renderer: {
-    html({text}) {return escapeHtml(text);},
-    image({text}) {return escapeHtml(text||"Image");},
-    code({ text, lang }) {
-      const language = (lang || "").trim().split(/\s+/)[0].toLowerCase().slice(0,28);
-      let highlighted=escapeHtml(text);
-      if(text.length<30000 && /^[a-z0-9+#-]+$/.test(language) && hljs.getLanguage(language)){
-        try{highlighted=hljs.highlight(text,{language,ignoreIllegals:true}).value;}catch{}
-      }
-      return `<div class="code-block"><div class="code-head"><span class="lang">${escapeHtml(language || "code")}</span><span class="grow"></span>` +
-        (isPage(language,text) ? `<button class="preview-btn" data-act="preview">${hasScript(text)?icon("play")+"Run":icon("eye")+"Preview"}</button>` : "") +
-        `<button title="Download code" aria-label="Download code" data-act="download">${icon("download")}<span>Save</span></button>` +
-        `<button data-act="copy">${icon("copy")}<span>Copy</span></button></div><pre><code>${highlighted}</code></pre></div>`;
-    },
-  },
-});
-DOMPurify.addHook("afterSanitizeAttributes", (node) => {
-  if (node.tagName === "A") { if(!publicURL(node.getAttribute("href")))node.removeAttribute("href"); node.setAttribute("target", "_blank"); node.setAttribute("rel", "noopener noreferrer"); }
-});
-function renderMarkdown(text) {
-  // Pull out <think> blocks that reasoning models emit.
-  let thinking = "";
-  let body = text.replace(/<think>([\s\S]*?)(<\/think>|$)/g, (_, inner) => { thinking += inner; return ""; }).trim();
-  // Some models forget the marks around a page: without them there would be no Run button.
-  const page=/<!doctype html/i.exec(body);
-  if(page&&(body.slice(0,page.index).match(/^\s*```/gm)||[]).length%2===0){
-    const end=body.toLowerCase().lastIndexOf("</html>"),stop=end<0?body.length:end+7;
-    body=body.slice(0,page.index)+"\n```html\n"+body.slice(page.index,stop)+"\n```\n"+body.slice(stop).replace(/^\s*```[ \t]*(?:\n|$)/,"");
-  }
-  let html = "";
-  if (thinking.trim()) html += `<details class="think"><summary>Thinking</summary>${escapeHtml(thinking.trim())}</details>`;
-  html += marked.parse(body);
-  return DOMPurify.sanitize(html, { ADD_ATTR: ["target"], FORBID_TAGS: ["style", "form", "input","img","video","audio","iframe"], FORBID_ATTR:["style","id","name"] });
-}
-const plainText = (md) => md.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").replace(/```[\s\S]*?```/g, " (code) ").replace(/^[\s|:-]+$/gm, "").replace(/^\s*(?:#{1,6}|[-*+>])\s+/gm, "").replace(/[*_`]/g, "").replace(/\s*\|\s*/g, " ").trim();
 
 // ---------------------------------------------------------------- chats
 let chats=[],currentId=null;
@@ -169,56 +118,45 @@ function clearDraft(){
 function newChat(preserveDraft=false) {
   if(controller)return toast("Stop the response before starting a new chat.");
   if(preserveDraft!==true)clearDraft();
-  if (current() && current().messages.length === 0) { renderAll(); return; }
+  if (current() && current().messages.length === 0) { hooks.fresh.forEach(f=>f(current()));renderAll(); return; }
   const c = { id: uid(), title: "New chat", messages: [], updated: Date.now() };
-  chats.unshift(c); currentId = c.id; saveChats(); renderAll();
+  chats.unshift(c); currentId = c.id; hooks.fresh.forEach(f=>f(c));saveChats(); renderAll();
 }
-async function deleteChat(id) {
-  if(controller || !await ask("Delete this chat?","This removes the conversation from the account, including synced devices.","Delete"))return;
-  if(id===currentId)clearDraft();
-  chats = chats.filter((c) => c.id !== id);
-  if (currentId === id) currentId = chats[0]?.id || null;
-  if (!currentId) newChat(); else { saveChats(); renderAll(); }
+function openChat(id){
+  if(id!==currentId&&controller){toast("Stop the response first.");return false;}
+  if(!chats.some(c=>c.id===id))return false;
+  if(currentId!==id){clearDraft();currentId=id;$("input").value=drafts.get(id)||"";autoGrow();updateSendBtn();}
+  // Which chat is open is worth keeping, but not worth a wait with thousands of chats.
+  clearTimeout(savedSoon);savedSoon=setTimeout(()=>{if(!saving&&!controller)saveChats();},1200);
+  renderAll();closeNav();return true;
+}
+let savedSoon=0;
+// No question first: the toast has Undo.
+function deleteChat(id){
+  if(controller)return toast("Stop the response first.");
+  const chat=chats.find(c=>c.id===id),was=id===currentId;
+  if(!chat)return;
+  if(was)clearDraft();
+  chats=chats.filter(c=>c.id!==id);
+  if(was)currentId=chats[0]?.id||null;
+  if(!currentId)newChat();else{saveChats();renderAll();}
+  toast("Deleted “"+chat.title.slice(0,40)+"”.",9000,{label:"Undo",run(){
+    if(chats.some(c=>c.id===id))return;
+    chats=[...chats,chat];if(was&&!controller)currentId=id;
+    saveChats();renderChatList();if(!controller)renderThread();
+  }});
 }
 
 // ---------------------------------------------------------------- rendering
-function renderChatList() {
-  const list = $("chatList");
-  list.innerHTML = "";
-  const query=$("filter").value.toLowerCase().trim();
-  for (const c of chats) {
-    if(query && !c.title.toLowerCase().includes(query) && !c.messages.some(m=>m.content?.toLowerCase().includes(query)))continue;
-    if(!query && !c.messages.length)continue;
-    const b = document.createElement("div");
-    b.className = "chat-item" + (c.id === currentId ? " active" : "");
-    b.setAttribute("role", "button"); b.tabIndex = 0;
-    b.innerHTML = `${icon("message-square")}<span class="title"></span><button class="del" title="Delete chat" aria-label="Delete chat">${icon("trash-2")}</button>`;
-    b.querySelector(".title").textContent = c.title;
-    if (c.messages[0]?.code||c.messages[0]?.picture) b.firstElementChild.outerHTML=icon(c.messages[0]?.code?"code-xml":"image");
-    b.onkeydown=e=>{if(e.target===b && ["Enter"," "].includes(e.key)){e.preventDefault();b.click();}};
-    b.onclick = (e) => {
-      if(controller)return toast("Stop the response first.");
-      if (e.target.closest(".del")) { deleteChat(c.id); return; }
-      if(currentId!==c.id){clearDraft();currentId=c.id;$("input").value=drafts.get(c.id)||"";autoGrow();updateSendBtn();}
-      saveChats(); renderAll(); closeNav();
-    };
-    list.appendChild(b);
-  }
-  if(!list.children.length) {
-    const empty=document.createElement("p");
-    empty.className="empty";
-    empty.textContent=query?"No matching chats.":"Your conversations will appear here.";
-    list.append(empty);
-  }
-}
 function projectAction(el,m){
-  if(!m.failed&&el.querySelector(".code-block")&&!el.querySelector("[data-act=project]")){
+  if(!m.failed&&el.querySelector(".code-block:not(.drawn)")&&!el.querySelector("[data-act=project]")){
     const b=document.createElement("button");
     b.className="get-project";b.dataset.act="project";b.innerHTML=icon("download")+"Save project ZIP";
     el.querySelector(".msg-actions").append(b);
   }
 }
-function messageEl(m, index) {
+// ready: the finished text of this message that is already on the screen.
+function messageEl(m, index, ready) {
   const el = document.createElement("div");
   el.className = "msg " + m.role;
   el.dataset.index = index;
@@ -227,25 +165,19 @@ function messageEl(m, index) {
     el.innerHTML = `<div class="body">${imgs ? `<div class="msg-images">${imgs}</div>` : ""}${m.content ? `<div class="bubble"></div>` : ""}</div>`;
     if (m.content) {
       const bubble=el.querySelector(".bubble");bubble.textContent=m.content;bubble.dir="auto";
-      if(index===current()?.messages.findLastIndex(x=>x.role==="user")&&!m.images?.length&&!m.file)
-        bubble.insertAdjacentHTML("afterend",`<div class="msg-actions"><button class="icon-btn" data-act="edit" title="Edit message" aria-label="Edit message">${icon("pen-line")}</button></div>`);
+      bubble.insertAdjacentHTML("afterend",actionRow(m));
     }
     if (m.file) {
       const item=document.createElement("span");item.className="file-chip";item.innerHTML=icon("file-code")+escapeHtml(String(m.file.name));el.querySelector(".body").prepend(item);
     }
   } else {
     el.innerHTML = `<img class="avatar" src="icons/icon-192.png" alt=""><div class="body"><div class="name">Xeroyo</div><div class="md" dir="auto"></div>
-      <div class="msg-actions">
-        <button class="icon-btn" data-act="copy-msg" title="Copy">${icon("copy")}</button>
-        <button class="icon-btn" data-act="speak" title="Read aloud">${icon("volume-2")}</button>
-        <button class="icon-btn" data-act="regen" title="Try again">${icon("refresh-cw")}</button>
-      </div></div>`;
+${actionRow(m)}</div>`;
     if(m.calculated)el.querySelector(".name").textContent="Xeroyo · Calculator";
     if (m.image) {
       el.querySelector(".md").innerHTML = pictureHtml(m.image)+(m.content?renderMarkdown(m.content):"");
-      el.querySelector('[data-act="copy-msg"]').outerHTML = `<button class="icon-btn" data-act="download-img" title="Download picture">${icon("download")}</button>`;
-      el.querySelector('[data-act="speak"]').remove();
-    } else el.querySelector(".md").innerHTML = m.content ? renderMarkdown(m.content) : `<span class="typing"><i></i><i></i><i></i></span>`;
+    } else if(ready)el.querySelector(".md").replaceWith(ready);
+    else el.querySelector(".md").innerHTML = m.content ? renderMarkdown(m.content) : `<span class="typing"><i></i><i></i><i></i></span>`;
   }
   if(m.role==="assistant"){
     projectAction(el,m);
@@ -284,9 +216,20 @@ function showSources(md,sources){
   }
   if(row.children.length)md.after(row);
 }
+const PAGE=40; // Long chats show their last messages. Earlier ones come in while scrolling up.
+let first=0,shownChat=null;
+function showEarlier(){
+  const c=current(),s=$("scroll"),from=Math.max(0,first-PAGE),before=s.scrollHeight;
+  if(!c||!first)return;
+  const rows=document.createDocumentFragment();
+  for(let i=from;i<first;i++)rows.append(messageEl(c.messages[i],i));
+  first=from;$("thread").prepend(rows);
+  s.scrollTop+=s.scrollHeight-before;
+}
 function renderThread() {
   const c = current();
-  const thread = $("thread");
+  const thread = $("thread"),start=Math.max(0,(c?.messages.length||0)-PAGE);
+  first=c&&c===shownChat?Math.min(first,start):start;shownChat=c;
   thread.innerHTML = "";
   const empty = !c || c.messages.length === 0;
   $("welcome").hidden = !empty;
@@ -296,7 +239,7 @@ function renderThread() {
   if($("composeWrap").parentElement!==dock)dock.append($("composeWrap"));
   if(empty)$("scroll").scrollTop=0;
   if (empty) return;
-  c.messages.forEach((m, i) => thread.appendChild(messageEl(m, i)));
+  thread.append(...c.messages.slice(first).map((m,i)=>messageEl(m,first+i)));
   if(!controller&&c.messages.at(-1).role==="user"){
     // The app was closed before the answer was finished.
     const b=document.createElement("button");
@@ -306,10 +249,28 @@ function renderThread() {
   scrollToBottom(true);
 }
 function renderAll() { renderChatList(); renderThread(); }
+// The view follows an answer while it is written, until the person scrolls up to read.
+let follow=true,lastTop=0,held=false;
 function scrollToBottom(force) {
   const s = $("scroll");
-  if (force || s.scrollHeight - s.scrollTop - s.clientHeight < 160) s.scrollTop = s.scrollHeight;
+  if(force)follow=true;
+  if(follow&&!held)s.scrollTop=s.scrollHeight;
 }
+{
+  const s=$("scroll"),latest=$("toLatest");
+  s.addEventListener("scroll",()=>{
+    const gap=s.scrollHeight-s.scrollTop-s.clientHeight;
+    if(s.scrollTop<lastTop-1){if(gap>8)follow=false;}else if(gap<40)follow=true;
+    lastTop=s.scrollTop;
+    latest.classList.toggle("show",gap>420&&!s.classList.contains("home"));
+    if(first&&lastTop<500&&!follow)showEarlier();
+  },{passive:true});
+  s.addEventListener("wheel",e=>{if(e.deltaY<0&&s.scrollTop>0)follow=false;},{passive:true});
+  s.addEventListener("touchstart",()=>held=true,{passive:true});
+  for(const name of ["touchend","touchcancel"])s.addEventListener(name,e=>{held=e.touches.length>0;},{passive:true});
+  latest.onclick=()=>{follow=true;s.scrollTo({top:s.scrollHeight,behavior:calm()?"auto":"smooth"});};
+}
+const calm=()=>matchMedia("(prefers-reduced-motion:reduce)").matches;
 const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
 
 // Versions up to 3.1 downloaded AI models of up to several GB. Free that space once.
@@ -439,6 +400,7 @@ function refreshHome(){
   $("shortcuts").hidden=!home;
   const hour=new Date().getHours(),part=hour<5||hour>=18?"evening":hour<12?"morning":"afternoon";
   $("hello").textContent="Good "+part+", "+(profile?.state.name||"there");
+  hooks.home.forEach(f=>f(home));
 }
 function cleanPrompt(text) {
   return text.replace(/^\s*\/(?:image|img|draw)\s+/i, "").replace(/^\s*(?:(?:hey|yo|bro|ok|okay|please|pls)[\s,]+)*(?:(?:can|could|would|will)\s+(?:you|u)\s+(?:please\s+)?|i\s+(?:want|need)\s+(?:you|u)\s+to\s+)?(?:draw|paint|sketch|illustrate|create|generate|make|design|i\s+want|i\s+need)\s+(?:me\s+)?/i,"").trim() || text;
@@ -484,31 +446,32 @@ function updateSendBtn() {
 async function send(textOverride,extra={}) {
   if (controller || !profile) return;
   if(recog){recog.onresult=null;recog.abort();}
+  // aside: sent by a button. What is typed or attached in the message box stays there.
+  const {aside,...more}=extra;
   const text = (textOverride ?? $("input").value).trim();
-  if (!text && pending.length === 0 && !activeFile) return;
-  if(activeFile?.reading)return toast("Still reading "+activeFile.name+". One moment.");
+  if (!text && (aside || pending.length === 0 && !activeFile)) return;
+  if(!aside&&activeFile?.reading)return toast("Still reading "+activeFile.name+". One moment.");
   if(text.length>MESSAGE_LIMIT)return toast("Send up to "+MESSAGE_LIMIT.toLocaleString()+" characters at a time.");
   if(!settings.noticeSeen){
     if(!await ask("Before you start",$("authNotice").textContent,"I understand"))return;
     settings.noticeSeen=true;persist();
   }
-  const userMsg = { role: "user", content: text, images: pending.slice(), time: Date.now() };
+  const userMsg = { role: "user", content: text, images: aside?[]:pending.slice(), time: Date.now() };
   if(spoken)userMsg.spoken=true;
-  if(activeFile){
+  if(activeFile&&!aside){
     userMsg.file=activeFile;
     if(!text)userMsg.content="Review the attached file and explain it.";
   }
-  const wantsPicture=!!text&&!pending.length&&!activeFile&&(PICTURE_OF.test(text)||DRAW_RE.test(text)&&!isCoding(text));
+  const wantsPicture=!!text&&!userMsg.images.length&&!userMsg.file&&!more.images?.length&&!more.file&&(PICTURE_OF.test(text)||DRAW_RE.test(text)&&!isCoding(text));
   // Sync can replace the chat list while the question above is open.
   if (!current()) newChat(true);
   const chat = current();
   const last=chat.messages.at(-2);
-  userMsg.code=!wantsPicture&&(isCoding(text)||!!activeFile?.code||!!(last?.code&&isCodingFollowUp(text)));
-  activeFile=null;
-  inputEpoch++;$("input").value = ""; autoGrow(); pending = []; renderPending();
-  if (chat.messages.length === 0) chat.title = (text || userMsg.file?.name || "Picture").slice(0, 48);
+  userMsg.code=!wantsPicture&&(isCoding(text)||!!(userMsg.file||more.file)?.code||!!(last?.code&&isCodingFollowUp(text)));
+  if(!aside){activeFile=null;inputEpoch++;$("input").value = ""; autoGrow(); pending = []; renderPending();}
+  if (chat.messages.length === 0 && !chat.named) chat.title = (text || userMsg.file?.name || "Picture").slice(0, 48);
   if (wantsPicture) userMsg.picture = true;
-  Object.assign(userMsg,extra);
+  Object.assign(userMsg,more);
   for(const f of hooks.sending)await f(userMsg,chat);
   chat.messages.push(userMsg);
   chat.updated = Date.now();
@@ -525,22 +488,11 @@ async function respond(chat) {
   chat.messages.push(reply);
   renderThread();
   const row=$("thread").lastElementChild,md=row.querySelector(".md"),work=startWork(md);
-  md.replaceChildren();
-  let frame=0,draft=null;
-  // Replace only the parts that changed, so buttons and scrolled code in finished parts stay usable.
-  const draw=()=>{
-    frame=0;
-    const s=$("scroll"),near=s.scrollHeight-s.scrollTop-s.clientHeight<160,next=document.createElement("template");
-    next.innerHTML=(draft?pictureHtml(draft):"")+renderMarkdown(reply.content);
-    const parts=[...next.content.childNodes],count=parts.length;
-    parts.forEach((node,i)=>{
-      const old=md.childNodes[i];
-      if(!old)md.append(node);else if(!old.isEqualNode(node))old.replaceWith(node);
-    });
-    while(md.childNodes.length>count)md.lastChild.remove();
-    if(near)scrollToBottom(true);
-  };
-  const show=piece=>{signal.throwIfAborted();reply.content+=piece;spoken?.(piece);frame||=requestAnimationFrame(draw);};
+  row.classList.add("writing");
+  let draft=null;
+  const live=liveAnswer(md,{text:()=>reply.content,top:()=>draft?pictureHtml(draft):"",after:()=>scrollToBottom()}),draw=live.draw;
+  draw();
+  const show=piece=>{signal.throwIfAborted();reply.content+=piece;spoken?.(piece);live.soon();};
   const step=text=>{const done=work.step(text);scrollToBottom();return done;};
   const picture=async(request,prompt)=>{
     const last=earlier.findLast(m=>m.image)?.image,previous=last?.plan||last?.prompt;
@@ -551,9 +503,8 @@ async function respond(chat) {
   // Runs a page the AI wrote in the isolated preview, and has the AI repair it if that shows errors.
   const testCode=async()=>{
     for(let round=0;round<3;round++){
-      const view=document.createElement("div");
-      view.innerHTML=renderMarkdown(reply.content);
-      const blocks=[...view.querySelectorAll(".code-block")].map(el=>({lang:el.querySelector(".lang").textContent,code:el.querySelector("code").textContent}));
+      live.finish();
+      const blocks=[...md.querySelectorAll(".code-block")].map(el=>({lang:el.querySelector(".lang").textContent,code:el.querySelector("code").textContent}));
       const index=blocks.findIndex(b=>isPage(b.lang,b.code));
       if(index<0)return;
       const page=combine(blocks,index);
@@ -634,16 +585,27 @@ async function respond(chat) {
   }catch(e){
     reply.failed=true;after=null;
     if(reply.content)reply.partial=reply.content;
+    if((reply.content.match(/^\s*```/gm)||[]).length%2)reply.content+="\n```"; // Code that was cut off.
     const stopped=signal.aborted||e.name==="AbortError";
     reply.content+=(reply.content?"\n\n":"")+(stopped?"Stopped.":e.message||"Something went wrong. Tap Try again.");
   }finally{
-    cancelAnimationFrame(frame);
+    live.stop();
     if(!reply.sources?.length)delete reply.sources;
+    hooks.finishing.forEach(f=>f(reply,{chat,userMsg}));
+    if(row.isConnected&&reply.content&&!reply.image)live.finish();
+    const place=md.getBoundingClientRect().top;
     work.stop(reply,signal.aborted);
     controller=null;chat.updated=Date.now();
     const at=chat.messages.indexOf(reply);
-    if(row.isConnected&&at>=0)row.replaceWith(messageEl(reply,at));
-    saveChats();renderChatList();setBusy(false);scrollToBottom();
+    if(row.isConnected&&at>=0){
+      // Keep the text where it is on the screen: the list of steps above it closes now.
+      const done=messageEl(reply,at,reply.content&&md);
+      done.classList.add("still");row.replaceWith(done);
+      const s=$("scroll"),moved=done.querySelector(".md").getBoundingClientRect().top-place,going=follow;
+      if(moved){s.scrollTop+=moved;lastTop=s.scrollTop;}
+      if(going&&!held){follow=true;s.scrollTo({top:s.scrollHeight,behavior:calm()?"auto":"smooth"});}
+    }
+    saveChats();renderChatList();setBusy(false);
     if(!reply.failed)hooks.answered.forEach(f=>f(reply,{chat,userMsg}));
     const next=after;after=null;next?.();
   }
@@ -690,15 +652,7 @@ function toggleMic() {
   $("micBtn").classList.add("on");
 }
 const voices=()=>window.speechSynthesis?.getVoices()||[];
-function speak(text) {
-  if (!("speechSynthesis" in window)) { toast("Read aloud isn't supported here."); return; }
-  if (speechSynthesis.speaking) { speechSynthesis.cancel(); return; }
-  const u = new SpeechSynthesisUtterance(plainText(text));
-  u.lang = navigator.language || "en-US";
-  const voice=voices().find(v=>v.voiceURI===settings.voice);
-  if(voice){u.voice=voice;u.lang=voice.lang;}
-  speechSynthesis.speak(u);
-}
+const speak=(text,button)=>readingText()===text?stopReading():readAloud(text,button);
 
 // Voice call: what is said goes through send() like a typed message. While it is answered, `spoken` gets the text.
 let spoken=null;
@@ -721,7 +675,7 @@ const call=calls({icon,toast,stop:()=>$("stopBtn").click(),
   }});
 $("callBtn").onclick=()=>{
   if(controller)return toast("Wait for this reply or stop it first.");
-  recog?.abort();window.speechSynthesis?.cancel();call.start();
+  recog?.abort();stopReading();call.start();
 };
 
 // ---------------------------------------------------------------- settings dialog
@@ -789,7 +743,6 @@ $("exploreBtn").onclick=()=>{closeNav();openExplore();};
 function fillPrompt(text){
   $("input").value=text;autoGrow();updateSendBtn();$("input").focus();
 }
-$("filter").oninput=renderChatList;
 $("closeNav").onclick=()=>{
   closeNav();if(!matchMedia("(max-width: 840px)").matches)$("app").classList.add("compact");
 };
@@ -841,24 +794,22 @@ $("thread").addEventListener("click", async (e) => {
     }
     else {
       try{await navigator.clipboard.writeText(code);}catch{return toast("Clipboard unavailable. Select the text to copy it.");}
-      btn.innerHTML = icon("check") + "<span>Copied</span>";
-      setTimeout(() => (btn.innerHTML = icon("copy") + "<span>Copy</span>"), 1500);
+      const label=text=>"<span>"+escapeHtml(kit.t?.(text)??text)+"</span>";
+      btn.innerHTML = icon("check") + label("Copied");
+      setTimeout(() => (btn.innerHTML = icon("copy") + label("Copy")), 1500);
     }
   } else if (act === "download-img" && m?.image) {
     downloadImage(m.image);
-  } else if (act === "edit" && m) {
-    if(controller)return toast("Stop the response first.");
-    chat.messages.splice(+msgEl.dataset.index);chat.updated=Date.now();saveChats();renderAll();fillPrompt(m.content);
   } else if (act === "copy-msg" && m) {
-    try{await navigator.clipboard.writeText(m.content);toast("Copied.");}catch{toast("Select the message to copy it.");}
+    try{await navigator.clipboard.writeText(m.content);btn.innerHTML=icon("check");setTimeout(()=>btn.innerHTML=icon("copy"),1500);toast("Copied.");}catch{toast("Select the message to copy it.");}
   } else if (act === "speak" && m) {
-    speak(m.content);
+    speak(m.content,btn);
   } else if (act === "regen" && m && !controller) {
     const idx = +msgEl.dataset.index;
     if(chat.messages[idx-1]?.role!=="user")return;
     // Retry the last answer in place, and an older one in a new chat that keeps the later messages.
     if(idx!==chat.messages.length-1){
-      const copy={...chat,id:uid(),title:"Retry · "+chat.title,messages:structuredClone(chat.messages.slice(0,idx)),updated:Date.now()};
+      const copy={...chat,id:uid(),title:("Retry · "+chat.title).slice(0,70),messages:structuredClone(chat.messages.slice(0,idx)),updated:Date.now()};
       chats.unshift(copy);currentId=copy.id;
     }else chat.messages.pop();
     renderAll();
@@ -958,7 +909,7 @@ $("logout").onclick=async()=>{
   if(controller || saving){$("accountError").textContent="Finish or stop the response and let it save before signing out.";return;}
   if(dirty && !await persist()){$("accountError").textContent="Unsaved changes. Check your connection or export a backup first.";return;}
   try{await profile.logout?.();await forget();}catch(err){$("accountError").textContent=err.message;return;}
-  call.end();recog?.abort();window.speechSynthesis?.cancel();
+  call.end();recog?.abort();stopReading();
   $("app").hidden=true;$("account").close();$("thread").replaceChildren();$("chatList").replaceChildren();
   $("settingsForm").reset();
   location.reload();
@@ -1143,5 +1094,8 @@ clips({show(){menu(false);closeNav();},save:saveBlob,latest:()=>chats.flatMap(c=
 // ---------------------------------------------------------------- features
 Object.assign(kit,{state:()=>profile?.state||{},chats:()=>chats,current,busy:()=>!!controller,persist,renderAll,renderChatList,newChat,send,fillPrompt,saveBlob,renderMarkdown,plainText,speak,closeNav,ask,toast,uid,
   desktop:DESKTOP,native:NATIVE,ios:IS_IOS,shared:()=>!!profile?.shared,
-  openChat(id){if(controller||!chats.some(c=>c.id===id))return;clearDraft();currentId=id;saveChats();renderAll();closeNav();},
+  openChat,renderThread,showEarlier,firstShown:()=>first,saveChats,respond,openNav,openSettings,stop:()=>controller?.abort(),
+  addChat(c){clearDraft();chats.unshift(c);currentId=c.id;saveChats();renderAll();},
+  // What is sent to the AI for a question at the end of these messages.
+  prepare:(chat,userMsg,messages)=>toOpenAI(buildMessages({messages},messages.some(m=>m.images?.length)),instruction({code:userMsg.code,file:userMsg.file,web:false,chat,userMsg})),
   removeChat:deleteChat,openPreview:html=>{previewHtml=html;livePreview.open(html);}});

@@ -10,12 +10,16 @@ export const hooks={
   acts:{},         // name: (m,{button,el,chat,index}) => {}: a click on <button data-act="name"> in a message
   files:[],        // {accept:".pdf,…",match(file),read(file,{progress}) => {name,text,images?}}: more kinds of attachments
   sending:[],      // async (userMsg,chat) => {}: runs before a message is saved and answered
+  finishing:[],    // (reply,{chat,userMsg}) => {}: runs when an answer has ended, before it is drawn for the last time and saved
   answered:[],     // (reply,{chat,userMsg}) => {}: runs when an answer is complete (not when it failed)
+  fresh:[],        // (chat) => {}: a new, empty chat was opened
+  home:[],         // (home) => {}: the start screen was drawn (home is false when a conversation is open)
   start:[],        // () => {}: someone signed in
   stop:[],         // () => {}: they signed out
 };
 // app.js fills in the rest: state(), settings, chats(), current(), busy(), persist(), renderAll(), newChat(), openChat(id),
-// send(text,extra), fillPrompt(text), saveBlob(blob,name), renderMarkdown(text), openPreview(html), closeNav(), ask(title,detail,yes), toast(text,ms).
+// send(text,extra), fillPrompt(text), saveBlob(blob,name), renderMarkdown(text), openPreview(html), closeNav(), ask(title,detail,yes),
+// toast(text,ms,{label,run}) with a button such as Undo, menu(at,items) from menu.js, readAloud(text), stopReading().
 export const kit={
   $:id=>document.getElementById(id),
   escape:s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])),

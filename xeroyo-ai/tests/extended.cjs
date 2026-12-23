@@ -214,7 +214,7 @@ async function run(){
   await send(phone,'9876 + 10');await desktop.locator('.chat-item').filter({hasText:'9876'}).click();
   await desktop.getByText('9886',{exact:true}).waitFor();
   await send(desktop,'50 * 40');await phone.getByText('2000',{exact:true}).waitFor();
-  await desktop.click('.chat-item .del');await desktop.click('#yes');
+  await desktop.hover('.chat-item');await desktop.click('.chat-item .more');await desktop.click('.menu [data-do=delete]');
   await phone.waitForFunction(()=>!document.querySelector('#thread').innerText.includes('9876'));
   ok('Two-way chat sync and deletion');
   await phone.setInputFiles('#fileInput',{name:'sample.js',mimeType:'text/javascript',buffer:Buffer.from('const fixtureValue=123')});
