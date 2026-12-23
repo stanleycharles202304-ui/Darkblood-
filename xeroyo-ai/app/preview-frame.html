@@ -121,6 +121,9 @@
   const OVER=/\b(?:game over|you (?:lose|lost|died|crashed)|try again\?|has perdido|perdiste|fin del juego|perdu|fim de jogo|verloren)\b/i;
   const START=/^\W*(?:start|play|begin|new game|let'?s (?:go|play)|go|tap to (?:start|play)|press (?:start|play)|jugar|empezar|iniciar|comenzar|jouer|commencer|jogar|começar|spielen|starten|los|speel)\b/i;
   function recordText(){
+    // Browsers slow down animation in a frame that nobody sees, down to one picture a second. A timer keeps the game at its real speed.
+    const at=setTimeout.bind(window),off=clearTimeout.bind(window);
+    window.requestAnimationFrame=draw=>at(()=>draw(performance.now()),16);window.cancelAnimationFrame=id=>off(id);
     const pen=CanvasRenderingContext2D.prototype,write=pen.fillText;
     pen.fillText=function(text,...rest){try{drawn.set(String(text).slice(0,80),performance.now());}catch{}return write.call(this,text,...rest);};
   }
@@ -152,9 +155,9 @@
     if(start||canvas){
       if(start)press(start);else await key("Enter");
       // Nobody steers for a moment. A fair game does not end in that time.
-      for(let i=0;i<8;i++){
+      for(let i=0;i<14;i++){
         await wait(200);
-        if(!wasOver&&isOver()){report("The game was already over "+((i+1)*.2).toFixed(1)+" seconds after it started, before the player could do anything. Give the player a safe start: a few seconds without danger, or wait for the first key press.");return;}
+        if(!wasOver&&isOver()){report("The game was already over "+((i+1)*.2).toFixed(1)+" seconds after it started, before the player could do anything. On a narrow phone screen the edge is close. After Start nothing may move or hurt the player until their first key press, tap or swipe.");return;}
       }
       for(const name of ["ArrowUp","ArrowRight","ArrowDown","ArrowLeft"," "]){await key(name);await wait(60);}
       await wait(200);
