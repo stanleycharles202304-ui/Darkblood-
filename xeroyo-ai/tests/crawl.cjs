@@ -104,7 +104,7 @@ function helpers(){
       // Colours: everything behind the text is mixed as the screen does it. Text on photos and gradients is left to the eye.
       let back=[0,0,0,0],fade=1,photo=false;
       for(let p=el;p;p=p.parentElement){
-        const c=getComputedStyle(p);if(back[3]<.99){if(c.backgroundImage!=='none')photo=true;back=over(back,tone(c.backgroundColor));}
+        const c=getComputedStyle(p);if(back[3]<.99){if(c.backgroundImage!=='none'||['::before','::after'].some(x=>getComputedStyle(p,x).backgroundImage!=='none'))photo=true;back=over(back,tone(c.backgroundColor));}
         fade*=+c.opacity;if(c.filter!=='none'||c.backgroundClip==='text'||c.webkitTextFillColor==='rgba(0, 0, 0, 0)')photo=true;
         if(back[3]>=.99)break;
       }
@@ -233,7 +233,7 @@ async function visitor(size){
     await p.waitForTimeout(30);await p.evaluate(()=>__crawl.arm());
     try{await h.click({timeout:1500});}catch(e){
       if(!await h.evaluate(e=>e.isConnected).catch(()=>false))return true;
-      try{await h.click({timeout:1200,position:{x:6,y:6}});}catch{if(await h.evaluate(e=>!e.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})||getComputedStyle(e).pointerEvents==='none'||e.disabled).catch(()=>true))return false;report('control can’t be clicked',key.split('|').pop().slice(0,80),where,size);return false;}
+      try{await h.click({timeout:1200,position:{x:6,y:6}});}catch(e){if(await h.evaluate(e=>!e.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})||getComputedStyle(e).pointerEvents==='none'||e.disabled).catch(()=>true))return false;const why=/<[^\n]*intercepts[^\n]*|outside of[^\n]*/.exec(e.message)?.[0];if(why)report('control can’t be clicked',key.split('|').pop().slice(0,80)+' ('+why.slice(0,120)+')',where,size);return false;}
     }
     return true;
   };
@@ -297,7 +297,7 @@ async function visitor(size){
             else if(!touch&&await p.evaluate(()=>document.activeElement===document.body||!document.activeElement))report('focus is lost after closing',modal.id+' (opened by '+c.name.slice(0,40)+')',where,size);
             if(!visited.has('closed '+modal.id)){
               visited.add('closed '+modal.id);await back();await press(c.key);await settle(160);
-              const x=(await p.evaluate(()=>__crawl.controls().list)).find(x=>/^(?:close|cancel|done|back|not now|no|got it|x)\b/i.test(x.name));
+              const x=(await p.evaluate(()=>__crawl.controls().list)).find(x=>/^(?:close|cancel|done|end|back|not now|no|got it|x)\b/i.test(x.name));
               if(!x)report('no button to close it',modal.id,where,size);
               else{await press(x.key);await p.waitForTimeout(160);if(await open())report('its button doesn’t close it',modal.id+' ('+x.name+')',where,size);}
             }

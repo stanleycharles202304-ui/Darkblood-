@@ -738,6 +738,10 @@ function fillPrompt(text){
 $("closeNav").onclick=()=>{
   closeNav();if(!matchMedia("(max-width: 840px)").matches)$("app").classList.add("compact");
 };
+// A window that was opened from a menu has nothing to give the keyboard back to, because the menu is gone. On a phone that would open the keys.
+document.addEventListener("close",()=>setTimeout(()=>{
+  if(document.activeElement===document.body&&!document.querySelector("dialog[open]")&&!$("app").hidden&&matchMedia("(pointer:fine)").matches)$("input").focus({preventScroll:true});
+}),true);
 // Every way of closing Settings keeps the choices, so nothing is lost.
 $("settings").addEventListener("close",async()=>{
   const before=JSON.stringify(settings);
