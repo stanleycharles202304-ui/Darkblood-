@@ -2,9 +2,12 @@
 import {kit,hooks} from "../kit.js";
 import {esc,day} from "./ui.js";
 const EMPTY={messages:0,answers:0,pictures:0,searches:0,call:0,tested:0,found:0,fixed:0};
-const store=()=>kit.data("usage",{since:Date.now(),days:{}});
 // Saved data can come from a backup, so only numbers are taken from it.
-const counts=row=>Object.fromEntries(Object.keys(EMPTY).map(k=>[k,+row?.[k]||0]));
+const store=()=>{
+  const s=kit.data("usage",{since:Date.now(),days:{}});
+  for(const row of Object.values(s.days))for(const k in row)if(!Number.isFinite(row[k]))row[k]=0;
+  return s;
+};
 function add(changes){
   const s=store(),row=s.days[day()]||={};
   for(const [k,n] of Object.entries(changes))if(n)row[k]=(row[k]||0)+n;
@@ -26,8 +29,8 @@ const spoken=s=>s<60?s+" s":Math.round(s/60)+" min";
 let view,span=14;
 function draw(){
   const s=store(),days=[];
-  for(let i=span-1;i>=0;i--){const d=new Date();d.setHours(12);d.setDate(d.getDate()-i);days.push({date:d,...EMPTY,...counts(s.days[day(d)])});}
-  const sum={...EMPTY};for(const r of Object.values(s.days))for(const k in sum)sum[k]+=+r[k]||0;
+  for(let i=span-1;i>=0;i--){const d=new Date();d.setHours(12);d.setDate(d.getDate()-i);days.push({date:d,...EMPTY,...s.days[day(d)]});}
+  const sum={...EMPTY};for(const r of Object.values(s.days))for(const k in sum)sum[k]+=r[k]||0;
   const top=Math.max(1,...days.map(d=>d.answers)),step=top<=4?1:top<=10?2:Math.ceil(top/4/5)*5,max=Math.ceil(top/step)*step,label=d=>d.toLocaleDateString([],{day:"numeric",month:"short"});
   const tile=(n,t)=>`<div class="x-stat"><strong>${esc(String(n))}</strong><span>${t}</span></div>`;
   const lines=[];for(let v=0;v<=max;v+=step)lines.push(`<i style="bottom:${v/max*100}%"><span>${v}</span></i>`);
