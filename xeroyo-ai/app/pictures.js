@@ -18,9 +18,9 @@ async function quick(messages,signal,ms,vision=false){
   return out.replace(/<think>[\s\S]*?(<\/think>|$)/g,"").trim();
 }
 export async function planPicture(request,previous,signal){
-  const plan=await quick([{role:"system",content:"You write prompts for an image generator. Reply with one English paragraph under 90 words and nothing else. Keep everything the user asked for: each person, animal, object, number, colour, action, place, text and style. Start with the subject that is easiest to forget and say that every subject is large, in front and fully visible. Add fitting light, composition and style details, but no new subjects."+
+  const plan=await quick([{role:"system",content:"You write prompts for an image generator. Reply with one plain English sentence and nothing else, under 30 words unless the user gave more details than that. The generator forgets things in long texts, so: first the kind of picture (photo unless they want another style), then every person, animal and object they asked for, each with its kind and one telling colour or feature so that they can't be mixed up (“an orange corgi dog and a black cat”), then what they do and where. Keep every number, colour, text and style they gave. Add no new subjects and no words about light, quality or composition."+
     (previous?" The previous picture was: "+previous+". If the user is asking for a change, rewrite that prompt with the change and keep the rest.":"")},{role:"user",content:request}],signal,12000);
-  return plan.length>=request.length/3&&plan.length>10&&!/^(?:i'?m sorry|i can'?t|sorry)/i.test(plan)?plan.replace(/^["“]|["”]$/g,"").slice(0,900):previous?(previous.slice(0,700)+" Important change: "+request).slice(0,900):request;
+  return plan.length>=Math.min(60,request.length/3)&&plan.length>10&&!/^(?:i'?m sorry|i can'?t|sorry)/i.test(plan)?plan.replace(/^["“]|["”]$/g,"").slice(0,900):previous?(previous.slice(0,700)+" Important change: "+request).slice(0,900):request;
 }
 async function paint(prompt,{size,signal,line,seed=Math.floor(Math.random()*1e9)}){
   const [w,h]=size.split("x").map(Number);
@@ -56,7 +56,7 @@ export async function makePicture(request,{prompt,previous,seed,size,signal,step
   let missing="",image;
   for(let round=0;round<2;round++){
     const line=step(round?"Painting it again with "+missing:"Painting the picture");
-    const words=round?"The most important thing in this picture, large and clearly visible in front: "+missing+". "+prompt:prompt;
+    const words=round?"Large in front: "+missing+". "+prompt:prompt;
     let next;
     try{next=await paint(words.slice(0,1100),{size,signal,line,...(seed!==undefined&&!round?{seed}:{})});}
     catch(e){signal.throwIfAborted();line(round?"Kept the first picture":"The picture didn’t work");if(image)return {image,missing};throw e;}
@@ -64,7 +64,7 @@ export async function makePicture(request,{prompt,previous,seed,size,signal,step
     image={...next,prompt:request.slice(0,300),plan:prompt};
     onDraft(image);
     const check=step("Checking that everything is there");
-    const seen=await quick([{role:"user",content:[{type:"text",text:"The user asked for this picture: “"+request.slice(0,600)+"”. Look at the picture. Are the main subjects they asked for all visible? Ignore small differences in style, pose or background. Reply with exactly OK if they are. Otherwise reply with only a short list, in the same words, of the subjects that are missing."},{type:"image_url",image_url:{url:next.url}}]}],signal,25000,true);
+    const seen=await quick([{role:"user",content:[{type:"text",text:"The user asked for this picture: “"+request.slice(0,600)+"”. Look at the picture. Are all the subjects they asked for there, each of the right kind (a cat must be a cat, not a second dog)? Ignore small differences in style, pose or background. Reply with exactly OK if they are. Otherwise reply with only a short list, in the same words, of the subjects that are missing."},{type:"image_url",image_url:{url:next.url}}]}],signal,25000,true);
     missing=!seen||/^\W*ok\b/i.test(seen)||seen.length>160?"":seen.replace(/\s+/g," ").replace(/^(?:missing|the missing (?:subjects?|items?) (?:is|are))\s*:?\s*/i,"").replace(/[.\s]+$/,"");
     check(missing?"Missing: "+missing:seen?"Checked the picture":"Finished the picture");
     if(!missing)break;
