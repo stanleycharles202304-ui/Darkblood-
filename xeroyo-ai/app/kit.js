@@ -9,6 +9,7 @@ export const hooks={
   message:[],      // (el,m,index) => {}: adds something to a message on the screen
   acts:{},         // name: (m,{button,el,chat,index}) => {}: a click on <button data-act="name"> in a message
   files:[],        // {accept:".pdf,…",match(file),read(file,{progress}) => {name,text,images?}}: more kinds of attachments
+  picture:[],      // (text) => reason why this picture is not made, or ""
   sending:[],      // async (userMsg,chat) => {}: runs before a message is saved and answered
   answered:[],     // (reply,{chat,userMsg}) => {}: runs when an answer is complete (not when it failed)
   start:[],        // () => {}: someone signed in

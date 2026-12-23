@@ -100,11 +100,11 @@ function createWindow() {
 app.whenReady().then(() => {
   if (!FIRST) return;
   serveApp();
-  // Only the microphone (voice typing) and clipboard may be requested.
+  // Only the microphone (voice typing), clipboard and notifications (reminders) may be requested.
   session.defaultSession.setPermissionRequestHandler((wc, permission, cb, details) => {
     // The preview frame has an app:// address too, but runs generated code. It gets no permissions.
     const trusted=details.isMainFrame!==false && fromApp(details.requestingUrl || wc?.getURL());
-    cb(trusted && (permission==="clipboard-sanitized-write" || (permission==="media" && details.mediaTypes?.length>0 && details.mediaTypes.every(t=>t==="audio"))));
+    cb(trusted && (permission==="clipboard-sanitized-write" || permission==="notifications" || (permission==="media" && details.mediaTypes?.length>0 && details.mediaTypes.every(t=>t==="audio"))));
   });
   if (process.platform === "darwin") {
     Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: "appMenu" }, { role: "editMenu" }, { role: "viewMenu" }, { role: "windowMenu" }]));

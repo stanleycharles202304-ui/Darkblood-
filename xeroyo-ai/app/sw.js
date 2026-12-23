@@ -5,6 +5,7 @@ const SHELL = [
   "app.js",
   "brain.js","tools.js","pictures.js","work.js","guide.js","merge.js","remember.js","device.js","project.js","calculator.js","clip.js","accounts.js","sync.js","connection.js",
   "vendor/katex.js","kit.js","features.js","explore.js","preview.js","preview-frame.html",
+  "explore/icons.js","explore/ui.js","explore/writing.js","explore/quiz.js","explore/study.js","explore/chess.js","explore/chess-worker.js","explore/trivia-set.js","explore/games.js","explore/bricks.js","explore/notify.js","explore/reminders.js","explore/timer.js","explore/living.js","explore/home.js","explore/character.js","explore/addons.js","explore/usage.js","explore/tour.js","explore/explore.css",
   "call.js","call.css","call-mic.js",
   "icons/apple-touch-icon.png",
   "icons/aurora.jpg",

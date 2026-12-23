@@ -169,7 +169,7 @@ function clearDraft(){
 function newChat(preserveDraft=false) {
   if(controller)return toast("Stop the response before starting a new chat.");
   if(preserveDraft!==true)clearDraft();
-  if (current() && current().messages.length === 0) { renderAll(); return; }
+  if (current() && current().messages.length === 0) { delete current().helper; renderAll(); return; }
   const c = { id: uid(), title: "New chat", messages: [], updated: Date.now() };
   chats.unshift(c); currentId = c.id; saveChats(); renderAll();
 }
@@ -543,6 +543,8 @@ async function respond(chat) {
   const show=piece=>{signal.throwIfAborted();reply.content+=piece;spoken?.(piece);frame||=requestAnimationFrame(draw);};
   const step=text=>{const done=work.step(text);scrollToBottom();return done;};
   const picture=async(request,prompt)=>{
+    const no=hooks.picture.map(f=>f(request+"\n"+(prompt||""))).find(Boolean);
+    if(no)throw new Error(no);
     const last=earlier.findLast(m=>m.image)?.image,previous=last?.plan||last?.prompt;
     const result=await makePicture(request,{prompt,previous,size:settings.imageSize,signal,step,onDraft:image=>{draft=image;draw();scrollToBottom(true);}});
     signal.throwIfAborted();reply.image=result.image;
