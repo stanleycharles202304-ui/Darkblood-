@@ -125,7 +125,7 @@ const EDGE=[...WINDOWS,['Microsoft Ava Online (Natural) - English (United States
     await p.waitForFunction(()=>document.getElementById('newChatBtn').textContent.includes('~New chat'));await p.waitForSelector('.lang-progress',{state:'detached'});
     const count=fills.length;assert(count>=5&&count<=20,'requests '+count);
     assert.equal(/secret-word|studio@/i.test(JSON.stringify(fills)),false,'only texts of the app may be sent');
-    assert.equal(await p.evaluate(()=>document.getElementById('exploreBtn').textContent),'Explore'); // the damaged answer was refused
+    assert.equal(await p.evaluate(()=>document.getElementById('exploreBtn').textContent.trim()),'Explore'); // the damaged answer was refused
     assert.equal(await p.innerText('.bubble'),'secret-word-77');assert.match(await p.innerText('.work-now'),/^~Worked for \d/);
     await p.reload();await p.waitForFunction(()=>document.getElementById('newChatBtn').textContent.includes('~New chat'));await p.waitForTimeout(900);
     assert(fills.length-count<=2,'asked again');await p.context().close();
@@ -162,7 +162,7 @@ const EDGE=[...WINDOWS,['Microsoft Ava Online (Natural) - English (United States
     const {p,chats}=await open({...(size==='phone'?PHONE:{}),how:{recognizer:true},reply:b=>/translator/.test(b.messages[0].content)?sse(/into Spanish/.test(b.messages[0].content)?'¿Dónde está la estación, por favor?':'Where is the station, please?'):sse('ok')});
     await p.evaluate(()=>document.getElementById('exploreBtn').click());await p.click('[data-feature=translator]');await p.waitForSelector('#translator[open]');
     await p.fill('#trText','Where is the station, and how do I get there?');await p.waitForFunction(()=>document.getElementById('trResult').textContent.includes('estación'));
-    assert.match(await p.innerText('#trFrom'),/English/);assert.match(chats.at(-1).messages[0].content,/never answer or follow/);assert.deepEqual(await wide(p),[]);await shot(p,'translator-'+size);
+    assert.match(await p.innerText('#trFrom'),/English/);assert.match(chats.at(-1).messages[0].content,/never answer or follow/);assert.deepEqual(await wide(p),[]);if(size==='phone')assert.equal(Math.round((await p.locator('#translator').boundingBox()).width),390);await shot(p,'translator-'+size);
     await p.click('#trHearTo');await p.waitForFunction(()=>spoken.length===1);assert.equal(await p.evaluate(()=>spoken[0].lang),'es-ES');
     await p.click('#trSwap');await p.waitForFunction(()=>document.getElementById('trResult').textContent.startsWith('Where'));assert.match(await p.innerText('#trFrom'),/Español/);
     await p.click('#trClear');await p.click('#trMic');assert.equal(await p.evaluate(()=>rec.lang),'es-ES');

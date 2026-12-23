@@ -75,6 +75,7 @@
 #callSaid span+span{opacity:.5}
 
 @media(max-width:840px){#languageBtn{top:8px;inset-inline-end:14px}}
+@media(max-width:600px){.modal.wide{width:100%}}
 @media(max-width:480px){.voice-card{padding:10px;gap:9px}.voice-card>.icon{display:none}.lang-offer{flex-wrap:wrap}.lang-offer p{flex-basis:calc(100% - 40px)}.lang-offer .btn{flex:1}}
 @media(prefers-reduced-motion:reduce){.lang-offer,.playing .voice-face i,#translator.busy #trResult:empty:before{animation:none}.lang-progress i,#trSwap,#micBtn.on:before,#trMic.on:before{transition:none}}
 
