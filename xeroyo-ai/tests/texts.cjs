@@ -10,7 +10,7 @@ const acorn=require('internal/deps/acorn/acorn/dist/acorn');
 // These files hold prompts, data or generated code. Their texts are not on the screen.
 const SKIP=/^(?:brain|research|kit|features|sw|call-mic|i18n.*|languages|calculator|streams|merge|remember|connection|care|memory|think|deep|project)\.js$/;
 // Greetings are put together in app.js, and these two are for the AI or for developers.
-const DROP=/^(?:Xeroyo(?: AI.*)?$|Ctrl \w$|\S+@\S+$|Good \{1\}, |\{1\} photos? selected$|[A-Z][a-z]+[A-Z]\w*Error$|[A-Z][a-z]+Error$|(?:.* )?Transcribe this|The user asked for this picture|One paragraph in English|This message needs current information|It opens as soon|Open a part of the Xeroyo|The picture is on the user|There is no such|No results\. Try other words|Current weather and|Make a picture and show)/;
+const DROP=/^(?:Be (?:playful|businesslike|relaxed|a patient)|Use safe cooking times|Xeroyo(?: AI.*)?$|Ctrl \w$|\S+@\S+$|Good \{1\}, |\{1\} photos? selected$|[A-Z][a-z]+[A-Z]\w*Error$|[A-Z][a-z]+Error$|(?:.* )?Transcribe this|The user asked for this picture|One paragraph in English|This message needs current information|It opens as soon|Open a part of the Xeroyo|The picture is on the user|There is no such|No results\. Try other words|Current weather and|Make a picture and show)/;
 const found=new Map(); // text -> file
 const names={amp:'&',lt:'<',gt:'>',quot:'"','#39':"'",nbsp:' '};
 function add(text,file){
