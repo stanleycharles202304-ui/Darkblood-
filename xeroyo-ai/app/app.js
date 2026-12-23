@@ -973,7 +973,8 @@ $("logout").onclick=()=>leave(false);
 $("switchPerson").onclick=()=>leave(true);
 // Switching keeps a shared account on this device, encrypted and locked with its password, so coming back is quick.
 async function leave(switching){
-  if(controller || saving){$("accountError").textContent="Finish or stop the response and let it save before signing out.";return;}
+  if(controller){$("accountError").textContent="Finish or stop the response before signing out.";return;}
+  while(saving)await new Promise(r=>setTimeout(r,50));
   if(dirty && !await persist()){$("accountError").textContent="Unsaved changes. Free some storage or export a backup first.";return;}
   $("accountError").textContent="";$("logout").disabled=$("switchPerson").disabled=true;
   try{

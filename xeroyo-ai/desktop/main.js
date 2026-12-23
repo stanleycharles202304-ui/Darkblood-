@@ -23,8 +23,6 @@ protocol.registerSchemesAsPrivileged([
 app.setAppUserModelId?.("ai.xeroyo.desktop");
 // Link hints in a generated page could otherwise look up host names, although its network is off.
 app.commandLine.appendSwitch("blink-settings", "dnsPrefetchingEnabled=false");
-// Every page runs in the sandbox, whatever its own options say.
-app.enableSandbox();
 // A second copy must not open a window on the same data. The first copy is focused instead.
 const FIRST = app.requestSingleInstanceLock();
 if (!FIRST) app.quit();

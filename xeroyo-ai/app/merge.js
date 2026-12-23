@@ -40,8 +40,10 @@ function graft(own,next){
     return own;
   }
   if(!plain(own)||!plain(next))return next;
-  for(const k of Object.keys(own))if(!Object.hasOwn(next,k))delete own[k];
-  for(const k of Object.keys(next))if(!unsafe(k))own[k]=graft(own[k],next[k]);
+  // Also in the same order. Otherwise the text would differ, and two devices would send it back and forth for ever.
+  const old={...own},keys=Object.keys(next).filter(k=>!unsafe(k)),was=Object.keys(own);
+  if(!was.every((k,i)=>k===keys[i]))for(const k of was)delete own[k];
+  for(const k of keys)own[k]=graft(old[k],next[k]);
   return own;
 }
 function put(state,id,text){

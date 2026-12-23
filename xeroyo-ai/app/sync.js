@@ -24,7 +24,7 @@ export async function api(path,data,token="",endpoint=origin()){
     r=await fetch(endpoint+path,{method:"POST",headers,body:JSON.stringify(data),credentials:"omit",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(path==="/push"||path==="/pull"?90000:15000)});
   }catch{throw Object.assign(Error("Can’t reach the account server. Check the address and connection."),{offline:true});}
   const out=await r.json().catch(()=>null);
-  if(!out || !r.ok){const e=Error(String(out?.error||"Server not responding.").slice(0,200));e.status=r.status;e.need=out?.need;e.offline=r.status>=502||!out;throw e;}
+  if(!out || !r.ok){const e=Error(String(out?.error||"Server not responding.").slice(0,200));e.status=r.status;e.need=out?.need;e.offline=!out;throw e;}
   return out;
 }
 export async function checkServer(endpoint){
@@ -59,6 +59,8 @@ async function load(row,key){
   // An item is in step with the server unless its last known version on the server is stored next to it.
   for(const [id,text] of known)if(!id.startsWith("own/"))base.set(id,text);
   for(const [id,text] of items)if(id.startsWith("base/")&&text!==undefined){known.set(id,text);if(text)base.set(id.slice(5),text);else base.delete(id.slice(5));}
+  // Something here could not be read: get everything from the server again instead of taking it for deleted.
+  if(items.damaged){base.clear();core.rev=0;}
   return {core,state,known,base,damaged:items.damaged};
 }
 export async function resumeShared({id,key},hooks){
@@ -86,7 +88,7 @@ export async function openOnline(endpoint,account,password,hooks){
   Object.assign(found.core,{token:account.token,name:account.name,email:account.email,enabled:account.enabled,twoStep:account.twoStep});
   const profile=session({...old,id,endpoint,...keys},key,found,hooks,true);
   await profile.save();
-  if(found.fresh)await profile.first(); // The first time, wait for the chats and settings.
+  if(found.fresh)try{await profile.first();}catch(e){await profile.leave();throw e;} // The first time, wait for the chats and settings.
   return profile;
 }
 
@@ -163,6 +165,7 @@ function session(row,key,{core,state,known,base,damaged=0,fresh=false},{changed,
     for(let round=0;round<500&&!stopped;round++){
       if(!pending())return !refused.size;
       const from=version,now=local(),put=[],drop=[];let size=0;
+      for(const [item,text] of refused)if(now.get(item)!==text)refused.delete(item);
       for(const [item,text] of now){
         if(base.get(item)===text||refused.get(item)===text)continue;
         if(size&&size+text.length>BATCH||put.length>=1000)break;
@@ -242,7 +245,7 @@ function session(row,key,{core,state,known,base,damaged=0,fresh=false},{changed,
       await enqueue(keep);
       if(syncing)await syncing;
       const clear=await sync()&&!pending();
-      if(!clear)return {kept:true,discard:async()=>{stop();await erase(DB,id);}};
+      if(!clear)return {kept:true};
       stop();await api("/logout",{},token,endpoint).catch(()=>{});await erase(DB,id);
       return {kept:false};
     },

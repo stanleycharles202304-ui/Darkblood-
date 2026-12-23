@@ -16,14 +16,24 @@ const list=[],check=(name,run)=>{if(!process.argv[2]||name.includes(process.argv
   catch(e){failed++;console.log('FAIL',name,'\n    ',String(e.message).slice(0,600),e.stack?.split('\n').find(x=>x.includes('feature-accounts.cjs')));}
 });};
 const until=async(what,ms=12000)=>{for(const end=Date.now()+ms;Date.now()<end;await new Promise(r=>setTimeout(r,60)))if(await what())return;throw Error('Timed out: '+what);};
-const post=async(route,data,token='')=>(await fetch(base+route,{method:'POST',headers:{'content-type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(data)})).json();
+// Every request comes from another address, so that the checks don't share the limits of one network.
+process.env.TRUST_EDGE='1';
+const from=()=>({'x-real-ip':[10,...crypto.randomBytes(3)].join('.')});
+const post=async(route,data,token='')=>(await fetch(base+route,{method:'POST',headers:{...from(),'content-type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(data)})).json();
 // A device: its own storage, a switch for the account server and one for slow answers.
 async function device({server=true,...options}={}){
   const context=await browser.newContext({viewport:{width:1300,height:860},reducedMotion:'reduce',...options}),d={context,down:false,hold:0,sent:[]};
   await context.route('**/*',async r=>{
     const url=r.request().url();
     if(url.startsWith(site+'/'))return r.continue();
-    if(url.startsWith(base+'/'))return d.down?r.abort():r.continue();
+    if(url.startsWith(base+'/')){
+      if(d.down)return r.abort();
+      if(!d.restored||!url.endsWith('/pull')||r.request().method()!=='POST')return r.continue({headers:{...r.request().headers(),...from()}});
+      d.restored=false; // As if the server had been set back to an older copy: it sends everything.
+      const all=await post('/pull',{rev:0},r.request().headers().authorization.slice(7));
+      return r.fulfill({headers:cors,json:{...all,full:true}});
+    }
+    if(url.startsWith('https://api.github.com/'))return r.fulfill({headers:cors,json:{tag_name:d.release}});
     if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers:cors});
     if(!/chat\/completions$/.test(url))return r.abort();
     d.sent.push(r.request().postData());
@@ -43,7 +53,7 @@ async function create(p,name,{remember=true,shared=false}={}){
 }
 // Makes the account on the server without the app.
 async function account(name){
-  const email=name.toLowerCase()+'@example.org';shift+=1000000;
+  const email=name.toLowerCase()+'@example.org';
   await post('/start',{name,email});await until(()=>mail.some(m=>m.email===email));
   return post('/signup',{name,email,password:PW,code:mail.findLast(m=>m.email===email).code});
 }
@@ -84,6 +94,9 @@ check('Combining keeps both sides and never doubles',async()=>{
   // A reply that is being written keeps its object, and is not saved while it is empty.
   const reply=a('',9),live=chat('c',[...start,u('q',8),reply]);out=both(live,chat('c',[...start,u('theirs',3)]));
   assert.ok(out[0]===live&&out[0].messages.includes(reply));assert.ok(!m.toItems(state(live)).get('chat/c').includes('"time":9'));
+  const own=state(chat('c',start,{pinned:true,folder:{id:'f',a:1,b:2}})),text=j({id:'c',folder:{b:2,id:'f',a:3},updated:4,pinned:true,title:'c',messages:start});
+  own.data.x={b:1,a:2};const was=m.toItems(own);m.absorbAll(own,[['chat/c',text],['data/x','{"a":2,"c":1,"b":1}']],was);
+  assert.deepEqual([m.toItems(own).get('chat/c'),m.toItems(own).get('data/x')],[text,'{"a":2,"c":1,"b":1}'],'the same text on every device');
   const v=(b,o,t)=>m.mergeValue(b,o,t);
   assert.deepEqual(v([{id:1,n:'a'},{id:2,n:'b'}],[{id:1,n:'a2'},{id:2,n:'b'},{id:3,n:'mine'}],[{id:1,n:'a',c:5},{id:4,n:'theirs'}]),[{id:1,n:'a2',c:5},{id:3,n:'mine'},{id:4,n:'theirs'}]);
   assert.deepEqual(v({x:1,y:1,z:1},{x:2,y:1},{x:1,y:3,z:1,w:4}),{x:2,y:3,w:4});assert.deepEqual(v(['a','b'],['a','b','c'],['b','d']),['b','c','d']);
@@ -120,7 +133,10 @@ check('An answer cut off by closing the app can be asked for again',async()=>{
   }
 });
 check('Two windows keep each other’s settings, chats and data',async()=>{
-  const d=await device({server:false}),p=await d.page();await create(p,'Studio');await say(p,'first');
+  const d=await device({server:false}),p=await d.page();
+  await p.fill('#email','a@example.org');await p.fill('#username','Studio');for(const id of ['#password','#repeatPassword'])await p.fill(id,'aaaaaaaaaaaaaaab');
+  await p.click('#enterBtn');await p.waitForFunction(()=>/too easy/.test(document.getElementById('authError').textContent));
+  await create(p,'Studio');await say(p,'first');
   const q=await d.page();await inside(q);
   await change(q,'Call me Captain.','short');await say(p,'second');await say(p,'third');
   assert.deepEqual(await settings(p),{persona:'Call me Captain.',style:'short',web:true});
@@ -179,8 +195,32 @@ check('Settings and the data of features follow the account, both sides',async()
   assert.equal((await post('/pull',{rev:0},s.token)).items.find(x=>x.id==='set/fromTheFuture').body,'"on"');
   await d.context.close();await e.context.close();
 });
+check('Large accounts arrive in parts, one chat that is too big does not hold up the rest, and a restored server loses nothing',async()=>{
+  const s=await account('Jule');let rev=s.rev;
+  const chat=(id,text)=>({id:'chat/'+id,body:JSON.stringify({id,title:id,updated:1,messages:[{role:'user',content:text,time:1}]})});
+  for(let i=0;i<4;i++)rev=(await post('/push',{rev,put:[chat('part'+i,'x'.repeat(5e6))]},s.token)).rev;
+  const d=await device(),p=await d.page();await signIn(p,'Jule');await inside(p);await synced(p);
+  assert.deepEqual((await chats(p)).sort(),['part0','part1','part2','part3']);
+  await p.evaluate(async()=>{const {kit}=await import('./kit.js');for(const [id,n] of [['huge',19e6],['small',5]])kit.chats().push({id,title:id,updated:2,messages:[{role:'user',content:'y'.repeat(n),time:2}]});await kit.persist();});
+  await p.waitForFunction(()=>/18 MB sync limit/.test(document.getElementById('toast').textContent));
+  await until(async()=>(await post('/pull',{rev},s.token)).items?.some(x=>x.id==='chat/small'));
+  await p.waitForFunction(()=>document.getElementById('syncLabel').textContent==='Not everything is synced');
+  await p.evaluate(async()=>{const {kit}=await import('./kit.js'),list=kit.chats();list.splice(list.findIndex(c=>c.id==='huge'),1);await kit.persist();});
+  d.restored=true;const before=(await chats(p)).sort();await until(()=>!d.restored);await post('/push',{rev:(await post('/pull',{rev:0},s.token)).rev,put:[chat('late','z')]},s.token);
+  await p.waitForFunction(()=>document.getElementById('chatList').textContent.includes('late'));
+  assert.deepEqual((await chats(p)).sort(),[...before,'late'].sort());await p.reload();await inside(p);assert.equal((await chats(p)).length,before.length+1);
+  await d.context.close();
+});
+check('The update check compares versions correctly and links only to the project',async()=>{
+  const d=await device({server:false}),p=await d.page();await create(p,'Studio');await openAccount(p);
+  for(const [tag,text] of [['v3.2.0',/No newer/],['v3.1.9',/No newer/],['v3.2.1',/v3\.2\.1 is available/],['v4.0.0',/is available/],['v10.0.0"><img src=x>',/Couldn’t verify/]]){
+    d.release=tag;await p.click('#checkUpdates');await p.waitForFunction(()=>!document.getElementById('checkUpdates').disabled);assert.match(await p.innerText('#updateInfo'),text,tag);
+  }
+  assert.equal(await p.locator('#updateInfo img').count(),0);assert.equal(await p.locator('.update span').innerText(),'Xeroyo AI · 3.2.0');
+  await d.context.close();
+});
 check('Forgot password says when there is no such account',async()=>{
-  await account('Farid');const d=await device(phone),p=await d.page();shift+=1000000;
+  await account('Farid');const d=await device(phone),p=await d.page();
   if(await p.innerText('#authTitle')!=='Welcome back')await p.tap('#switchAuth');
   await p.tap('#forgot');await p.fill('#recoverEmail','nobody@example.org');await p.tap('#recoverAction');
   await p.waitForFunction(()=>document.getElementById('recoveryError').textContent==='No account has that email.');await shot(p,'no-account');
@@ -269,6 +309,8 @@ check('What an AI or a file writes can not run or reach out',async()=>{
     const s=document.createElement('script');s.textContent='window.hit=2';document.body.append(s);
     return {...report,evil,after:window.hit};
   });
+  const policy=await p.getAttribute('meta[http-equiv=Content-Security-Policy]','content');
+  assert.match(policy,/script-src 'self';/);assert.match(policy,/connect-src 'self' https: http:\/\/127\.0\.0\.1:\*;/);assert.match(policy,/object-src 'none'; base-uri 'none'; form-action 'none'/);
   assert.deepEqual(out,{hit:undefined,tags:0,links:[],handlers:[],evil:'blocked',after:undefined});
   await d.context.close();
 });
