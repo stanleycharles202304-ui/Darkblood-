@@ -160,12 +160,16 @@
     <div class="tabs" id="tabs"><button type="button" data-tab="models" aria-pressed="true">Models</button><button type="button" data-tab="pictures">Images</button><button type="button" data-tab="preferences">Personalize</button></div>
     <section id="models" class="pane">
     <label class="field-label">Run your assistant</label>
-    <div class="seg seg-3" id="engineSeg">
+    <div class="seg seg-4" id="engineSeg">
+      <label><input type="radio" name="engine" value="smart"><span><i data-icon="sparkles"></i>Smart</span></label>
       <label><input type="radio" name="engine" value="webllm"><span><i data-icon="zap"></i>Local</span></label>
       <label><input type="radio" name="engine" value="online"><span><i data-icon="globe"></i>Online</span></label>
       <label><input type="radio" name="engine" value="ollama"><span><i data-icon="cpu"></i>Ollama</span></label>
     </div>
 
+    <div id="smartFields">
+      <p class="help">The best choice for almost everything: chat, homework, code, games and reading pictures. Free, no key and no download. It uses large online AI models from OVHcloud, with LLM7 as a backup, and moves to another one if the first is busy. Your messages and attachments are sent to them, so keep passwords and private details out.</p>
+    </div>
     <div id="onlineFields">
       <p class="help">Online providers receive your conversation and attachments. Enter an OpenAI-compatible endpoint. Providers may require their own key, charge fees or limit access.</p>
       <label class="field-label" for="onlineUrl">Service address</label>

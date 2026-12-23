@@ -248,6 +248,7 @@ option{color:#f5f6ff;background:#1b1f29}
 .tabs button[aria-pressed=true]{color:var(--blue);border-color:var(--blue)}
 .pane{animation:reveal .2s both}
 .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#0f1017;border-radius:12px;padding:4px;gap:3px}
+.seg-4{grid-template-columns:repeat(4,minmax(0,1fr))}
 .seg label{position:relative}
 .seg input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;margin:0}
 .seg span{font-size:13px;display:flex;gap:7px;justify-content:center;align-items:center;color:var(--secondary);padding:9px 0;border-radius:9px;transition:background .2s}

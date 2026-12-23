@@ -4,7 +4,7 @@ const VERSION = "xeroyo-v3.1.2";
 const SHELL = [
   "./",
   "app.js",
-  "remember.js","device.js","project.js","calculator.js","clip.js","cpu.js","accounts.js","sync.js","connection.js",
+  "brain.js","remember.js","device.js","project.js","calculator.js","clip.js","cpu.js","accounts.js","sync.js","connection.js",
   "icons/apple-touch-icon.png",
   "icons/aurora.jpg",
   "icons/car.jpg",
