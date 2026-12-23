@@ -5,3 +5,5 @@ import "./media.js";
 import "./picture-edit.js";
 import "./screen.js";
 import "./meeting.js";
+import "./look.js";
+import "./gallery.js";
