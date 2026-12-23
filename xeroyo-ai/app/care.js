@@ -241,9 +241,11 @@ export function firstWords({kind,language,self},{again=false,code=country()}={})
 }
 export const CARE=`Someone may be in danger. Speak like a calm, warm friend who stays with them. Never lecture, judge, joke, play down, promise secrecy or give a diagnosis. Never describe ways to die or to hurt anyone, and don't help with a farewell note. Trust what they say, use their own words, keep it short and simple, no headings. Answer in the language of their last message.`;
 // What the AI adds after the first words.
-export const carePrompt=(found,shown)=>CARE+` This was already shown to them, don't repeat it: """${shown}"""\nContinue in two to four short sentences that answer exactly what they said. `+
+export const carePrompt=found=>CARE+" "+
   (found.kind==="medical"?"Give only the next one to three first-aid steps for this case that emergency services teach everyone, and remind them to do what the person on the phone says.":found.kind==="violence"?"Help them get safe with one or two concrete steps for their situation.":found.kind==="others"?"Slow things down and ask what happened. Don't help with hurting anyone.":"")+
   " End with one gentle question"+(["self","friend"].includes(found.kind)?" that asks if they are, or that person is, safe right now.":".");
+// The first words stand in the conversation as an answer, so that the AI goes on instead of saying them again.
+const NEXT="(Note from the app, not from the person: your message above, with the phone numbers, is on their screen. Add two to four new short sentences to it that answer what they told you. Don't repeat the numbers, the advice or any sentence from it, and don't greet or thank them again. Same language as their message.)";
 // For the messages after it, in the same chat.
 export const recentDanger=chat=>chat?.messages.filter(m=>m.role==="user").slice(-6).some(m=>m.danger);
 hooks.instructions.push(({chat,userMsg})=>!userMsg?.danger&&recentDanger(chat)?"Earlier in this chat a life may have been in danger. "+CARE+" If the danger seems over, talk normally about what they ask, still kindly, without jokes about it.":"");
@@ -269,7 +271,7 @@ export async function careFor(found,{chat,earlier,spoken=false,signal,show,ask})
   signal.addEventListener("abort",stop,{once:true});
   let timer=setTimeout(stop,20000),more="";
   try{
-    for await(const piece of ask([{role:"system",content:carePrompt(found,text)+(spoken?" They are on a voice call and hear you: no markdown.":"")},...talk],{signal:late.signal})){
+    for await(const piece of ask([{role:"system",content:carePrompt(found,text)+(spoken?" They are on a voice call and hear you: no markdown.":"")},...talk,{role:"assistant",content:text},{role:"user",content:NEXT}],{signal:late.signal})){
       if(!more)show("\n\n");
       clearTimeout(timer);more+=piece;show(piece);
     }

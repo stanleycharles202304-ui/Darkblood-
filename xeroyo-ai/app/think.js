@@ -31,7 +31,7 @@ export async function thinkHard(messages,{signal,step,show,say,tools=[],vision=f
   tools=[...tools,{name:"calculate",description:"Exact arithmetic with + - * / %, decimals and brackets.",parameters:{type:"object",properties:{expression:{type:"string"}},required:["expression"]},
     run:async({expression})=>calculate(String(expression||"").slice(0,300))??"Not a sum this can do. Work it out yourself."}];
   const first=step("Thinking it through");
-  const draft=await whole([...messages.slice(0,-1),add("\n\n(This one is hard. Work it out step by step with care, consider more than one way, and test the result against every condition. Then write the complete answer.)")],{...options,tools,avoid:used});
+  const draft=await whole([...messages.slice(0,-1),add("\n\n(This one is hard. Work it out step by step with care, consider more than one way, and test the result against every condition. Then write the complete answer for me: the result first, then only the steps I need to follow it.)")],{...options,tools,avoid:used});
   first("Thought it through");
   const second=step("Checking my answer");
   let notes="";

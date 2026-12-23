@@ -13,6 +13,7 @@ const ULTRA=kilo("nvidia/nemotron-3-ultra-550b-a55b:free",{context:1e6}), SOLAR=
   // Without an account OVHcloud takes two short prompts a minute, so it is only a last resort and gets the last message alone.
   QWEN={url:OVH,model:"Qwen3.8-27B",vision:true,longest:1000,context:32000};
 export const HOSTS="Kilo Gateway";
+// A text of 90,000 tokens took 75 seconds to the first word in a live test, so waiting time grows with length.
 // The best order for each kind of work, from timed tests: quick to answer, good at code, able to see, good at long thinking.
 const ORDER={
   chat:[ULTRA,SOLAR,PARTICLE,LIGHT,AUTO,OMNI,SUPER,FLINT,QWEN],
@@ -23,9 +24,9 @@ const ORDER={
   visionCode:[SUPER,PARTICLE,OMNI]
 };
 
-const FIRST_MS=8000, FIRST_CODE_MS=20000, QUIET_MS=40000, THINK_MS=45000, THINK_CODE_MS=90000, THINK_LONG_MS=150000, ROUNDS=4;
+const FIRST_MS=8000, FIRST_CODE_MS=20000, QUIET_MS=40000, THINK_MS=45000, THINK_CODE_MS=90000, THINK_LONG_MS=110000, ROUNDS=4;
 // A service that is silent for this long gets company: the next one is asked too, and the first to answer wins.
-const COMPANY_MS=2500, COMPANY_CODE_MS=5000;
+const COMPANY_MS=3000, COMPANY_CODE_MS=5000;
 const MORE=40; // Parts of one answer. Each is up to about 65,000 tokens.
 const CONTINUE="Your last message was cut off. Continue from the exact character where it stopped. Do not repeat anything, do not add an introduction and do not reopen a code block that is already open.";
 const stopped=()=>new DOMException("Stopped","AbortError");
@@ -134,13 +135,13 @@ export async function* askSmart(messages,{signal,code=false,fast=false,vision=fa
       if(!problems.includes("message too long"))problems.push("message too long");
       return s.longest;
     });
-    const live=new Set(),calm=(code||vision||think?COMPANY_CODE_MS:COMPANY_MS)+size/40;
+    const live=new Set(),calm=(code||vision||think?COMPANY_CODE_MS:COMPANY_MS)+size/8;
     const add=()=>{
       const service=queue.shift();
       if(!service)return;
       const own=new AbortController(),end=()=>own.abort();
       signal.addEventListener("abort",end,{once:true});
-      const reply=attempt(service,request,rounds<ROUNDS?specs:[],own.signal,patience+size/20,thought),run={service,reply,end,began:Date.now()};
+      const reply=attempt(service,request,rounds<ROUNDS?specs:[],own.signal,patience+Math.min(size,150000),thought),run={service,reply,end,began:Date.now()};
       run.first=reply.next().then(value=>({run,value}),error=>({run,error}));
       live.add(run);
     };
@@ -255,7 +256,7 @@ export async function* askSmart(messages,{signal,code=false,fast=false,vision=fa
 }
 
 // ---------------------------------------------------------------- very long texts
-const WHOLE=180000, PIECE=110000, PIECES=12; // tokens, tokens, parts
+const WHOLE=130000, PIECE=70000, PIECES=16; // tokens, tokens, parts
 // Text that is longer than the models read in one go is read in parts. message.content is replaced by what
 // matters for the request, and the AI is told so. Everything shorter is left as it is.
 export async function condense(message,{ask,signal,step,smart=askSmart}){

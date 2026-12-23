@@ -86,7 +86,7 @@ function connect(frame,{page,test=false,kept=()=>"",started=()=>{},heard}){
 export function testPage(html,ms=1500,{play=false}={}){
   return new Promise(resolve=>{
     const frame=$("previewFrame").cloneNode(false),errors=[];
-    let link,timer,here=false,pressed=false;
+    let link,timer,here=false,pressed=false,asked=false;
     frame.removeAttribute("id");frame.title="Page check";frame.tabIndex=-1;
     // inert keeps the page from taking the keyboard. It stays inside the window because browsers pause
     // animation in frames that are off screen or not displayed.
@@ -105,7 +105,8 @@ export function testPage(html,ms=1500,{play=false}={}){
     // Pressing things takes a few seconds. A page that hangs while it is played is found by finish().
     const next=()=>{
       if(!play||errors.length)return finish();
-      play=false;pressed=true;link.play();timer=setTimeout(finish,6000);
+      // Only a page that still answers is worth playing.
+      play=false;here=false;asked=true;link.ping();timer=setTimeout(done,1500);
     };
     link=connect(frame,{page:String(html),test:play,
       started(){
@@ -113,7 +114,11 @@ export function testPage(html,ms=1500,{play=false}={}){
         link.begun=true;clearTimeout(timer);timer=setTimeout(next,ms);
       },
       heard(data){
-        if(data.here){here=true;if(link.last)done();}
+        if(data.here){
+          here=true;
+          if(link.last)done();
+          else if(asked){asked=false;pressed=true;clearTimeout(timer);link.play();timer=setTimeout(finish,6000);}
+        }
         else if(data.played){if(!link.last){clearTimeout(timer);finish();}}
         // Trying every button also finds links and downloads, which do nothing wrong.
         else if(typeof data.issue==="string"&&errors.length<20&&!(pressed&&/^(?:Links to other pages|The preview is offline)/.test(data.issue)))errors.push(data.issue.slice(0,300));

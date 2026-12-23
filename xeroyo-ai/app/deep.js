@@ -95,7 +95,7 @@ export async function deepResearch(messages,{question,signal,desktop,step,say,sh
   const writing=step("Writing the report");
   const system=messages[0].content+"\n\nWrite a research report that answers the user's question from the sources below, in the language of the user's last message. Structure: a title, a short answer first (two to four sentences), then sections with headings that fit the topic, a table where things are compared, a section on what is uncertain or disputed, and a short conclusion. Put [n] right after every fact that comes from source n, several like [2][5] when they agree. Only use source numbers that are given. Say when a claim rests on one source or on a summary only. Don't add a list of sources, the app shows it. Don't invent anything; if the sources don't answer a part, say so. "+DATA;
   let text="";
-  for await(const piece of askSmart([{role:"system",content:system},...talk.slice(0,-1),{role:"user",content:(talk.at(-1)?.content||question)+"\n\n---\nNotes from comparing the sources:\n"+(notes||"none")+"\n\nSources:\n"+given()}],{signal,think:true,onWriting:()=>say("Writing the report")})){text+=piece;show(piece);}
+  for await(const piece of askSmart([{role:"system",content:system},...talk.slice(0,-1),{role:"user",content:(talk.at(-1)?.content||question)+"\n\n---\nNotes from comparing the sources:\n"+(notes||"none")+"\n\nSources:\n"+given()}],{signal,onWriting:()=>say("Writing the report")})){text+=piece;show(piece);}
   writing("Wrote the report");
   return {pages:pages.length,searches:list.length+extra.length,failed,text};
 }

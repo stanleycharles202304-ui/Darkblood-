@@ -6,6 +6,8 @@ All services are stubbed in the automated checks. Live answers from the real ser
 
 `tests/smart.cjs` drives the app with stubbed services: a new account chats at once; a busy, broken or silent service is replaced within seconds; a dropped answer is continued; the AI searches, reads pages, cites them and shows its steps; private details are not searched; pictures are checked and repainted when something is missing; attached pictures only go to models that can see; generated pages are run and repaired; two open windows keep each other's messages. `tests/reasoning.mjs` checks which messages are answered directly, treated as code or looked up.
 
+`tests/feature-care.cjs` checks more than 100 messages that mean danger to a life and more than 140 harmless ones that sound like it, in six languages, and every wording for every country. `tests/feature-brain.cjs` covers the answer to danger without internet, memory, deep think, deep research, very long texts, code in many parts, and playing generated pages.
+
 ## Voice calls
 
 `tests/call.cjs` uses artificial sound, a stubbed voice and stubbed recognition. It covers a full turn from the real capture path, speaking while the answer is still arriving, interrupting, mute, noise, a denied microphone, lost connections, signing out, Apple's recognizer and four screen sizes.
