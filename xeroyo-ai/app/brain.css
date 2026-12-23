@@ -1,0 +1,15 @@
+/* Memory in Settings, the tag of the next message, and the call buttons when someone is in danger. */
+.memories{padding:4px 8px 6px 16px;max-height:18.75rem;overflow:auto;-webkit-overflow-scrolling:touch}
+.memories>.help{margin:0;padding:10px 0;font-size:.8125rem;color:var(--muted)}
+.memory{display:flex;align-items:center;gap:10px;min-height:44px;font-size:.90625rem}
+.memory+.memory{border-top:1px solid var(--line)}
+.memory span{flex:1;min-width:0;overflow-wrap:anywhere;padding:8px 0}
+.memory .icon-btn{flex:none;width:44px;height:44px}
+.memories>.item{padding:10px 0;min-height:44px;color:var(--bad)}
+.memories>.item:after{display:none}
+.file-chip.way{align-self:flex-start;margin:10px 12px 0;min-height:36px;background:var(--tint);border-color:transparent;color:var(--link)}
+.file-chip.way .icon{color:inherit}
+.care-row{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 4px}
+.care-call{min-height:48px;padding:0 18px;border-radius:var(--r);background:var(--accent);color:var(--on-accent);font-weight:650;text-decoration:none}
+.care-call+.care-call{background:var(--raised);color:var(--ink);border:1px solid var(--line-strong)}
+@media (pointer:coarse){.file-chip.way{min-height:44px}}

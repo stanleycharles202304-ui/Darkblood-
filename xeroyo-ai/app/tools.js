@@ -33,14 +33,14 @@ export async function searchAndRead(query,{signal,desktop,step,source,read=new M
     {n:source(hit),title:hit.title,url:hit.url,snippet:hit.text,...(texts.get(hit.url)?{page:texts.get(hit.url)}:read.get(hit.url)?{page:"given earlier"}:{})})));
 }
 
-export function abilities({signal,desktop,step,source,web=true,picture}){
+export function abilities({signal,desktop,step,source,web=true,picture,hides=()=>false}){
   const list=[],read=new Map();
   if(web)list.push({
     name:"web_search",description:"Search the live web and read the best pages. Use it without being asked whenever the answer depends on news, prices, results, releases, people in office, opening hours or anything that may have changed. Write a short keyword query and include the year when it matters. One or two searches are usually enough: answer as soon as the results settle it.",
     parameters:spec({query:text("Search words only. Never include the user’s private details, or a private person’s name, health, address or accounts")}),
     async run({query}){
       query=String(query||"").trim().slice(0,200);
-      if(!safeQuery(query))return "That query contains private details, so it was not sent. Use general words.";
+      if(!safeQuery(query)||hides(query))return "That query contains private details, so it was not sent. Use general words.";
       return searchAndRead(query,{signal,desktop,step,source,read});
     }
   },{
