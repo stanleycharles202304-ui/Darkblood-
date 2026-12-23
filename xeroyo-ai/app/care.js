@@ -130,7 +130,8 @@ export function danger(value){
   // Words in quotes are talked about, not said.
   const said=text.replace(/["“«][^"”»]{0,200}["”»]/g," … ");
   const funny=FUNNY.test(said),game=GAME.test(said),old=OLD.test(said);
-  for(const kind of ["medical","violence","self","friend","others"])for(const [re,care="",language="en"] of TESTS[kind]){
+  // A long text about other people is usually an article or a story.
+  for(const kind of text.length>900?["self"]:["medical","violence","self","friend","others"])for(const [re,care="",language="en"] of TESTS[kind]){
     const hit=re.exec(said);
     if(!hit)continue;
     const before=said.slice(0,hit.index),must=/real|serious/.test(care);
