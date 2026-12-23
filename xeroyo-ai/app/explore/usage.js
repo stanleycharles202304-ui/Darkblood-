@@ -26,7 +26,7 @@ function draw(){
   const s=store(),days=[];
   for(let i=span-1;i>=0;i--){const d=new Date();d.setHours(12);d.setDate(d.getDate()-i);days.push({date:d,...EMPTY,...s.days[day(d)]});}
   const sum={...EMPTY};for(const r of Object.values(s.days))for(const k in sum)sum[k]+=r[k]||0;
-  const top=Math.max(1,...days.map(d=>d.answers)),step=top<=4?1:top<=10?2:Math.ceil(top/4/5)*5,max=Math.ceil(top/step)*step,label=d=>d.toLocaleDateString([],{day:"numeric",month:"short"});
+  const top=Math.max(1,...days.map(d=>d.answers)),step=top<=4?1:top<=10?2:Math.ceil(top/4/5)*5,max=Math.ceil(top/step)*step,label=d=>kit.date(d,{day:"numeric",month:"short"});
   const tile=(n,t)=>`<div class="x-stat"><strong>${esc(String(n))}</strong><span>${t}</span></div>`;
   const lines=[];for(let v=0;v<=max;v+=step)lines.push(`<i style="bottom:${v/max*100}%"><span>${v}</span></i>`);
   view.body.innerHTML=`<div class="x-stats">${tile(kit.number(sum.messages),"Messages sent")}${tile(kit.number(sum.answers),"Answers")}${tile(kit.number(sum.pictures),"Pictures made")}${tile(kit.number(sum.searches),"Web searches")}${tile(spoken(sum.call),"In voice calls")}</div>
@@ -35,7 +35,7 @@ function draw(){
     <div class="x-axis"><span>${esc(label(days[0].date))}</span><span>Today</span></div>
     <h3 class="section-title">Code</h3><div class="x-stats">${tile(sum.tested,"Programs tested")}${tile(sum.found,"Errors found")}${tile(sum.fixed,"Errors fixed by itself")}</div>
     <details class="x-table"><summary>Show as a table</summary><table><thead><tr><th>Day</th><th>Messages</th><th>Answers</th><th>Pictures</th><th>Searches</th><th>Calls</th></tr></thead><tbody>${[...days].reverse().filter(d=>d.messages||d.answers||d.call).map(d=>`<tr><td>${esc(label(d.date))}</td><td>${d.messages}</td><td>${d.answers}</td><td>${d.pictures}</td><td>${d.searches}</td><td>${spoken(d.call)}</td></tr>`).join("")||'<tr><td colspan="6">Nothing yet.</td></tr>'}</tbody></table></details>
-    <p class="help">Counted since ${esc(new Date(s.since).toLocaleDateString([],{day:"numeric",month:"long",year:"numeric"}))}, only in your own account. Nothing is sent anywhere. Chats from before that day are not included.</p>`;
+    <p class="help">Counted since ${esc(kit.date(new Date(s.since),{day:"numeric",month:"long",year:"numeric"}))}, only in your own account. Nothing is sent anywhere. Chats from before that day are not included.</p>`;
   const tip=view.body.querySelector(".x-tipbox"),bars=view.body.querySelector(".x-bars");
   const show=e=>{const b=e.target.closest("[data-i]");if(!b)return;const d=days[+b.dataset.i];tip.hidden=false;tip.textContent=label(d.date)+": "+d.answers+(d.answers===1?" answer":" answers");const x=b.offsetLeft+b.offsetWidth/2,w=bars.offsetWidth;tip.style.transform=`translateX(${Math.max(0,Math.min(w-tip.offsetWidth,x-tip.offsetWidth/2))}px)`;};
   bars.onpointerover=bars.onclick=show;bars.onpointerleave=()=>{tip.hidden=true;};

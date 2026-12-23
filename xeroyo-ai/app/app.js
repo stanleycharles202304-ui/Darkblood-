@@ -393,7 +393,7 @@ async function saveBlob(blob, name) {
 async function downloadImage(image) {
   const type=/^data:(image\/(jpeg|png|webp));base64,/.exec(image.url);
   if(!type)return toast("Retry this image to save a local copy.");
-  const name = "xeroyo-" + image.prompt.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40).replace(/-$/, "") + "." + (type[2]==="jpeg"?"jpg":type[2]);
+  const name = "xeroyo-" + image.prompt.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").slice(0, 40).replace(/-$/, "") + "." + (type[2]==="jpeg"?"jpg":type[2]);
   const bytes=Uint8Array.from(atob(image.url.split(",")[1]),c=>c.charCodeAt(0));
   await saveBlob(new Blob([bytes],{type:type[1]}),name);
 }

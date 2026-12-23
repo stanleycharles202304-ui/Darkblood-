@@ -13,11 +13,13 @@ export function accounts({get,set,openLogin,notify,hooks,identity,importChats}){
   try{await set(await openOnline(origin(),row,password,hooks));}finally{clearTimeout(slow);}
  }
  // Everyone who uses Xeroyo on this device, each with a private profile and a password of their own.
+ let turn=0;
  async function showPeople(open){
+  const mine=++turn; // the screen can change while the names load
   const box=$("people");box.hidden=true;
   if(!open)return;
   const list=await (cloud()?sharedPeople(origin()):devicePeople()).catch(()=>[]);
-  if(!list.length||$("authTitle").textContent!=="Welcome back")return;
+  if(!list.length||mine!==turn)return;
   box.innerHTML=list.slice(0,12).map(p=>`<button type="button" class="person" aria-pressed="false" data-name="${kit.escape(p.name)}"><span class="initial">${kit.escape(p.name[0].toUpperCase())}</span><span>${kit.escape(p.name)}</span></button>`).join("");
   box.hidden=false;
  }

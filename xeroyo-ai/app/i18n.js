@@ -4,7 +4,7 @@
 // Twelve languages are built in (i18n-table.js). For the others, and for texts the table does not have yet, the AI
 // translates the list in i18n-texts.js once. That list comes from the source code: nothing people type is ever sent.
 import {kit} from "./kit.js";
-import {match,isRtl,englishName,regional,detect} from "./languages.js";
+import {match,known,isRtl,englishName,regional,detect} from "./languages.js";
 import {askSmart} from "./brain.js";
 
 const store={get(k){try{return localStorage.getItem(k);}catch{return null;}},set(k,v){try{v===null?localStorage.removeItem(k):localStorage.setItem(k,v);}catch{}}};
@@ -124,26 +124,33 @@ export async function translateTexts(list,aim,signal){
   return list.map((en,i)=>[en,out[i+1]]).filter(([en,v])=>fits(en,v));
 }
 let filling=null;
-async function fill(target,progress=()=>{}){
+const BUSY="The AI can’t translate right now, so parts of the app stay in English until you open it again.";
+async function fill(target,progress){
   filling?.abort();
   const mine=filling=new AbortController();
   const {keys,texts}=await table(),missing=[...new Set([...keys,...texts])].filter(s=>!words.has(s));
-  if(!missing.length||navigator.onLine===false)return;
+  if(!missing.length)return;
+  if(navigator.onLine===false){if(progress)kit.toast?.(BUSY,5000);return;}
   const batches=[];let size=1e9;
   for(const s of missing){if(size>2600||batches.at(-1).length>=60){batches.push([]);size=0;}batches.at(-1).push(s);size+=s.length;}
-  const total=batches.length;let done=0;progress(0);
+  const total=batches.length;let done=0,misses=0;progress?.(0);
   await Promise.all([0,1,2].map(async()=>{
     while(batches.length&&!mine.signal.aborted){
       const batch=batches.shift();
       for(let round=0;round<2;round++)try{
         const got=await translateTexts(batch,target,mine.signal);
         if(mine.signal.aborted||code!==target)return;
-        if(!got.length)continue;
+        misses=0;
+        if(!got.length)continue; // in the wrong language: once more
         const all=[...words,...got];setWords(all);paint();
         store.set(cacheKey(target),JSON.stringify(Object.fromEntries([...cached(target),...got])));
         break;
-      }catch(e){if(mine.signal.aborted)return;}
-      progress(++done/total);
+      }catch(e){
+        if(mine.signal.aborted)return;
+        // No service answers: asking for thirty more parts would not help.
+        if(!(e instanceof SyntaxError)&&++misses>2){mine.abort();if(progress){progress(1);kit.toast?.(BUSY,5000);}return;}
+      }
+      progress?.(++done/total);
     }
   }));
   if(mine.signal.aborted)return;
@@ -176,7 +183,7 @@ export function setLanguage(next,progress=()=>{}){
   store.set("xeroyo.language",next||null);
   return use(next||deviceLanguage(),progress);
 }
-export const ready=use(chosenLanguage()||deviceLanguage());
+export const ready=use(known(chosenLanguage())?chosenLanguage():deviceLanguage());
 Object.assign(kit,{t,language,locale,onLanguage,
   // The same digits everywhere: most numbers on the screen (times, sizes, scores) are written as 0 to 9.
   number:(n,options)=>new Intl.NumberFormat(locale(),{numberingSystem:"latn",...options}).format(n),
