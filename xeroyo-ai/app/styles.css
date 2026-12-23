@@ -547,7 +547,7 @@ pre code{color:var(--code-text);font-size:.8125rem;line-height:1.7}
 .modal-head .icon-btn{color:var(--muted)}
 .modal-head+.help{margin-top:0;font-size:.875rem;color:var(--secondary)}
 .tabs{gap:4px;margin:0 -8px 12px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
-.tabs button{position:relative;font-weight:540;padding:0 11px;min-height:44px;font-size:.875rem;color:var(--muted);flex:none}
+.tabs button{position:relative;font-weight:540;padding:0 11px;min-height:44px;min-width:44px;font-size:.875rem;color:var(--muted);flex:none}
 .tabs button:hover{color:var(--ink)}
 .tabs button[aria-pressed=true]{color:var(--ink)}
 .tabs button[aria-pressed=true]:after{content:"";position:absolute;left:11px;right:11px;bottom:0;height:2px;border-radius:2px;background:var(--accent)}

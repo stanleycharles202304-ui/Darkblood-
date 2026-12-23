@@ -59,7 +59,7 @@
 /* ---------------------------------------------------------------- menu */
 .menu-back{position:fixed;inset:0;z-index:40}
 .menu{position:fixed;z-index:41;min-width:220px;max-width:min(320px,calc(100vw - 16px));max-height:min(440px,calc(var(--viewport) - 16px));overflow:auto;overscroll-behavior:contain;background:var(--raised);border:1px solid var(--line-strong);border-radius:var(--r-m);box-shadow:var(--shadow);padding:5px;animation:drop .15s var(--ease)}
-.menu button{display:flex;align-items:center;gap:12px;width:100%;min-height:42px;padding:6px 12px;border-radius:var(--r);font-size:.9062rem;text-align:start}
+.menu button{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:6px 12px;border-radius:var(--r);font-size:.9062rem;text-align:start}
 .menu button:is(:hover,:focus-visible){background:var(--hover);outline:0}
 .menu span{flex:1;min-width:0;overflow-wrap:anywhere}
 .menu small{display:block;color:var(--muted);font-size:.7812rem}
@@ -75,7 +75,7 @@
 }
 .toast.with-action{display:flex;align-items:center;gap:14px;padding:6px 8px;padding-inline-start:18px;pointer-events:auto}
 .toast.with-action:not(.show){pointer-events:none}
-.toast button{flex:none;min-height:40px;padding:0 14px;border-radius:var(--r-s);font-weight:680;color:#8f2f16;background:#1a1f2112}
+.toast button{flex:none;min-height:44px;padding:0 14px;border-radius:var(--r-s);font-weight:680;color:inherit;background:#8883}
 .toast button:hover{background:#1a1f2122}
 @media(pointer:coarse){.toast button{min-height:44px}}
 
@@ -84,8 +84,9 @@
 .continue:hover{border-color:var(--line-strong);background:var(--raised)}
 .continue .round{display:grid;place-items:center;flex:none;width:42px;height:42px;border-radius:12px;background:var(--tint);color:var(--accent)}
 .continue .words{flex:1;min-width:0;line-height:1.4}
-.continue :is(small,b,.words>span){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.continue :is(b,.words>span){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .continue small,.continue .words>span{font-size:.8125rem;color:var(--muted)}
+.continue small{display:block}
 .continue b{font-weight:600;font-size:.9375rem}
 .continue>.icon{color:var(--muted)}
 .home:has(.continue:not([hidden])) .cards{margin-top:12px}

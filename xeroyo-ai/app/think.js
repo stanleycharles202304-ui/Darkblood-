@@ -76,8 +76,8 @@ export function choose(next){
 }
 hooks.plus.push({id:"think",icon:WAYS.think[0],title:"Deep think",text:"Takes longer, checks its own answer",run:()=>choose("think")},
   {id:"research",icon:WAYS.research[0],title:"Deep research",text:"Reads many pages, writes a report",run:()=>choose("research")});
-hooks.sending.push(async userMsg=>{
-  if(!way||userMsg.way)return;
+hooks.sending.push(async (userMsg,chat,{aside}={})=>{
+  if(!way||userMsg.way||aside)return; // It belongs to what is being typed, not to a button.
   userMsg.way=way;choose("");
   if(userMsg.way==="research"){userMsg.code=false;delete userMsg.picture;}
   else if(userMsg.picture)delete userMsg.way;

@@ -141,7 +141,7 @@ function jump(h){
   if(h.index>=0)showMessage(h.index,query||words.trim().toLowerCase());
 }
 export function showMessage(index,words=""){
-  while(kit.firstShown()>index)kit.showEarlier();
+  if(kit.firstShown()>index)kit.showEarlier(index-10);
   const el=document.querySelector(`#thread .msg[data-index="${index}"]`);
   if(!el)return;
   const body=el.querySelector(".md,.bubble")||el,walk=document.createTreeWalker(body,NodeFilter.SHOW_TEXT);let target=el;
