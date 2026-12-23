@@ -221,7 +221,7 @@ async function check(name,run){
     await p.setInputFiles('#toolFile',{name:'t.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(saved))});await p.waitForSelector('#ask[open]');assert.match(await p.innerText('#ask'),/Import “Imported”[\s\S]+Be brief/);await p.click('#yes');await p.waitForFunction(()=>document.querySelectorAll('#tools .x-row').length===2);await shot(p,'tools');
     const kept=await p.evaluate(async()=>(await import('./kit.js')).kit.data('mytools').at(-1));assert.deepEqual({...kept,id:0},{id:0,name:'Imported',icon:'star',instructions:'Be brief'});
     await p.setInputFiles('#toolFile',{name:'t.json',mimeType:'application/json',buffer:Buffer.from('{"a":1}')});await p.waitForFunction(()=>/not a file with Xeroyo tools/.test(document.getElementById('toast').textContent));
-    await p.locator('#on-study').click();await shut(p,'tools');await send(p,'quiz me');assert(!calls[2].tools.some(t=>t.function.name==='make_quiz'));assert.doesNotMatch(task(calls[2]),/Quizzes and flashcards from/);assert.match(task(calls[2]),/Imported \(Your own tool\)/);
+    await p.locator('#on-study').click();await shut(p,'tools');await send(p,'quiz me in xeroyo');assert(!calls[2].tools.some(t=>t.function.name==='make_quiz'));assert.doesNotMatch(task(calls[2]),/Quizzes and flashcards from/);assert.match(task(calls[2]),/Imported \(Your own tool\)/);
     await signIn(p);if(size.isMobile)await p.click('#menuBtn');await p.click('#exploreBtn');assert.equal(await p.locator('[data-feature=study]').count(),0);assert.equal(await p.locator('[data-feature^=my-]').count(),2);await shot(p,'explore');await p.context().close();
   })),
   ()=>check('Personalities change the instructions, own ones last, and Settings knows them',()=>both(async size=>{
