@@ -132,7 +132,7 @@ async function fill(target,progress){
   if(!missing.length)return;
   if(navigator.onLine===false){if(progress)kit.toast?.(BUSY,5000);return;}
   const batches=[];let size=1e9;
-  for(const s of missing){if(size>2600||batches.at(-1).length>=60){batches.push([]);size=0;}batches.at(-1).push(s);size+=s.length;}
+  for(const s of missing){if(size>3400||batches.at(-1).length>=80){batches.push([]);size=0;}batches.at(-1).push(s);size+=s.length;}
   const total=batches.length;let done=0,misses=0;progress?.(0);
   await Promise.all([0,1,2].map(async()=>{
     while(batches.length&&!mine.signal.aborted){

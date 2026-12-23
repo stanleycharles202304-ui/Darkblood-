@@ -45,7 +45,7 @@ function says(n){
   return ['{}'];
 }
 const PROPS=/^(?:title|text|label|help|section|placeholder|notice|problem|heading|note|empty|hint|yes|no|button|name|group|detail|question|first)$/;
-const CALLS=/^(?:toast|ask|fail|trouble|step|say|notify|notice|done|t|Error|put|warn|status|tell|confirm|Option|DOMException|append|button|tile|head|choice|chip)$/;
+const CALLS=/^(?:toast|ask|fail|trouble|step|say|notify|notice|done|t|Error|put|warn|status|tell|confirm|Option|DOMException|append|button|tile|head|choice|chip|working)$/;
 const SETS=/^(?:textContent|innerText|placeholder|title|ariaLabel|alt|notice|problem|content)$/;
 function walk(n,file,dead){
   if(!n||typeof n!=='object')return;
@@ -61,13 +61,16 @@ function walk(n,file,dead){
   if((n.type==='CallExpression'||n.type==='NewExpression')){
     const name=n.callee.name||n.callee.property?.name;
     if(/^(?:setAttribute)$/.test(name)&&/^(?:aria-label|title|placeholder)$/.test(n.arguments[0]?.value))take(n.arguments[1]);
-    else if(CALLS.test(name))n.arguments.forEach(a=>take(a));
+    else if(CALLS.test(name))n.arguments.forEach(a=>take(a,name==='t'));
   }else if(n.type==='AssignmentExpression'&&SETS.test(n.left.property?.name||n.left.name||''))take(n.right);
   else if(n.type==='AssignmentExpression'&&/^(?:innerHTML|outerHTML)$/.test(n.left.property?.name||''))take(n.right,true);
   // Lists of choices, such as const TONES={same:"Keep my tone"}.
   else if(n.type==='VariableDeclarator'&&/^[A-Z_]{4,}$/.test(n.id.name)&&/Object|Array/.test(n.init?.type)){
     const each=x=>{if(!x||typeof x!=='object')return;if(Array.isArray(x))return x.forEach(each);if(x.type==='Literal')take(x);else for(const k of ['elements','properties','value'])if(typeof x[k]==='object')each(x[k]);};each(n.init);
   }
+  // The exercises: one per line, name|muscles|level|needs|how.
+  else if(n.type==='TemplateLiteral'&&!n.expressions.length&&/^[^|\n]+(?:\|[^|\n]*){4}\n/.test(n.quasis[0].value.cooked))
+    n.quasis[0].value.cooked.split('\n').forEach(l=>{const v=l.split('|');[v[0],v[4]].forEach(s=>s&&add(s,file));});
   else if(n.type==='Property'&&!dead&&PROPS.test(n.key.name||n.key.value||''))take(n.value);
   else if((n.type==='TemplateLiteral'||n.type==='BinaryExpression'||n.type==='Literal'&&typeof n.value==='string')){
     const all=says(n);
