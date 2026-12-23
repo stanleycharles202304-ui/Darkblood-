@@ -815,7 +815,7 @@ $("menuBtn").onclick=openNav;
 $("scrim").onclick = closeNav;
 const openSettings = () => {
   if(controller)return toast("Finish or stop the response first.");
-  closeNav();fillSettings();$("settings").showModal();
+  closeNav();fillSettings();$("settings").showModal();$("settings").scrollTop=0;
 };
 $("settingsBtn").onclick = openSettings;
 $("dismissSettings").onclick=()=>$("settings").close();
@@ -925,7 +925,7 @@ function ask(title,detail,yes){
 }
 let registering=true, restoring=null;
 function changeScreen(create,backup=null){
-  registering=create;restoring=backup;
+  registering=create;restoring=backup;$("access").scrollTop=0;
   $("authTitle").textContent=backup?"Restore your account":create?"Create your account":"Welcome back";
   $("authIntro").textContent=backup?"Enter the username and password used for this backup.":create?"Your chats are encrypted on this device.":"Sign in to open your chats on this device.";
   $("username").placeholder=create?"Choose a username":"Your username";

@@ -1,5 +1,5 @@
 // Small soft sounds, made here with Web Audio. Off until someone turns them on in Settings.
-import {kit,hooks} from "./kit.js";
+import {hooks} from "./kit.js";
 let audio;
 // notes: [frequency, start, length, loudness]
 function play(notes){
@@ -24,8 +24,9 @@ const SOUNDS={
   callEnd:[[523,0,.26,.06],[392,.13,.45,.05]],
 };
 const calling=()=>document.getElementById("callView")?.open;
-export function sound(name){if(kit.settings.sounds)play(SOUNDS[name]);}
+export function sound(name){if(window.xeroyoLook.get().sounds)play(SOUNDS[name]);}
 hooks.sending.push(async()=>{if(!calling())sound("send");});
-hooks.answered.push(()=>{if(!calling())sound("ready");});
+// Not on an answer to someone in danger.
+hooks.answered.push(reply=>{if(!reply.care&&!calling())sound("ready");});
 const call=document.getElementById("callView");
 new MutationObserver(()=>sound(call.open?"callStart":"callEnd")).observe(call,{attributes:true,attributeFilter:["open"]});

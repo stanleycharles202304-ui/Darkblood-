@@ -679,7 +679,7 @@ math{font-size:1.12em}
   .access{display:block;overflow:auto;overscroll-behavior:contain}
   .showcase{height:clamp(150px,25dvh,250px);padding:calc(var(--top) + 8px) 22px 34px;justify-content:center;align-items:center}
   .showcase:before{inset:0;background:linear-gradient(0deg,#0b0f10a6,#0b0f1066),url(icons/lake.webp) 76% 52%/cover}
-  .showcase .wordmark{flex-direction:column;gap:4px;margin:0;font-size:1.5rem}
+  .showcase .wordmark{flex-direction:column;gap:4px;margin:0;font-size:24px}
   .showcase .logo{width:clamp(64px,10.5dvh,96px)}
   .hero-caption>:not(.wordmark){display:none}
   /* Creating an account needs the room for its fields */
@@ -777,6 +777,8 @@ math{font-size:1.12em}
   .coding .welcome{padding-top:8vh}
   #codeIdeas button{min-height:56px;padding-block:6px}
   .showcase{height:120px}
+  .showcase .wordmark{flex-direction:row;gap:10px}
+  .showcase .logo{width:56px}
 }
 @media(max-height:620px){
   .sidebar{overflow-y:auto;overscroll-behavior:contain}

@@ -147,7 +147,7 @@ async function run(){
   ok('Image response and JPEG download');
   await p.tap('#moreBtn'); await p.tap('#quickClip'); await p.tap('#useRecent');
   await p.waitForSelector('#clipCanvas:visible');
-  await p.setInputFiles('#clipFiles',['fox','car'].map(x=>path.join(app,'icons',x+'.jpg')));
+  await p.setInputFiles('#clipFiles',['fox','car'].map(x=>'tests/pictures/'+x+'.jpg'));
   await p.getByText('2 photos selected').waitFor();
   await p.selectOption('#clipSeconds','3'); await p.selectOption('#clipShape','900x900');
   await p.tap('#clipRender'); await p.waitForSelector('#clipSave:visible',{timeout:13000});

@@ -1,10 +1,11 @@
 // Runs before anything is drawn, so the app opens in the chosen theme without a flash. A plain script on purpose.
-// The look (theme, accent colour, text size) belongs to this device: it is also needed on the sign-in page.
+// The look (theme, accent colour, text size, sounds) belongs to this device: it is also needed on the sign-in page.
 (()=>{
   const root=document.documentElement,light=matchMedia("(prefers-color-scheme: light)"),known={theme:["dark","light","device"],accent:["coral","amber","sage","sky","lilac","rose"],text:["normal","large","huge"]};
   let look={};
   try{look=JSON.parse(localStorage.getItem("xeroyo.look"))||{};}catch{}
   for(const key in known)if(!known[key].includes(look[key]))look[key]=known[key][0];
+  look.sounds=look.sounds===true;
   function show(){
     const day=look.theme==="light"||look.theme==="device"&&light.matches;
     root.dataset.theme=day?"light":"dark";root.dataset.accent=look.accent;root.dataset.text=look.text;
