@@ -8,5 +8,8 @@
     "backgroundColor": "#0f1315",
     "limitsNavigationsToAppBoundDomains": false,
     "allowsLinkPreview": false
+  },
+  "plugins": {
+    "SystemBars": { "style": "DARK" }
   }
 }

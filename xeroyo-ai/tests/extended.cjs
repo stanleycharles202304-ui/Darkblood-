@@ -65,7 +65,7 @@ async function intercept(route) {
     case 'en.wikipedia.org':return reply({query:{pages:wiki?[{index:1,title:'Flight',extract:'An aviation reference',fullurl:'https://en.wikipedia.org/wiki/Flight'}]:[]}});
     case 'image.pollinations.ai':
       if(pausePicture)await new Promise(resolve=>setTimeout(resolve,800));
-      return route.fulfill({headers,contentType:'image/jpeg',path:path.join(app,'icons/fox.jpg')});
+      return route.fulfill({headers,contentType:'image/jpeg',path:'tests/pictures/fox.jpg'});
   }
   errors.push('Unexpected external request '+url.hostname); return route.abort();
 }

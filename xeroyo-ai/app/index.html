@@ -6,6 +6,9 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; frame-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0f1315">
+<meta name="color-scheme" content="dark light">
+<style>html{background:#0f1315}html[data-theme=light]{background:#f5f6f5}</style>
+<script src="theme.js"></script>
 <meta name="description" content="Xeroyo: a free AI assistant that chats, codes, searches the web and makes pictures.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -13,20 +16,22 @@
 <meta name="apple-mobile-web-app-title" content="Xeroyo">
 <title>Xeroyo AI</title>
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" as="image" href="icons/logo-back.webp">
+<link rel="preload" as="image" href="icons/logo-front.webp">
 <link rel="preload" as="font" href="vendor/inter.woff2" type="font/woff2" crossorigin>
-<link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/favicon-32.png?x" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?x">
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="call.css">
+<link rel="stylesheet" href="gallery.css">
 </head>
 <body>
+<div id="splash"><span class="logo intro" aria-hidden="true"><i></i></span><p id="opening" role="status">Opening Xeroyo…</p></div>
 <main id="access" class="access">
   <section class="showcase" aria-label="Xeroyo AI">
-    <div class="wordmark"><img src="icons/icon-192.png" alt="">Xeroyo</div>
-    <div class="hero-caption"><h2><span>Ask it.</span> <span>Build it.</span> <span>Picture it.</span></h2><p>Chat, working code and pictures in one place, on your PC, iPhone and iPad.</p></div>
+    <div class="hero-caption"><div class="wordmark"><span class="logo intro" aria-hidden="true"><i></i></span>Xeroyo</div><h2><span>Ask it.</span> <span>Build it.</span> <span>Picture it.</span></h2><p>Chat, working code and pictures in one place, on your PC, iPhone and iPad.</p></div>
   </section>
   <section class="access-right">
-    <p id="opening" role="status">Opening Xeroyo…</p>
     <form hidden id="authForm" class="auth-form" autocomplete="on" method="post">
       <h1 id="authTitle">Create your account</h1>
       <p id="authIntro">Keep your chats and settings private on this device.</p>
@@ -40,7 +45,7 @@
       <div class="input-wrap"><i data-icon="lock"></i><input id="repeatPassword" type="password" autocomplete="new-password" maxlength="256" placeholder="Enter it again" required></div></div>
       <button type="button" class="text-btn forgot" id="forgot" hidden>Forgot password?</button>
       <label class="remember-choice"><input type="checkbox" id="remember">Stay signed in on this trusted device</label>
-      <p class="notice" id="authNotice">Xeroyo is for people aged 18 and over. Your messages are answered by free online AI services (Kilo Gateway and others), and some of them keep messages to improve their models, so leave out passwords and private details.</p>
+      <p class="auth-note" id="authNotice">Xeroyo is for people aged 18 and over. Your messages are answered by free online AI services (Kilo Gateway and others), and some of them keep messages to improve their models, so leave out passwords and private details.</p>
       <p id="authError" class="error" role="alert"></p>
       <button id="enterBtn" class="btn btn-primary btn-block"><span id="enterLabel">Create account</span><i data-icon="arrow-right"></i></button>
       <div class="auth-toggle"><span id="switchLabel">Already have an account?</span> <button type="button" class="text-btn" id="switchAuth">Sign in</button></div>
@@ -59,12 +64,13 @@
 </main>
 <div class="app" id="app" hidden>
   <aside class="sidebar" id="sidebar">
-    <div class="brand"><div class="wordmark"><img src="icons/icon-192.png" alt="">Xeroyo</div>
+    <div class="brand"><div class="wordmark"><span class="logo" aria-hidden="true"></span>Xeroyo</div>
       <button class="icon-btn" id="closeNav" aria-label="Close sidebar"><i data-icon="panel-left"></i></button>
     </div>
     <button class="btn btn-block" id="newChatBtn"><i data-icon="square-pen"></i>New chat<span class="grow"></span><kbd>Ctrl I</kbd></button>
     <label class="filter"><i data-icon="search"></i><input id="filter" type="search" placeholder="Search chats" aria-label="Search chats"><kbd>Ctrl K</kbd></label>
     <button class="btn btn-ghost btn-block" id="exploreBtn"><i data-icon="sparkles"></i>Explore</button>
+    <button class="btn btn-ghost btn-block" id="picturesBtn"><i data-icon="images"></i>Pictures</button>
     <button class="btn btn-ghost btn-block" id="clipsBtn"><i data-icon="video"></i>Make a clip</button>
     <div class="side-label">Recent</div>
     <nav class="chat-list" id="chatList" aria-label="Chats"></nav>
@@ -79,7 +85,7 @@
   <section class="main">
     <header class="topbar">
       <button class="icon-btn" id="menuBtn" aria-label="Open chats"><i data-icon="panel-left"></i></button>
-      <div class="model-pill" id="modelPill"><span class="mobile-logo"><img src="icons/icon-192.png" alt=""></span><span id="modelName">Xeroyo</span></div>
+      <div class="model-pill" id="modelPill"><span class="mobile-logo"><span class="logo" aria-hidden="true"></span></span><span id="modelName">Xeroyo</span></div>
       <div class="grow"></div>
       <button class="icon-btn" id="topNew" title="New chat" aria-label="New chat"><i data-icon="square-pen"></i></button>
       <button class="icon-btn" id="quickAccount" title="Your account" aria-label="Your account"><span class="initial"></span></button>
@@ -150,6 +156,8 @@
       <h2><i data-icon="settings"></i>Settings</h2>
       <button class="icon-btn" type="button" aria-label="Close" id="dismissSettings"><i data-icon="x"></i></button>
     </div>
+    <h3 class="section-title">Look and sound</h3>
+    <div class="group" id="lookGroup"></div>
     <h3 class="section-title">Answers</h3>
     <div class="group">
       <div class="row"><label for="style">Answer length<small>How much Xeroyo writes back.</small></label>
@@ -301,7 +309,7 @@
   <label for="backupPass" class="field-label">Backup password</label><input id="backupPass" type="password" required autocomplete="off" minlength="12" placeholder="At least 12 characters"><button class="btn btn-primary" id="keyOk">Continue</button></form></dialog>
 <dialog class="modal" id="ask"><form method="dialog" class="modal-body"><h2 id="question"></h2><p class="help" id="detail"></p><div class="modal-actions"><div class="grow"></div><button class="btn" value="no" autofocus>Cancel</button><button class="btn btn-primary" id="yes" value="yes">Continue</button></div></form></dialog>
 <div class="toast" id="toast" role="status"></div>
-<dialog class="call" id="callView" aria-labelledby="callState">
+<dialog class="call dark" id="callView" aria-labelledby="callState">
   <div class="call-top"><span>Voice call</span><time id="callTime"></time></div>
   <div class="call-stage">
     <button type="button" class="call-light" id="callLight" aria-label="Interrupt"><canvas id="callOrb"></canvas></button>

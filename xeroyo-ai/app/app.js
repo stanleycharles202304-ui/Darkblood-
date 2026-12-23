@@ -7,8 +7,6 @@ import {ticket,forget,readToken} from "./remember.js";
 import {origin,api} from "./sync.js";
 import {resumeDevice,profileCount,signIn,backupName} from "./profile.js";
 import ICONS from "./vendor/icons.js";
-import hljs from "./vendor/highlight.js";
-import "./vendor/katex.js"; // sets globalThis.katex
 import {publicURL,planSearch,isCoding,isCodingFollowUp} from "./research.js";
 import {askSmart} from "./brain.js";
 import {abilities} from "./tools.js";
@@ -20,6 +18,7 @@ import {calls} from "./call.js";
 import {kit,hooks} from "./kit.js";
 import {openExplore,openPlus,runFeature} from "./explore.js";
 import "./features.js";
+import {openPicture} from "./gallery.js";
 // Xeroyo — a free AI assistant for Windows, iPhone and iPad.
 import DOMPurify from "./vendor/purify.es.js";
 import { Marked } from "./vendor/marked.esm.js";
@@ -98,9 +97,29 @@ Object.assign(settings,{noticeSeen:false,style:"balanced",webSearch:true,imageSi
 const CHOICES=Object.assign(kit.choices,{style:Object.keys(STYLES),imageSize:["1024x1024","768x1344","1344x768"]});
 
 // ---------------------------------------------------------------- markdown
+// Code colours and the formula writer are big, so each loads when the first code or formula appears.
+let hljs=null;
+const parts={};
+function need(name){
+  parts[name]||=import("./vendor/"+name+".js").then(m=>{
+    if(name==="highlight")hljs=m.default;
+    drawn.clear();dress();
+  }).catch(()=>{delete parts[name];});
+}
+const canColour=(text,language)=>text.length<30000&&/^[a-z0-9+#-]+$/.test(language);
+function colour(text,language){
+  if(hljs.getLanguage(language))try{return hljs.highlight(text,{language,ignoreIllegals:true}).value;}catch{}
+  return escapeHtml(text);
+}
+// Finishes what was shown before its part had loaded.
+function dress(){
+  if(hljs)document.querySelectorAll("code[data-code]").forEach(el=>{el.innerHTML=DOMPurify.sanitize(colour(el.textContent,el.dataset.code));delete el.dataset.code;});
+  if(globalThis.katex)document.querySelectorAll("[data-tex]").forEach(el=>{el.outerHTML=DOMPurify.sanitize(formula(el.textContent,el.dataset.tex==="1"));});
+}
 const marked = new Marked({ gfm: true, breaks: true });
 // Formulas: $$..$$, \\[..\\], \\(..\\) and $..$, but not prices such as $5 and $10.
 const formula=(tex,display)=>{
+  if(!globalThis.katex){need("katex");return `<span data-tex="${display?1:0}">${escapeHtml(tex)}</span>`;}
   try{return globalThis.katex.renderToString(tex,{displayMode:display,output:"mathml",throwOnError:true,trust:false,maxExpand:200,maxSize:20}).replace(/<annotation[\s\S]*?<\/annotation>/g,"");}
   catch{return "<code>"+escapeHtml(tex)+"</code>";}
 };
@@ -122,14 +141,14 @@ marked.use({
     image({text}) {return escapeHtml(text||"Image");},
     code({ text, lang }) {
       const language = (lang || "").trim().split(/\s+/)[0].toLowerCase().slice(0,28);
-      let highlighted=escapeHtml(text);
-      if(text.length<30000 && /^[a-z0-9+#-]+$/.test(language) && hljs.getLanguage(language)){
-        try{highlighted=hljs.highlight(text,{language,ignoreIllegals:true}).value;}catch{}
+      let highlighted=escapeHtml(text),plain="";
+      if(canColour(text,language)){
+        if(hljs)highlighted=colour(text,language);else{plain=` data-code="${language}"`;need("highlight");}
       }
       return `<div class="code-block"><div class="code-head"><span class="lang">${escapeHtml(language || "code")}</span><span class="grow"></span>` +
         (isPage(language,text) ? `<button class="preview-btn" data-act="preview">${hasScript(text)?icon("play")+"Run":icon("eye")+"Preview"}</button>` : "") +
         `<button title="Download code" aria-label="Download code" data-act="download">${icon("download")}<span>Save</span></button>` +
-        `<button data-act="copy">${icon("copy")}<span>Copy</span></button></div><pre><code>${highlighted}</code></pre></div>`;
+        `<button data-act="copy">${icon("copy")}<span>Copy</span></button></div><pre><code${plain}>${highlighted}</code></pre></div>`;
     },
   },
 });
@@ -150,6 +169,13 @@ function renderMarkdown(text) {
   if (thinking.trim()) html += `<details class="think"><summary>Thinking</summary>${escapeHtml(thinking.trim())}</details>`;
   html += marked.parse(body);
   return DOMPurify.sanitize(html, { ADD_ATTR: ["target"], FORBID_TAGS: ["style", "form", "input","img","video","audio","iframe"], FORBID_ATTR:["style","id","name"] });
+}
+// Finished messages are kept as drawn, because the chat is redrawn after every message.
+const drawn=new Map();
+function drawnMarkdown(text){
+  let html=drawn.get(text);
+  if(html===undefined){html=renderMarkdown(text);drawn.set(text,html);if(drawn.size>600)drawn.delete(drawn.keys().next().value);}
+  return html;
 }
 const plainText = (md) => md.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").replace(/```[\s\S]*?```/g, " (code) ").replace(/^[\s|:-]+$/gm, "").replace(/^\s*(?:#{1,6}|[-*+>])\s+/gm, "").replace(/[*_`]/g, "").replace(/\s*\|\s*/g, " ").trim();
 
@@ -234,7 +260,7 @@ function messageEl(m, index) {
       const item=document.createElement("span");item.className="file-chip";item.innerHTML=icon("file-code")+escapeHtml(String(m.file.name));el.querySelector(".body").prepend(item);
     }
   } else {
-    el.innerHTML = `<img class="avatar" src="icons/icon-192.png" alt=""><div class="body"><div class="name">Xeroyo</div><div class="md" dir="auto"></div>
+    el.innerHTML = `<span class="avatar logo" aria-hidden="true"></span><div class="body"><div class="name">Xeroyo</div><div class="md" dir="auto"></div>
       <div class="msg-actions">
         <button class="icon-btn" data-act="copy-msg" title="Copy">${icon("copy")}</button>
         <button class="icon-btn" data-act="speak" title="Read aloud">${icon("volume-2")}</button>
@@ -242,10 +268,10 @@ function messageEl(m, index) {
       </div></div>`;
     if(m.calculated)el.querySelector(".name").textContent="Xeroyo · Calculator";
     if (m.image) {
-      el.querySelector(".md").innerHTML = pictureHtml(m.image)+(m.content?renderMarkdown(m.content):"");
+      el.querySelector(".md").innerHTML = pictureHtml(m.image)+(m.content?drawnMarkdown(m.content):"");
       el.querySelector('[data-act="copy-msg"]').outerHTML = `<button class="icon-btn" data-act="download-img" title="Download picture">${icon("download")}</button>`;
       el.querySelector('[data-act="speak"]').remove();
-    } else el.querySelector(".md").innerHTML = m.content ? renderMarkdown(m.content) : `<span class="typing"><i></i><i></i><i></i></span>`;
+    } else el.querySelector(".md").innerHTML = m.content ? drawnMarkdown(m.content) : `<span class="typing"><i></i><i></i><i></i></span>`;
   }
   if(m.role==="assistant"){
     projectAction(el,m);
@@ -284,7 +310,11 @@ function showSources(md,sources){
   }
   if(row.children.length)md.after(row);
 }
+// Set while older messages are still being added. filling.all() adds them now, for example to jump to one.
+let filling=null;
+const idle=run=>globalThis.requestIdleCallback?requestIdleCallback(run,{timeout:300}):setTimeout(run,30);
 function renderThread() {
+  filling=null;
   const c = current();
   const thread = $("thread");
   thread.innerHTML = "";
@@ -296,7 +326,17 @@ function renderThread() {
   if($("composeWrap").parentElement!==dock)dock.append($("composeWrap"));
   if(empty)$("scroll").scrollTop=0;
   if (empty) return;
-  c.messages.forEach((m, i) => thread.appendChild(messageEl(m, i)));
+  // The end of a long chat shows at once. The rest is added above it while the device is idle.
+  let first=Math.max(0,c.messages.length-24);
+  for(let i=first;i<c.messages.length;i++)thread.append(messageEl(c.messages[i],i));
+  const s=$("scroll"),more=count=>{
+    const box=document.createDocumentFragment(),from=Math.max(0,first-count),below=s.scrollHeight-s.scrollTop;
+    for(let i=from;i<first;i++)box.append(messageEl(c.messages[i],i));
+    thread.prepend(box);first=from;s.scrollTop=s.scrollHeight-below;
+  };
+  const turn=filling={all(){if(filling===turn&&first)more(first);}};
+  const later=()=>{if(filling===turn&&first){more(10);idle(later);}};
+  if(first)idle(later);
   if(!controller&&c.messages.at(-1).role==="user"){
     // The app was closed before the answer was finished.
     const b=document.createElement("button");
@@ -464,13 +504,6 @@ async function downloadImage(image) {
   const bytes=Uint8Array.from(atob(image.url.split(",")[1]),c=>c.charCodeAt(0));
   await saveBlob(new Blob([bytes],{type:"image/jpeg"}),name);
 }
-function lightbox(src) {
-  const d = document.createElement("div");
-  d.className = "lightbox";
-  d.innerHTML = `<img src="${escapeHtml(src)}" alt="" referrerpolicy="no-referrer">`;
-  d.onclick = () => d.remove();
-  document.body.appendChild(d);
-}
 
 let controller = null;
 function setBusy(b) {
@@ -526,12 +559,12 @@ async function respond(chat) {
   renderThread();
   const row=$("thread").lastElementChild,md=row.querySelector(".md"),work=startWork(md);
   md.replaceChildren();
-  let frame=0,draft=null;
+  let frame=0,draft=null,painting=""; // painting: the empty frame while a picture is made
   // Replace only the parts that changed, so buttons and scrolled code in finished parts stay usable.
   const draw=()=>{
     frame=0;
     const s=$("scroll"),near=s.scrollHeight-s.scrollTop-s.clientHeight<160,next=document.createElement("template");
-    next.innerHTML=(draft?pictureHtml(draft):"")+renderMarkdown(reply.content);
+    next.innerHTML=(draft?pictureHtml(draft):painting)+renderMarkdown(reply.content);
     const parts=[...next.content.childNodes],count=parts.length;
     parts.forEach((node,i)=>{
       const old=md.childNodes[i];
@@ -544,8 +577,10 @@ async function respond(chat) {
   const step=text=>{const done=work.step(text);scrollToBottom();return done;};
   const picture=async(request,prompt)=>{
     const last=earlier.findLast(m=>m.image)?.image,previous=last?.plan||last?.prompt;
+    const [w,h]=settings.imageSize.split("x");
+    painting=`<div class="gen"><div class="gen-frame painting" style="--ratio:${w}/${h}" role="img" aria-label="Painting the picture"><span class="logo think"></span></div></div>`;draw();scrollToBottom(true);
     const result=await makePicture(request,{prompt,previous,size:settings.imageSize,signal,step,onDraft:image=>{draft=image;draw();scrollToBottom(true);}});
-    signal.throwIfAborted();reply.image=result.image;
+    signal.throwIfAborted();reply.image=result.image;painting="";
     return result.missing;
   };
   // Runs a page the AI wrote in the isolated preview, and has the AI repair it if that shows errors.
@@ -752,6 +787,7 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
 // ---------------------------------------------------------------- wiring
 function autoGrow() {
   const t = $("input");
+  if(globalThis.CSS?.supports("field-sizing","content"))return; // The box grows by itself.
   t.style.height = "auto";
   t.style.height = Math.min(t.scrollHeight, 220) + "px";
 }
@@ -817,7 +853,7 @@ $("shortcuts").addEventListener("click", (e) => {
 
 $("thread").addEventListener("click", async (e) => {
   const zoom = e.target.closest("img[data-act=zoom], .msg-images img");
-  if (zoom) return lightbox(zoom.src);
+  if (zoom) return openPicture(zoom.src);
   const btn = e.target.closest("button[data-act]");
   if (!btn) return;
   const act = btn.dataset.act;
@@ -1119,7 +1155,7 @@ $("remember").defaultChecked=!!(DESKTOP || NATIVE || STANDALONE);
 document.addEventListener("keydown",e=>{
   if(!profile || document.querySelector("dialog[open]"))return;
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="i"){e.preventDefault();$("newChatBtn").click();}
-  if(e.key==="Escape"){menu(false);closeNav();closePreview();document.querySelector(".lightbox")?.remove();}
+  if(e.key==="Escape"){menu(false);closeNav();closePreview();}
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();openNav();$("filter").focus();}
 });
 if(window.visualViewport){
@@ -1141,7 +1177,7 @@ if(window.visualViewport){
 clips({show(){menu(false);closeNav();},save:saveBlob,latest:()=>chats.flatMap(c=>[...c.messages].reverse().flatMap(m=>m.image?[m.image.url]:m.images||[])).slice(0,6)});
 
 // ---------------------------------------------------------------- features
-Object.assign(kit,{state:()=>profile?.state||{},chats:()=>chats,current,busy:()=>!!controller,persist,renderAll,renderChatList,newChat,send,fillPrompt,saveBlob,renderMarkdown,plainText,speak,closeNav,ask,toast,uid,
+Object.assign(kit,{wholeThread:()=>filling?.all(),state:()=>profile?.state||{},chats:()=>chats,current,busy:()=>!!controller,persist,renderAll,renderChatList,newChat,send,fillPrompt,saveBlob,renderMarkdown,plainText,speak,closeNav,ask,toast,uid,
   desktop:DESKTOP,native:NATIVE,ios:IS_IOS,shared:()=>!!profile?.shared,
   openChat(id){if(controller||!chats.some(c=>c.id===id))return;clearDraft();currentId=id;saveChats();renderAll();closeNav();},
   removeChat:deleteChat,openPreview:html=>{previewHtml=html;livePreview.open(html);}});
