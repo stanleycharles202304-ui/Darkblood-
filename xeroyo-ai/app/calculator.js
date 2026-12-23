@@ -22,8 +22,8 @@ function format([n,d]){
 export function calculate(raw){
   if(typeof raw!=="string"||raw.length>220)return null;
   const source=raw.toLowerCase().trim()
-    .replace(/^(?:what(?: is|['’]s)|calculate|compute|solve|how much is|cu[aá]nto es|calcula)\s+/,"")
-    .replace(/\s*[?=]$/,"").trim()
+    .replace(/^(?:what(?: is|['’]?s)|calculate|compute|solve|how much is|cu[aá]nto es|calcula)\s+/,"")
+    .replace(/[\s?=]+$/,"").trim()
     .replace(/\b(?:plus|más)\b/g,"+").replace(/\b(?:minus|menos)\b/g,"-")
     .replace(/\b(?:times|por)\b|×/g,"*").replace(/\b(?:divided by|entre)\b|÷/g,"/").replace(/−/g,"-")
     .replace(/(\d)\s*[xX]\s*(?=\d)/g,"$1*")
@@ -31,6 +31,8 @@ export function calculate(raw){
   if(!/^[\d.\s+*/%()-]+$/.test(source)||!/[+*/%-]/.test(source)||!/[0-9]/.test(source))return null;
   // Avoid treating dates, ambiguous percentage changes or phone numbers as calculations.
   if(/^\d{1,4}[/-]\d{1,2}[/-]\d{1,4}$/.test(source)||/^\+?\d{1,4}-\d{2,4}-\d{3,5}$/.test(source)||/[+-]\s*\d+(?:\.\d+)?%/.test(source))return null;
+  // A rating, an idiom, a plain percentage or a local phone number is conversation.
+  if(/^(?:24\/7|50\/50|10\/10|9\/11|7\/11)$/.test(source)||/^[\d.\s]+%$/.test(source)||/(?:^|[^\d])\d{3}-\d{4}$/.test(source))return null;
   const parts=source.match(/\d+(?:\.\d+)?|\.\d+|[^\s]/g)||[];
   let pos=0,ops=0;
   function atom(){
