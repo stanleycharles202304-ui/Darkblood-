@@ -3,7 +3,7 @@
 (()=>{
   const root=document.documentElement,light=matchMedia("(prefers-color-scheme: light)"),known={theme:["dark","light","device"],accent:["coral","amber","sage","sky","lilac","rose"],text:["normal","large","huge"]};
   let look={};
-  try{look=JSON.parse(localStorage.getItem("xeroyo.look"))||{};}catch{}
+  try{const kept=JSON.parse(localStorage.getItem("xeroyo.look"));if(kept&&typeof kept==="object")look={theme:kept.theme,accent:kept.accent,text:kept.text,sounds:kept.sounds};}catch{}
   for(const key in known)if(!known[key].includes(look[key]))look[key]=known[key][0];
   look.sounds=look.sounds===true;
   function show(){
@@ -15,5 +15,13 @@
   }
   if(window.Capacitor)root.dataset.native="";
   light.addEventListener?.("change",show);show();
+  // When a part of the app does not arrive, the loading screen says so instead of waiting for ever.
+  setTimeout(()=>{
+    const text=document.getElementById("opening");
+    if(!text||text.hidden||document.getElementById("retry"))return;
+    text.textContent="This takes longer than usual.";
+    const button=document.createElement("button");button.id="retry";button.className="btn";button.textContent="Try again";button.onclick=()=>location.reload();
+    text.after(button);
+  },15000);
   window.xeroyoLook={get:()=>({...look}),set(next){Object.assign(look,next);show();try{localStorage.setItem("xeroyo.look",JSON.stringify(look));}catch{}}};
 })();

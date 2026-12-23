@@ -146,7 +146,7 @@ export function previewPane(){
     return frame;
   }
   function start(){
-    const frame=renew();let first=true;
+    const at=document.activeElement,frame=renew();let first=true;
     timer=setTimeout(()=>say("The preview could not start. Check your connection, then press Reload."),8000);
     frame.addEventListener("load",()=>{
       if(!link?.active())return;
@@ -155,7 +155,8 @@ export function previewPane(){
     link=connect(frame,{page:html,kept:()=>kept,
       started(){
         clearTimeout(timer);
-        if(first)frame.focus({preventScroll:true});
+        // Not when someone went on typing or pressed something else meanwhile
+        if(first&&[at,document.body,null].includes(document.activeElement))frame.focus({preventScroll:true});
         first=false;
       },
       heard(data){

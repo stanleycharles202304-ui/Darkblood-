@@ -168,11 +168,64 @@ async function check(name,run){
     await send(p,'make a page');await p.click('.preview-btn');
     const wide=()=>p.evaluate(()=>[document.querySelector('.main').clientWidth,document.getElementById('preview').clientWidth,document.getElementById('sidebar').checkVisibility({visibilityProperty:true})]);
     const [chat,side,bar]=await wide();assert.ok(chat>=600&&side>=600&&!bar,'chat '+chat+' preview '+side);
-    await p.focus('.preview-grip');await p.keyboard.press('ArrowRight');assert.ok((await wide())[0]>chat+20);
+    await p.focus('.preview-grip');await p.keyboard.press('ArrowRight');{const now=await wide();assert.ok(now[0]>chat+20,'chat '+chat+' -> '+now+', focus on '+await p.evaluate(()=>document.activeElement.className||document.activeElement.id));}
     const box=await p.locator('.preview-grip').boundingBox();await p.mouse.move(box.x+6,300);await p.mouse.down();await p.mouse.move(box.x-150,300,{steps:4});await p.mouse.up();
     assert.ok((await wide())[1]>side+60);
     await p.click('#menuBtn');assert.ok((await wide())[2]);await p.click('#scrim',{position:{x:900,y:400}});
     await p.click('#previewClose');assert.ok((await wide())[2]);
+    // A page that starts slowly does not take the keyboard from someone who is typing.
+    await p.evaluate(()=>{document.querySelector('.preview-btn').click();document.getElementById('input').focus();});await p.keyboard.type('still typing',{delay:60});
+    await p.waitForTimeout(700);assert.equal(await p.inputValue('#input'),'still typing');
+    await p.context().close();
+  });
+  await check('odd things kept on the device, and a part that does not arrive, never lock the app',async()=>{
+    for(const kept of ['"text"','[1,2]','{"theme":"__proto__","accent":7,"text":null,"sounds":"yes"}','{broken']){
+      const context=await browser.newContext(),p=await context.newPage();p.on('pageerror',e=>errors.push(e.message));
+      await p.addInitScript(v=>localStorage.setItem('xeroyo.look',v),kept);await p.goto(site);await p.waitForSelector('#authForm:visible');
+      assert.deepEqual(await p.evaluate(()=>[{...document.documentElement.dataset},window.xeroyoLook.get()]),[{theme:'dark',accent:'coral',text:'normal'},{theme:'dark',accent:'coral',text:'normal',sounds:false}]);
+      await context.close();
+    }
+    const context=await browser.newContext(),p=await context.newPage();await p.clock.install();let cut=true;
+    await p.route('**/brain.js*',r=>cut?r.abort():r.continue());await p.goto(site);await p.waitForSelector('#splash .logo');
+    await p.clock.fastForward(16000);await p.waitForSelector('#retry');cut=false;await p.click('#retry');await p.waitForSelector('#authForm:visible');
+    assert.equal(await p.locator('#retry').count(),0);await context.close();
+  });
+  await check('code and formulas stay readable when their parts do not load, and get their look the next time',async()=>{
+    const {p}=await open(()=>sse(ANSWER),{serviceWorkers:'block'});let cut=true;await p.route(/vendor\/(highlight|katex)\.js/,r=>cut?r.abort():r.continue());
+    await send(p,'show me');await p.waitForTimeout(300);
+    assert.match(await p.innerText('.assistant .md'),/E = mc\^2[\s\S]*const a = 1; \/\/ note/);
+    cut=false;await p.reload();await p.waitForSelector('#authForm:visible');await p.context().close();
+  });
+  await check('pictures with odd texts are safe, a draft stays when making another, 200 pictures open fast',async()=>{
+    const {p}=await open((m,b)=>sse(/Look at the picture/.test(JSON.stringify(b.messages))?'OK':'a fox'),{other:async()=>picture()});
+    const src='data:image/jpeg;base64,'+fs.readFileSync('tests/pictures/fox.jpg').toString('base64');
+    await p.evaluate(async src=>{const {kit}=await import('./kit.js');kit.settings.noticeSeen=true;
+      kit.current().messages.push({role:'user',content:'<img src=x onerror=window.bad=1>',time:1,images:[src,'javascript:alert(1)','https://example.com/x.png']},{role:'assistant',content:'',time:2,image:{url:src,prompt:''}},{role:'assistant',content:'',time:2,image:{url:src,prompt:'"><script>window.bad=1</script>'}});},src);
+    await p.click('#picturesBtn');await p.waitForSelector('.shot img.in');assert.equal(await p.locator('.shot').count(),3);
+    await p.locator('.shot').nth(1).click();await p.waitForSelector('.lightbox[open]');assert.equal(await p.innerText('#bigCount'),'2 of 3');
+    await p.keyboard.press('Escape');await p.waitForFunction(()=>!document.querySelector('.lightbox[open]'));assert.equal(await p.locator('#gallery[open]').count(),1);
+    await p.keyboard.press('Escape');assert.equal(await p.evaluate(()=>window.bad),undefined);
+    await p.fill('#input','My draft');await p.click('#picturesBtn');await p.locator('.shot').first().click();await p.click('[data-big=again]');
+    await p.waitForFunction(()=>document.getElementById('stopBtn').hidden&&document.querySelector('.gen img'));assert.equal(await p.inputValue('#input'),'My draft');
+    const took=await p.evaluate(async src=>{const {kit}=await import('./kit.js');for(let i=0;i<200;i++)kit.current().messages.push({role:'user',content:'Photo '+i,time:1,images:[src]});const t=performance.now();document.getElementById('picturesBtn').click();await new Promise(r=>requestAnimationFrame(()=>setTimeout(r)));return performance.now()-t;},src);
+    assert.ok(took<1500,'gallery took '+Math.round(took));
+    await p.locator('.shot').first().click();for(let i=0;i<5;i++)await p.keyboard.press('ArrowRight');assert.ok(await p.evaluate(()=>[...document.querySelectorAll('.big-cell img')].filter(i=>i.src).length)<=3);
+    await p.context().close();
+  });
+  await check('the message box and its buttons stay on the screen, on every size, also with attachments',async()=>{
+    for(const viewport of [{width:320,height:568},{width:393,height:852},{width:852,height:393},{width:820,height:1180},{width:900,height:560}]){
+      const {p}=await open(()=>sse('ok'),{viewport,isMobile:viewport.width!==900,hasTouch:true});
+      const seen=async what=>{const r=await p.evaluate(()=>['input','sendBtn','attachBtn'].map(i=>{const b=document.getElementById(i).getBoundingClientRect();return b.top>=0&&b.bottom<=innerHeight+1&&b.left>=0&&b.right<=innerWidth;}));assert.deepEqual(r,[true,true,true],what+' '+viewport.width+'x'+viewport.height);};
+      await seen('empty');await p.setInputFiles('#fileInput',['tests/pictures/car.jpg','tests/pictures/fox.jpg','tests/files/report.pdf','tests/files/sales.xlsx']);
+      await p.waitForFunction(()=>document.querySelectorAll('#attachments>*').length===4&&!document.querySelector('#attachments .spinner'));await seen('attached');
+      await p.click('#attachBtn');const m=await p.locator('#plusMenu').boundingBox();assert.ok(m.y>=0&&m.y+m.height<=viewport.height+1,'+ menu '+JSON.stringify(m));
+      await p.context().close();
+    }
+  });
+  await check('one privacy text; dialogs opened many times leave nothing behind',async()=>{
+    const {p}=await open(()=>sse('ok'));assert.equal(await p.locator('#settings .privacy .help').count(),1);
+    const round=()=>p.evaluate(async()=>{for(const id of ['settingsBtn','accountBtn','picturesBtn','exploreBtn']){document.getElementById(id).click();await new Promise(r=>setTimeout(r));const d=document.querySelector('dialog[open]');if(!d)throw Error(id+' did not open');d.close();}return document.querySelectorAll('*').length;});
+    await round();const first=await round();for(let i=0;i<25;i++)await round();assert.ok(await round()<=first+5,'more and more elements');
     await p.context().close();
   });
   await check('no page errors',async()=>assert.deepEqual(errors.filter(e=>!/sandboxed/.test(e)),[]));

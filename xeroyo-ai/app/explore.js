@@ -40,5 +40,11 @@ export function openPlus(anchor){
   const close=e=>{if(e?.type==="keydown"&&e.key!=="Escape")return;if(e?.type==="pointerdown"&&(menu.contains(e.target)||anchor.contains(e.target)))return;menu.remove();removeEventListener("pointerdown",close,true);removeEventListener("keydown",close,true);};
   addEventListener("pointerdown",close,true);addEventListener("keydown",close,true);
   menu.onclick=e=>{const id=e.target.closest("[data-plus]")?.dataset.plus;if(!id)return;close();hooks.plus.find(p=>p.id===id).run();};
+  // Never taller than the room beside the message box, and on the side with the most room when it is tight
+  const box=menu.parentElement.closest(".composer").getBoundingClientRect(),here=menu.getBoundingClientRect(),up=here.top<box.top,above=box.top-18,below=innerHeight-box.bottom-18;
+  if((up?above:below)<menu.offsetHeight){
+    if(above>below)Object.assign(menu.style,{top:"auto",bottom:"calc(100% + 10px)",transformOrigin:"20px 100%"});
+    menu.style.maxHeight=Math.min(560,above>below?above:up?above:below)+"px";
+  }
   menu.querySelector("button")?.focus();
 }

@@ -107,6 +107,7 @@ kbd{font:500 .6875rem/1.4 Inter,sans-serif;color:var(--muted)}
 #splash.gone{opacity:0;pointer-events:none}
 #splash.gone .logo{transform:scale(1.06);transition:transform .4s var(--ease)}
 #opening{position:absolute;inset:auto 0 calc(12vh + var(--bottom));text-align:center;color:var(--muted);font-size:.875rem;animation:reveal .5s .9s both}
+#retry{position:absolute;bottom:calc(12vh - 60px + var(--bottom))}
 [data-native] #splash .logo:before,[data-native] #splash .logo:after{animation:none}
 .skeleton{position:relative;overflow:hidden;background:var(--raised);border-radius:var(--r)}
 .skeleton:after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 20%,var(--hover) 50%,transparent 80%);transform:translateX(-100%);animation:sweep 1.6s infinite}
@@ -178,7 +179,7 @@ input[type=checkbox].switch:checked{background:var(--accent);border-color:var(--
 .item,.group>details>summary,#editIdentity>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:50px;padding:12px 16px;text-align:left;font-size:.9062rem;font-weight:530}
 .item:hover,.group>details>summary:hover{background:var(--hover)}
 .item:active:not(:disabled){transform:none}
-.item:focus-visible,.group summary:focus-visible{outline-offset:-3px;border-radius:var(--r-m)}
+button.item:focus-visible,a.item:focus-visible,.group summary:focus-visible{outline-offset:-3px;border-radius:var(--r-m)}
 .item:after,.group>details>summary:after,#editIdentity>summary:after{content:"";flex:none;width:16px;height:16px;background:var(--muted);-webkit-mask:var(--chevron) center/contain no-repeat;mask:var(--chevron) center/contain no-repeat;transition:transform .2s var(--ease)}
 details[open]>summary:after{transform:rotate(90deg)}
 .group>details>form{padding:0 16px 18px}
@@ -508,7 +509,7 @@ pre code{color:var(--code-text);font-size:.8125rem;line-height:1.7}
 .preview-grip{position:absolute;z-index:3;inset:0 auto 0 -6px;width:12px;cursor:col-resize;touch-action:none}
 .preview-grip:before{content:"";position:absolute;inset:0 5px;background:var(--accent);opacity:0;transition:opacity .16s}
 .preview-grip:is(:hover,:focus-visible):before,.sizing .preview-grip:before{opacity:1}
-.preview-grip:focus-visible{outline:0}
+.app .preview-grip:focus-visible{outline:0}
 /* With a preview open the chat gets the room of the sidebar, which then opens over it */
 @media(min-width:961px) and (max-width:1560px){
   .app:has(>#preview:not([hidden])) .sidebar{position:absolute;inset:0 auto 0 0;z-index:6;transform:translateX(-102%);visibility:hidden;transition:transform .26s var(--ease),visibility .26s}
