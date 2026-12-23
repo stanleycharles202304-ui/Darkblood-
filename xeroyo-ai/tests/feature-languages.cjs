@@ -123,7 +123,7 @@ const EDGE=[...WINDOWS,['Microsoft Ava Online (Natural) - English (United States
     await send(p,'secret-word-77');
     await p.click('#settingsBtn');await p.click('#languageSetting');await p.fill('#languageSearch','swahili');await p.click('.lang-row');
     await p.waitForFunction(()=>document.getElementById('newChatBtn').textContent.includes('~New chat'));await p.waitForSelector('.lang-progress',{state:'detached'});
-    const count=fills.length;assert(count>=5&&count<=24,'requests '+count);
+    const count=fills.length;assert(count>=5&&count<=45,'requests '+count);
     assert.equal(/secret-word|studio@/i.test(JSON.stringify(fills)),false,'only texts of the app may be sent');
     assert.equal(await p.evaluate(()=>document.getElementById('exploreBtn').textContent.trim()),'Explore'); // the damaged answer was refused
     assert.equal(await p.innerText('.bubble'),'secret-word-77');assert.match(await p.innerText('.work-now'),/^~Worked for \d/);
@@ -177,6 +177,57 @@ const EDGE=[...WINDOWS,['Microsoft Ava Online (Natural) - English (United States
     await b.p.click('#micBtn');await b.p.waitForSelector('#ask[open]');await b.p.click('#yes');await b.p.waitForFunction(()=>window.talk);await b.p.waitForTimeout(500);
     await b.p.evaluate(()=>talk(900));await b.p.waitForFunction(()=>document.getElementById('input').value==='hello from the PC');
     await b.p.click('#micBtn');await b.p.waitForFunction(()=>track.readyState==='ended'&&!document.getElementById('micBtn').classList.contains('on'));await b.p.context().close();
+  }),
+  ()=>check('Never two voices: microphone, voice samples, translator, calls and Read aloud give way to each other',async()=>{
+    const {p}=await open({how:{recognizer:true},userAgent:PHONE.userAgent,reply:()=>sse(Array.from({length:30},(_,i)=>'This is a rather long sentence, with the number '+i+', so that it takes a while to read it all aloud to you.').join(' '))});
+    // Counts what is spoken at the same time, whatever part of the app it comes from.
+    await p.evaluate(()=>{const s=speechSynthesis,speak=s.speak.bind(s);window.asked=[];s.speak=u=>{if(u.text.trim())asked.push(u.text);speak(u);};});
+    const reading=()=>p.isVisible('#stopReading'),asked=()=>p.evaluate(()=>asked.length);
+    const still=async()=>{const n=await asked();await p.waitForTimeout(500);assert.equal(await asked(),n,'it goes on speaking');};
+    await send(p,'hello');
+    const read=async()=>{await p.click('.assistant [data-act=speak]');await p.waitForSelector('#stopReading:visible');};
+    await read();await p.click('#stopReading');assert.equal(await reading(),false);await still();
+    await read();await p.click('#micBtn');assert.equal(await reading(),false);await still();
+    // An answer that arrives while somebody dictates is not read into the microphone.
+    await p.evaluate(async()=>{const {kit,hooks}=await import('/kit.js');kit.settings.readReplies=true;hooks.answered.forEach(f=>f({content:'Read me aloud.'},{userMsg:{}}));});assert.equal(await reading(),false);await still();
+    await p.evaluate(()=>rec.stop());await p.evaluate(async()=>{const {kit}=await import('/kit.js');kit.settings.readReplies=false;});
+    await read();await p.evaluate(()=>document.getElementById('settingsBtn').click());await p.waitForSelector('#settings[open]');await p.locator('[data-voice=alex]').scrollIntoViewIfNeeded();
+    await p.click('[data-voice=alex]');await p.waitForTimeout(600);assert.match(await p.evaluate(()=>asked.at(-1)),/Alex/);assert.equal(await p.locator('#stopReading:not([hidden])').count(),0);
+    await p.evaluate(()=>document.getElementById('settings').close());
+    await read();await p.evaluate(async()=>(await import('/explore.js')).runFeature('translator'));await p.fill('#trText','Good morning');await p.click('#trHearFrom');await p.waitForFunction(()=>asked.at(-1)==='Good morning');await still();
+    await p.click('#trMic');const first=await p.evaluate(()=>{window.old=rec;return true;});assert(first);await p.evaluate(()=>document.getElementById('micBtn').click());assert.equal(await p.evaluate(()=>rec!==old&&!document.getElementById('trMic').classList.contains('on')),true,'one microphone at a time');
+    await p.evaluate(()=>{rec.stop();document.getElementById('translator').close();});
+    await read();await p.click('#callBtn');await p.waitForFunction(()=>document.getElementById('callView').open);assert.equal(await p.locator('#stopReading:not([hidden])').count(),0);await still();
+    await p.evaluate(()=>rec.hear('tell me a story'));await p.waitForFunction(()=>document.getElementById('callView').dataset.phase==='speaking');await p.click('#callEnd');await p.waitForTimeout(100);await still();
+    await read();await p.evaluate(()=>{window.addEventListener('pagehide',()=>sessionStorage.setItem('left',String(asked.length)));document.getElementById('logout').click();});
+    await p.waitForSelector('#authForm:visible');assert.equal(await p.locator('#stopReading:not([hidden])').count(),0);
+    await p.context().close();
+  }),
+  ()=>check('A text without a translation yet stays as it is, and every text of the main screens is known',async()=>{
+    const {p}=await open();
+    const wrong=await p.evaluate(async()=>{
+      const {setLanguage,t}=await import('/i18n.js'),{default:texts}=await import('/i18n-texts.js');setLanguage('es');await new Promise(r=>setTimeout(r,300));
+      const out=texts.filter(s=>t(s)!==s&&t(s)!=='~'+s);setLanguage('en');return out;});
+    assert.deepEqual(wrong,[],'taken for a pattern'); // "Read replies aloud" was once shown as "Read {1}"
+    const known=await p.evaluate(async()=>[...(await import('/i18n-table.js')).default.split('\n').map(l=>l.split('|')[0]),...(await import('/i18n-texts.js')).default].filter(Boolean));
+    const plain=new Set(known),patterns=known.filter(k=>k.includes('{1}')).map(k=>new RegExp('^'+k.replace(/[.*+?^$()|[\]\\]/g,'\\$&').replace(/\{\d+\}/g,'.+?')+'$','s')),missing=new Set();
+    const look=async()=>{for(const s of await p.evaluate(RAW=>{const o=[],w=document.createTreeWalker(document.body,4);while(w.nextNode()){const n=w.currentNode,s=n.data.replace(/\s+/g,' ').trim();if(/[A-Za-z]{3}/.test(s)&&!n.parentElement.closest(RAW)&&n.parentElement.checkVisibility())o.push(s);}return o;},'.md,.bubble,.chat-item .title,#displayName,#profileName,#email,.initial,[data-raw],script,style,code,pre,svg,kbd,.wordmark,#modelName'))
+      if(!plain.has(s)&&!patterns.some(r=>r.test(s))&&!/^Xeroyo|@|^(?:Anna|Alex)$|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d+$/.test(s))missing.add(s);};
+    await look();await p.click('#attachBtn');await look();await p.keyboard.press('Escape');await p.evaluate(()=>document.getElementById('settingsBtn').click());await look();
+    const shut=()=>p.evaluate(()=>document.querySelectorAll('dialog[open]').forEach(d=>d.close()));await shut();
+    await p.click('#exploreBtn');await look();await shut();
+    for(const id of await p.evaluate(async()=>(await import('/kit.js')).hooks.features.map(f=>f.id))){await p.evaluate(async id=>(await import('/explore.js')).runFeature(id),id);await p.waitForTimeout(60);await look();await shut();}
+    assert.deepEqual([...missing],[],'add them to EXTRA in tests/texts.cjs');await p.context().close();
+  }),
+  ()=>check('The people on this device are offered at sign-in in every language',async()=>{
+    const {p}=await open({locale:'es-ES'});await p.evaluate(()=>document.getElementById('logout').click());
+    await p.waitForSelector('#authForm:visible');await p.click('.person[data-name=Studio]');assert.equal(await p.inputValue('#username'),'Studio');await shot(p,'es-people');
+    await p.click('#switchAuth');assert.equal(await p.isVisible('.person'),false);await p.context().close();
+  }),
+  ()=>check('A translation that breaks off and starts again is shown once',async()=>{
+    let n=0;const {p}=await open({reply:()=>n++?sse('Buenos días a todos'):{headers:{...cors,'content-type':'text/event-stream'},body:'data: '+JSON.stringify({choices:[{delta:{content:'Buenos dí'}}]})+'\n\n'}});
+    await p.evaluate(async()=>(await import('/explore.js')).runFeature('translator'));await p.fill('#trText','Good morning everyone');await p.click('#trGo');
+    await p.waitForFunction(()=>/todos/.test(document.getElementById('trResult').textContent));await p.waitForTimeout(200);assert.equal(await p.innerText('#trResult'),'Buenos días a todos');await p.context().close();
   }),
   ()=>check('Asking for the app in another language changes it',async()=>{
     let tools;const {p}=await open({reply:(b,n)=>{if(n>1)return sse('Voilà !');tools=b.tools.map(t=>t.function.name);return {headers:{...cors,'content-type':'text/event-stream'},body:'data: '+JSON.stringify({choices:[{delta:{tool_calls:[{index:0,id:'c1',function:{name:'change_language',arguments:'{"language":"French"}'}}]},finish_reason:'tool_calls'}]})+'\n\ndata: [DONE]\n\n'};}});

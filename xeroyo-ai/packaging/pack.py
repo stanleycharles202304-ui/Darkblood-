@@ -45,6 +45,7 @@ def brand(exe,ico):
     data[start:end]=bytes(end-start);spot=start
     for i in range(n):
         head=struct.unpack_from('<BBBBHHII',source,6+16*i);picture=source[head[7]:head[7]+head[6]]
+        if picture[:4]==b'\x89PNG' and picture[25]!=6:raise ValueError('Windows only draws 32-bit icons well')
         if spot+len(picture)>end:raise ValueError('The icon is too large')
         data[spot:spot+len(picture)]=picture
         struct.pack_into('<II',data,entry[3,i+1],spot+delta,len(picture))
