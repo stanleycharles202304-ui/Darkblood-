@@ -221,7 +221,7 @@ async function check(name,run){
     await p.setInputFiles('#toolFile',{name:'t.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(saved))});await p.waitForSelector('#ask[open]');assert.match(await p.innerText('#ask'),/Import “Imported”[\s\S]+Be brief/);await p.click('#yes');await p.waitForFunction(()=>document.querySelectorAll('#tools .x-row').length===2);await shot(p,'tools');
     const kept=await p.evaluate(async()=>(await import('./kit.js')).kit.data('mytools').at(-1));assert.deepEqual({...kept,id:0},{id:0,name:'Imported',icon:'star',instructions:'Be brief'});
     await p.setInputFiles('#toolFile',{name:'t.json',mimeType:'application/json',buffer:Buffer.from('{"a":1}')});await p.waitForFunction(()=>/not a file with Xeroyo tools/.test(document.getElementById('toast').textContent));
-    await p.locator('#on-study').click();await shut(p,'tools');await send(p,'quiz me');assert(!calls[2].tools.some(t=>t.function.name==='make_quiz'));assert.doesNotMatch(task(calls[2]),/Quizzes and flashcards from/);assert.match(task(calls[2]),/Imported \(Your own tool\)/);
+    await p.locator('#on-study').click();await shut(p,'tools');await send(p,'quiz me in xeroyo');assert(!calls[2].tools.some(t=>t.function.name==='make_quiz'));assert.doesNotMatch(task(calls[2]),/Quizzes and flashcards from/);assert.match(task(calls[2]),/Imported \(Your own tool\)/);
     await signIn(p);if(size.isMobile)await p.click('#menuBtn');await p.click('#exploreBtn');assert.equal(await p.locator('[data-feature=study]').count(),0);assert.equal(await p.locator('[data-feature^=my-]').count(),2);await shot(p,'explore');await p.context().close();
   })),
   ()=>check('Personalities change the instructions, own ones last, and Settings knows them',()=>both(async size=>{
@@ -242,6 +242,57 @@ async function check(name,run){
     await p.click('#family summary');await p.fill('#famPassword','wrong password');await p.click('#famForgot button');await p.waitForFunction(()=>/not right/.test(document.querySelector('#famForgot .x-error').textContent));await shot(p,'family-on');
     await p.fill('#famPassword',password);await p.click('#famForgot button');await p.waitForSelector('#family',{state:'hidden'});await send(p,'hello');assert.doesNotMatch(task(calls.at(-1)),/FAMILY MODE/);await p.context().close();
   })),
+  ()=>check('Repeats keep their hour when clocks change and after a journey, and midnight changes the day',async()=>{
+    const {p,calls}=await open(()=>sse('Hi'),{timezoneId:'Europe/Amsterdam'});
+    const got=await p.evaluate(async()=>{
+      const {following,when}=await import('./explore/reminders.js'),{localTime}=await import('./explore/ui.js'),{kit}=await import('./kit.js'),out=[];
+      let at=+new Date('2027-03-27T02:30');for(let i=0;i<2;i++){at=following(at,'daily',at,'02:30');out.push(localTime(at));}
+      out.push(localTime(following(+new Date('2027-10-29T08:00'),'weekdays',0,'08:00')),localTime(following(+new Date('2026-12-31T23:59'),'weekly',0)));
+      const t=new Date();t.setDate(t.getDate()+2);t.setUTCHours(13,0,0,0); // 8 o'clock in New York in winter
+      const shift=8-new Intl.DateTimeFormat('en',{timeZone:'America/New_York',hour:'numeric',hourCycle:'h23'}).format(t);t.setUTCHours(13+shift);
+      kit.data('reminders',[]).push({id:'j',text:'Pills',at:+t,repeat:'daily',clock:'08:00',zone:'America/New_York'},{id:'o',text:'Call',at:+t,repeat:'none'});await kit.persist();return {out,once:+t};
+    });
+    assert.deepEqual(got.out,['2027-03-28T03:30','2027-03-29T02:30','2027-11-01T08:00','2027-01-07T23:59']);
+    await signIn(p);const now=await p.evaluate(async()=>{const {kit}=await import('./kit.js');return kit.data('reminders').map(r=>[r.id,new Date(r.at).getHours(),r.at]);});
+    assert.equal(now[0][1],8);assert.equal(now[1][2],got.once);
+    await p.evaluate(async()=>{const {kit}=await import('./kit.js');kit.data('reminders').splice(0);await kit.persist();});
+    const late=new Date();late.setHours(23,58,0,0);const base=+late;
+    await p.clock.install({time:base});await signIn(p);
+    const local=await p.evaluate(()=>{const d=new Date();return (24*60-d.getHours()*60-d.getMinutes())%1440;});await p.clock.fastForward(Math.max(0,(local-2)*6e4));
+    await p.evaluate(async()=>{const {addReminder}=await import('./explore/reminders.js'),{startTimer}=await import('./explore/timer.js'),{drawHome}=await import('./explore/home.js');const d=new Date();d.setDate(d.getDate()+1);d.setHours(0,5,0,0);addReminder('Night',d);startTimer(240,'Tea');drawHome();});
+    assert.match(await p.innerText('#homeExtras'),/Tomorrow.+Night/);await p.clock.runFor(180000);
+    assert.match(await p.innerText('#homeExtras'),/Night/);assert.doesNotMatch(await p.innerText('#homeExtras'),/Tomorrow/);assert.match(await p.innerText('.x-timers'),/1:0\d|0:5\d/);
+    assert.match(await p.evaluate(async()=>{const {hooks}=await import('./kit.js');return hooks.instructions.map(f=>{try{return f({chat:{messages:[]},userMsg:{content:''}});}catch{return '';}}).join(' ');}),/local time is 00:0\d/);
+    await p.clock.runFor(300000);assert.match(await p.innerText('.x-timers'),/Time is up/);assert.match(await p.innerText('.x-alarm'),/Night/);await p.context().close();
+  }),
+  ()=>check('The message box stays on a small screen with everything on, long names wrap, a timer covers nothing, boards are not mirrored',async()=>{
+    const {p}=await open(()=>sse('Hi'),{viewport:{width:375,height:667},hasTouch:true,isMobile:true});
+    await p.evaluate(async()=>{const {kit,hooks}=await import('./kit.js');kit.data('mytools',[]).push({id:'a',name:'Short',icon:'star',instructions:'x'},{id:'b',name:'W'.repeat(40),icon:'star',instructions:'W'.repeat(300)});kit.data('family',{}).on=true;(await import('./explore/reminders.js')).addReminder('W'.repeat(90),Date.now()+6e5);await kit.persist();document.documentElement.dir='rtl';});
+    await signIn(p);await send(p,'an earlier chat');await signIn(p);await p.evaluate(async()=>{const {hooks}=await import('./kit.js');hooks.open('my-a');});await shot(p,'home-full');assert.equal(await p.locator('#homeExtras .chip').count(),4);
+    for(const [width,height] of [[320,568],[360,640],[390,844],[375,667]]){
+      await p.setViewportSize({width,height});await p.waitForTimeout(100);
+      const [box,title]=await p.evaluate(()=>[innerHeight-document.getElementById('sendBtn').getBoundingClientRect().bottom,document.querySelector('.welcome h1').getBoundingClientRect().top-document.querySelector('.topbar,header').getBoundingClientRect().bottom]);
+      assert.ok(box>=0&&title>=-4,width+'x'+height+': '+box+', '+title);
+    }
+    await go(p,'tools');assert.equal(await p.evaluate(()=>{const d=document.getElementById('tools');return d.scrollWidth-d.clientWidth;}),0);await shut(p,'tools');
+    await p.evaluate(async()=>{document.documentElement.dir='rtl';(await import('./explore/timer.js')).startTimer(300,'Tea');});await p.evaluate(async()=>(await import('./explore.js')).runFeature('chess'));await p.waitForSelector('#chess .x-timers');await p.waitForTimeout(400);
+    const at=await p.evaluate(()=>{const r=n=>document.querySelector(`.x-board [aria-label^="${n}"]`).getBoundingClientRect(),t=document.querySelector('#chess .x-timers').getBoundingClientRect();return [r('a1').left<r('h1').left,t.bottom<=r('a8').top+1];});assert.deepEqual(at,[true,true]);
+    await p.context().close();
+  }),
+  ()=>check('A deck that is ready late does not end the quiz that was started meanwhile, and marks reach a renewed deck',async()=>{
+    let go2;const wait=new Promise(r=>go2=r),{p}=await open(async()=>{await wait;return sse(JSON.stringify(deck));});
+    await p.evaluate(async d=>{const {saveDeck}=await import('./explore/study.js');saveDeck({title:'Old',cards:d.cards});(await import('./kit.js')).kit.settings.noticeSeen=true;},deck);
+    await go(p,'study');await p.fill('#studyText','planets');await p.click('#study [data-do=make]');await p.click('#study .x-list [data-do=quiz]');await p.waitForSelector('.x-question');
+    go2();await p.waitForFunction(()=>/is ready in your decks/.test(document.getElementById('toast').textContent));assert.equal(await p.locator('.x-question').count(),1);
+    await p.evaluate(async()=>{const {kit}=await import('./kit.js'),d=kit.state().data;d.decks=JSON.parse(JSON.stringify(d.decks));});
+    await answer(p,true);assert.equal(await p.evaluate(async()=>(await import('./kit.js')).kit.data('decks').find(d=>d.title==='Old').cards.filter(c=>c.box===1).length),1);await p.context().close();
+  }),
+  ()=>check('Explore has every tool once, in groups that belong together',async()=>{
+    const {p}=await open(()=>sse('Hi'));await p.click('#exploreBtn');
+    const titles=await p.locator('#explore .tile b').allInnerTexts(),groups=await p.locator('#explore .section-title').allInnerTexts();
+    assert.equal(new Set(titles).size,titles.length);assert.deepEqual(groups,['Write and learn','Files and links','Pictures','Every day','Games','Yours']);
+    assert.equal(titles.length,await p.evaluate(async()=>(await import('./kit.js')).hooks.features.length));await p.context().close();
+  }),
   ()=>check('Usage counts what really happened',()=>both(async size=>{
     const {p}=await open((m,b,n)=>n===1?use('web_search',{query:'rocket launch'}):n===3?503:sse(/snake/.test(lastText(b))?'```html\n<!doctype html><button>x</button><script>nope()</script>\n```':/reported/.test(lastText(b))?'```html\n<!doctype html><button>x</button><script>var a=1</script>\n```':'Fine'),{...size,other:u=>/freeserp/.test(u)?plain(JSON.stringify({ok:true,results:[1,2].map(n=>({url:'https://s'+n+'.example.com/a',title:'Rocket launch '+n,snippet:'Snippet'}))})):/r\.jina/.test(u)?plain('Text'):'offline'});
     await send(p,'did it launch');await send(p,'hello');await send(p,'make a snake game');

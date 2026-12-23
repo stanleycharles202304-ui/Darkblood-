@@ -4,13 +4,13 @@
 // Twelve languages are built in (i18n-table.js). For the others, and for texts the table does not have yet, the AI
 // translates the list in i18n-texts.js once. That list comes from the source code: nothing people type is ever sent.
 import {kit} from "./kit.js";
-import {match,isRtl,englishName,regional,detect} from "./languages.js";
+import {match,known,isRtl,englishName,regional,detect} from "./languages.js";
 import {askSmart} from "./brain.js";
 
 const store={get(k){try{return localStorage.getItem(k);}catch{return null;}},set(k,v){try{v===null?localStorage.removeItem(k):localStorage.setItem(k,v);}catch{}}};
 export const deviceLanguage=()=>{for(const tag of navigator.languages||[navigator.language])if(match(tag||""))return match(tag);return "en";};
 export const chosenLanguage=()=>store.get("xeroyo.language")||""; // "" follows the device
-let code="en",words=new Map(),patterns=[];
+let code="en",words=new Map(),patterns=[],own=new Set(); // own: texts of the app without a translation yet
 const listeners=[];
 export const language=()=>code;
 export const locale=()=>regional(code,navigator.languages||[]);
@@ -31,7 +31,8 @@ function setWords(entries){
 function look(text,deep=0){
   const exact=words.get(text);
   if(exact)return exact;
-  if(text.length>900||!/[A-Za-z]/.test(text))return null;
+  // "Read replies aloud" is a text of its own, not "Read {1}".
+  if(text.length>900||!/[A-Za-z]/.test(text)||own.has(text))return null;
   if(text.endsWith("…")){const stem=look(text.slice(0,-1),2);if(stem)return stem+"…";}
   if(deep>1)return null;
   for(const p of patterns){
@@ -123,27 +124,33 @@ export async function translateTexts(list,aim,signal){
   return list.map((en,i)=>[en,out[i+1]]).filter(([en,v])=>fits(en,v));
 }
 let filling=null;
-async function fill(target,progress=()=>{}){
+const BUSY="The AI can’t translate right now, so parts of the app stay in English until you open it again.";
+async function fill(target,progress){
   filling?.abort();
   const mine=filling=new AbortController();
-  const {default:texts}=await import("./i18n-texts.js").catch(()=>({default:[]}));
-  const missing=[...new Set([...(await table()).keys,...texts])].filter(s=>!words.has(s));
-  if(!missing.length||navigator.onLine===false)return;
+  const {keys,texts}=await table(),missing=[...new Set([...keys,...texts])].filter(s=>!words.has(s));
+  if(!missing.length)return;
+  if(navigator.onLine===false){if(progress)kit.toast?.(BUSY,5000);return;}
   const batches=[];let size=1e9;
-  for(const s of missing){if(size>2600||batches.at(-1).length>=60){batches.push([]);size=0;}batches.at(-1).push(s);size+=s.length;}
-  const total=batches.length;let done=0;progress(0);
+  for(const s of missing){if(size>3400||batches.at(-1).length>=80){batches.push([]);size=0;}batches.at(-1).push(s);size+=s.length;}
+  const total=batches.length;let done=0,misses=0;progress?.(0);
   await Promise.all([0,1,2].map(async()=>{
     while(batches.length&&!mine.signal.aborted){
       const batch=batches.shift();
       for(let round=0;round<2;round++)try{
         const got=await translateTexts(batch,target,mine.signal);
         if(mine.signal.aborted||code!==target)return;
-        if(!got.length)continue;
+        misses=0;
+        if(!got.length)continue; // in the wrong language: once more
         const all=[...words,...got];setWords(all);paint();
         store.set(cacheKey(target),JSON.stringify(Object.fromEntries([...cached(target),...got])));
         break;
-      }catch(e){if(mine.signal.aborted)return;}
-      progress(++done/total);
+      }catch(e){
+        if(mine.signal.aborted)return;
+        // No service answers: asking for thirty more parts would not help.
+        if(!(e instanceof SyntaxError)&&++misses>2){mine.abort();if(progress){progress(1);kit.toast?.(BUSY,5000);}return;}
+      }
+      progress?.(++done/total);
     }
   }));
   if(mine.signal.aborted)return;
@@ -151,10 +158,11 @@ async function fill(target,progress=()=>{}){
   if(!(await table()).of(target).length)kit.toast?.("The AI translated the app. It can contain mistakes.",5000);
 }
 let rows;
-const table=()=>rows||=import("./i18n-table.js").then(m=>{
+const table=()=>rows||=Promise.all([import("./i18n-table.js"),import("./i18n-texts.js").catch(()=>({default:[]}))]).then(([m,{default:texts}])=>{
+  own=new Set(texts);
   const lines=m.default.trim().split("\n").map(l=>l.split("|"));
-  return {keys:lines.map(l=>l[0]),of:c=>{const i=m.LANGS.indexOf(c)+1;return i?lines.map(l=>[l[0],l[i]]):[];}};
-}).catch(()=>{rows=null;return {keys:[],of:()=>[]};});
+  return {texts,keys:lines.map(l=>l[0]),of:c=>{const i=m.LANGS.indexOf(c)+1;return i?lines.map(l=>[l[0],l[i]]):[];}};
+}).catch(()=>{rows=null;return {texts:[],keys:[],of:()=>[]};});
 
 // ---------------------------------------------------------------- choosing
 let turn=0;
@@ -175,7 +183,8 @@ export function setLanguage(next,progress=()=>{}){
   store.set("xeroyo.language",next||null);
   return use(next||deviceLanguage(),progress);
 }
-export const ready=use(chosenLanguage()||deviceLanguage());
+export const ready=use(known(chosenLanguage())?chosenLanguage():deviceLanguage());
 Object.assign(kit,{t,language,locale,onLanguage,
-  number:(n,options)=>new Intl.NumberFormat(locale(),options).format(n),
-  date:(d,options={dateStyle:"medium"})=>new Intl.DateTimeFormat(locale(),options).format(d)});
+  // The same digits everywhere: most numbers on the screen (times, sizes, scores) are written as 0 to 9.
+  number:(n,options)=>new Intl.NumberFormat(locale(),{numberingSystem:"latn",...options}).format(n),
+  date:(d,options={dateStyle:"medium"})=>new Intl.DateTimeFormat(locale(),{numberingSystem:"latn",...options}).format(d)});

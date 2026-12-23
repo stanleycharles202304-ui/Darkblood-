@@ -21,9 +21,10 @@
 .x-text{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--field);border:1px solid var(--line);border-radius:var(--r-m);padding:14px 16px;margin-top:10px;line-height:1.65;user-select:text;-webkit-user-select:text}
 .x-text ins{background:var(--good-tint,#93d1b433);color:var(--good);text-decoration:none;border-radius:4px;padding:1px 2px}
 .x-text del{color:var(--bad);opacity:.8;text-decoration-thickness:1.5px}
-.x-list{display:grid;gap:8px}
+.tile>span{min-width:0;overflow-wrap:anywhere}
+.x-list{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 .x-row{display:flex;align-items:center;gap:8px 14px;padding:12px 10px 12px 16px;border:1px solid var(--line);border-radius:var(--r-m);background:var(--field)}
-.x-row>div:not(.x-buttons){flex:1;min-width:0}.x-row b{display:block;font-weight:600;overflow-wrap:anywhere}.x-row small{color:var(--muted);font-size:.8125rem;line-height:1.4;display:block}
+.x-row>div:not(.x-buttons){flex:1;min-width:0}.x-row b{display:block;font-weight:600;overflow-wrap:anywhere}.x-row small{overflow-wrap:anywhere;color:var(--muted);font-size:.8125rem;line-height:1.4;display:block}
 .x-row .x-buttons{margin:0;flex-wrap:nowrap;flex:none}.x-row .icon-btn{color:var(--muted)}
 .x-icon{color:var(--accent);flex:none}
 .x-file{font-size:.8438rem;color:var(--muted);overflow-wrap:anywhere;min-width:0}
@@ -80,7 +81,7 @@
 .x-board .goal:after{content:"";width:28%;height:28%;border-radius:50%;background:#2a1a1470}
 .x-board .take:after{content:"";position:absolute;inset:4%;border-radius:50%;border:4px solid #2a1a1470}
 .x-board button:focus-visible{outline:3px solid #1f5f9c;outline-offset:-3px;z-index:1}
-.x-board i{position:absolute;font:600 .625rem/1 Inter,sans-serif;color:#33201a}
+.x-board i{position:absolute;font:600 .625rem/1 Inter,sans-serif;color:#3a211a}.x-board .dark i{color:#26120d}
 .x-board .rank{top:4px;left:4px}.x-board .file{bottom:4px;right:5px}
 .man{width:92%;height:92%;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round;position:relative;z-index:1;pointer-events:none}
 .man.white{fill:#fffaf3;stroke:#3a2a24}.man.black{fill:#2c2f36;stroke:#0d0f12}.man.black path+path,.man.black path+path+path{stroke:#0d0f12}
@@ -112,7 +113,7 @@
 .x-alarm>.icon{color:var(--accent);width:24px;height:24px}.x-alarm>div{flex:1;min-width:0}.x-alarm small{display:block;color:var(--muted);font-size:.8125rem}.x-alarm b{display:block;font-size:1.0625rem;overflow-wrap:anywhere;margin-top:2px}
 
 /* Home */
-#homeExtras{width:100%;max-width:var(--max);margin-top:14px;display:grid;gap:10px;animation:reveal .4s .08s both}
+#homeExtras{width:100%;max-width:var(--max);margin-top:14px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;animation:reveal .4s .08s both}
 #homeExtras .chip{background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:0 14px;min-height:40px;font-size:.875rem;max-width:100%}
 #homeExtras button.chip:hover{border-color:var(--accent)}
 #homeExtras .chip .icon{width:17px;height:17px;color:var(--accent)}
@@ -139,7 +140,7 @@
 .x-table{margin-top:14px}.x-table summary{min-height:44px;display:flex;align-items:center;color:var(--link);font-size:.875rem}.x-table table{width:100%;border-collapse:collapse;font-size:.8438rem;font-variant-numeric:tabular-nums}.x-table :is(td,th){text-align:right;padding:6px 4px;border-top:1px solid var(--line);font-weight:400}.x-table th{color:var(--muted)}.x-table :is(td,th):first-child{text-align:left}
 
 /* Personality, tools, family mode, tour */
-.x-pick{display:flex;align-items:stretch;position:relative}.x-pick .tile{flex:1;min-width:0}.x-pick .icon-btn{position:absolute;right:4px;top:4px;color:var(--muted)}.x-pick .tile:has(+.icon-btn){padding-right:48px}
+.x-pick{display:flex;align-items:stretch;position:relative}.x-pick .tile{flex:1;min-width:0;overflow-wrap:anywhere}.x-pick{min-width:0}.x-pick .icon-btn{position:absolute;right:4px;top:4px;color:var(--muted)}.x-pick .tile:has(+.icon-btn){padding-right:48px}
 .tile[aria-checked=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}.tile>.icon{color:var(--accent)}
 .tile{background:var(--field)}
 .modal .help+.tiles{margin-top:14px}
@@ -167,6 +168,9 @@
   .tiles{grid-template-columns:1fr 1fr}.tile{flex-direction:column;gap:8px;padding:12px}
   #personality .tiles{grid-template-columns:1fr}#personality .tile{flex-direction:row}
   #homeExtras{margin-top:12px;gap:4px}
+  /* One row that can be swiped, so the message box always stays on the screen. */
+  #homeExtras .x-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:2px 0}#homeExtras .x-chips::-webkit-scrollbar{display:none}
+  #homeExtras .chip{flex:none;max-width:78%}
   .x-tip{font-size:.8438rem}
 }
 @media(pointer:coarse){#homeExtras .chip{min-height:44px}.x-tool button{height:42px;width:44px}}
@@ -185,3 +189,14 @@
 }
 .keyboard #homeExtras{display:none}
 @media(pointer:coarse){#briefing a[href]{display:inline-block;padding:14px 0;margin:-10px 0}}
+/* A chess board and a time line keep their direction in languages that are read from right to left. */
+.x-board,.x-chart,.x-axis,.x-moves{direction:ltr}
+/* In a dialog on a phone the timer is small and stands in the empty part of the header, so it covers nothing. */
+@media(max-width:600px){
+  dialog .x-timers{top:calc(var(--top) + 37px);right:auto;inset-inline-end:66px}
+  dialog .x-timer{padding-block:0;min-height:40px}dialog .x-timer small,dialog .x-timer [data-do=hold],dialog .x-timer [data-do=more],dialog .x-timer:not(.done) [data-do=stop]{display:none}dialog .x-timer:not(.done){padding-inline:14px 6px}
+}
+@media(max-height:860px) and (max-width:600px){:root[data-text=huge] #homeExtras .x-tip{display:none}}
+/* A short phone with a chat to go on with has no room for a tip as well. */
+@media(max-height:740px) and (max-width:600px){.home:has(.continue:not([hidden])) #homeExtras .x-tip{display:none}}
+@media(max-height:640px) and (max-width:600px){.home:has(.continue:not([hidden])) .welcome{padding-top:7vh}}

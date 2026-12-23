@@ -223,7 +223,7 @@ async function check(name,run){
     }
   });
   await check('one privacy text; dialogs opened many times leave nothing behind',async()=>{
-    const {p}=await open(()=>sse('ok'));assert.equal(await p.locator('#settings .privacy .help').count(),1);
+    const {p}=await open(()=>sse('ok'));assert.equal((await p.locator('#settings').evaluate(e=>e.textContent)).split('Kilo Gateway').length,2);
     const round=()=>p.evaluate(async()=>{for(const id of ['settingsBtn','accountBtn','picturesBtn','exploreBtn']){document.getElementById(id).click();await new Promise(r=>setTimeout(r));const d=document.querySelector('dialog[open]');if(!d)throw Error(id+' did not open');d.close();}return document.querySelectorAll('*').length;});
     await round();const first=await round();for(let i=0;i<25;i++)await round();assert.ok(await round()<=first+5,'more and more elements');
     await p.context().close();

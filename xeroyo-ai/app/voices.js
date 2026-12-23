@@ -84,7 +84,7 @@ export function pickVoice(value){kit.settings.voice=value;kit.persist?.();}
 let telling=null;
 export function preview(who,changed=()=>{}){
   if(!synth)return kit.toast("Read aloud isn't supported here.");
-  const again=telling===who;synth.cancel();telling=null;
+  const again=telling===who;kit.stopReading?.();synth.cancel();telling=null;
   if(again)return changed("");
   const lang=speechLanguage(),{code:said,text}=hello(who,lang);
   if(!rankVoices(all(),lang).length&&all().length)kit.toast(t("This device has no voice for {name} yet. You can add one in the system settings, under speech or spoken content.",{name:ownName(match(lang))}),7000);

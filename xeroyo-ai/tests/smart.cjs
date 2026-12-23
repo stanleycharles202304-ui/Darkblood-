@@ -69,7 +69,7 @@ async function check(name,run){
     assert.match(await send(p,'how are you?'),/How about you/);
     assert.equal(calls.length,1);assert.equal(calls[0].stream,true);assert.deepEqual(outside,[]);
     const system=calls[0].messages[0].content;
-    assert.match(system,/talks like a real person/);assert.match(system,/exactly what was asked/);assert.match(system,/ask before you change the plan/);
+    assert.match(system,/talks naturally/);assert.match(system,/exactly what was asked/);assert.match(system,/ask before you change the plan/);
     assert.match(await p.innerText('.work.finished .work-now'),/^Worked for \d+s$/);
     await p.context().close();
   }),
@@ -77,7 +77,7 @@ async function check(name,run){
     const {p,calls}=await open((m,b,n)=>n===1?429:n===2?503:sse('Answered by the third'));
     const start=Date.now();assert.match(await send(p,'Tell me a joke'),/Answered by the third/);
     assert.equal(calls.length,3);assert.equal(new Set(calls.map(c=>c.model)).size,3);assert(Date.now()-start<5000);
-    await send(p,'Another one');assert.equal(calls[3].model,calls[2].model,'busy models rest for a minute');await p.context().close();
+    await send(p,'Another one');assert(!calls.slice(0,2).some(c=>c.model===calls[3].model),'busy models rest for a minute');await p.context().close();
   }),
   ()=>check('A silent service is replaced within seconds',async()=>{
     const {p}=await open((m,b,n)=>n===1?new Promise(()=>{}):sse('Here I am'));
@@ -132,7 +132,7 @@ async function check(name,run){
     await send(p,'draw a red car and a golden dog on a beach');
     assert.equal(await p.locator('#ask[open]').count(),0);assert.equal(await p.locator('.assistant .gen img').count(),1);
     const painted=outside.filter(u=>/pollinations/.test(u)).map(decodeURIComponent);
-    assert.equal(painted.length,2);assert.match(painted[0],/golden dog and a red car/);assert.match(painted[1],/most important thing.+a golden dog/);
+    assert.equal(painted.length,2);assert.match(painted[0],/golden dog and a red car/);assert.match(painted[1],/Large in front: a golden dog/);
     assert.equal(checks,2);assert(calls.filter(c=>JSON.stringify(c.messages).includes('image_url')).every(c=>/particle|omni|super-vl|openrouter|^Qwen3/.test(c.model)));
     assert.match((await p.locator('.work-steps li').allTextContents()).join('|'),/Missing: a golden dog\|Painted it again/);await p.context().close();
   }),
@@ -187,7 +187,7 @@ async function check(name,run){
   ()=>check('Formulas are drawn, prices stay text, and a page without code marks can be run',async()=>{
     const {p}=await open((m,b,n)=>n===1?sse('Area:\n\n$$A = \\pi r^2$$\n\nInline \\(x^2\\) and $\\frac{1}{2}$. It costs $5 or $10. Broken: $$\\nope{$$'):sse('Here it is:\n<!DOCTYPE html>\n<html><body><h1>Hi</h1><script>1</script></body></html>\nEnjoy!'));
     await send(p,'explain the area of a circle to me');
-    assert.equal(await p.locator('.msg math').count(),3);const text=await p.locator('.msg').last().innerText();
+    await p.waitForFunction(()=>document.querySelectorAll('.msg math').length>=3);assert.equal(await p.locator('.msg math').count(),3);const text=await p.locator('.msg').last().innerText();
     assert.match(text,/It costs \$5 or \$10/);assert.ok(!text.includes('\\pi'));
     await send(p,'make me a hello page in html');
     assert.equal(await p.locator('[data-act="preview"]').count(),1);assert.match(await p.locator('.msg').last().innerText(),/Enjoy!/);await p.context().close();

@@ -37,15 +37,16 @@ function draw(){
   view.body.querySelector("form").onsubmit=e=>{
     e.preventDefault();
     const name=words(kit.$("perName").value,40),text=kit.$("perText").value.trim().slice(0,1500);if(!name||!text)return;
-    if(view.edit)Object.assign(view.edit,{name,text});else{if(own().length>=30)return kit.toast("Delete one first: 30 is the most.");own().push({id:"own-"+id(),name,text});}
-    choose((view.edit||own().at(-1)).id);view.edit=null;draw();kit.toast(name+" is on.");
+    const old=view.edit&&own().find(p=>p.id===view.edit.id);
+    if(old)Object.assign(old,{name,text});else{if(own().length>=30)return kit.toast("Delete one first: 30 is the most.");own().push({id:"own-"+id(),name,text});}
+    choose((old||own().at(-1)).id);view.edit=null;draw();kit.toast(name+" is on.");
   };
 }
 function openPersonality(){
   if(!view){
     view=kit.dialog({id:"personality",title:"Personality",wide:true});
     clicks(view.el,{pick(v){choose(v);view.edit=null;draw();view.body.querySelector('[aria-checked=true]').focus();},edit(v){view.edit=own().find(p=>p.id===v);draw();kit.$("perName").focus();},
-      async remove(){if(!await kit.ask("Delete “"+view.edit.name+"”?","Xeroyo goes back to Balanced if it was in use.","Delete"))return;own().splice(own().indexOf(view.edit),1);if(kit.settings.personality===view.edit.id)choose("balanced");view.edit=null;kit.persist();draw();}});
+      async remove(){if(!await kit.ask("Delete “"+view.edit.name+"”?","Xeroyo goes back to Balanced if it was in use.","Delete"))return;const at=own().findIndex(p=>p.id===view.edit.id);if(at>=0)own().splice(at,1);if(kit.settings.personality===view.edit.id)choose("balanced");view.edit=null;kit.persist();draw();}});
   }
   view.edit=null;draw();view.open();
 }
@@ -97,7 +98,7 @@ function drawFamily(){
     if(wait>0)return problem(form,"Too many wrong tries. Wait "+wait+" seconds.");
     b.disabled=true;const good=await hash(value,s.salt)===s.hash;b.disabled=false;
     if(good)return off();
-    s.wrong=(s.wrong||0)+1;if(s.wrong%5===0)s.until=Date.now()+6e4;kit.persist();kit.$("famPin").value="";problem(form,"That PIN is not right.");
+    const now=state();now.wrong=(now.wrong||0)+1;if(now.wrong%5===0)now.until=Date.now()+6e4;kit.persist();kit.$("famPin").value="";problem(form,"That PIN is not right.");
   };
   const forgot=kit.$("famForgot");
   if(forgot)forgot.onsubmit=async e=>{

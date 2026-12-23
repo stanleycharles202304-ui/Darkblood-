@@ -317,7 +317,7 @@ export async function readURL(url,signal,desktop){
       const root=tpl.content.querySelector("article,main")||tpl.content;
       content=root.textContent.replace(/\s+/g," ").trim();
     }else content=r.body;
-  }else content=await load("https://r.jina.ai/"+url,signal,false,8000);
+  }else content=await load("https://r.jina.ai/"+url,signal,false,9000);
   if(!content.trim()||/^Warning: Target URL returned error/im.test(content))throw new Error("The page could not be read.");
   return {url,text:content,kind:"Page",title:new URL(url).hostname};
 }

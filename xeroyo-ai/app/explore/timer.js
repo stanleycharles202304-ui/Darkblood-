@@ -42,6 +42,7 @@ function update(){
   if(ring>0&&timers().some(t=>t.done)){if(ring--%4===0)beep([880,880,1100],.13);}else ring=0;
 }
 hooks.start.push(draw);
+hooks.synced.push(()=>draw());
 hooks.tools.push(({userMsg})=>userMsg.code?[]:[{
   name:"start_timer",last:true,description:"Start a countdown timer on the user's screen, when they ask for a timer.",
   parameters:schema({minutes:num("Length in minutes, 0.5 is 30 seconds"),label:say("What it is for, one to three words")},["minutes"]),
