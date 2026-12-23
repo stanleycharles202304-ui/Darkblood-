@@ -43,7 +43,7 @@ function home(){
     ${all.length?`<h3 class="section-title">Your decks</h3><div class="x-list">${all.map(row).join("")}</div>`:""}`;
   kit.$("studyFile").onchange=readFile;
 }
-const row=d=>{const n=due(d).length;return `<article class="x-row"><div><b>${esc(d.title)}</b><small>${d.cards.length} cards · ${n?n+" to practise now":"all known for now"}${d.best!=null?" · best "+d.best+"%":""}</small></div>
+const row=d=>{const n=due(d).length;return `<article class="x-row"><div><b data-raw>${esc(d.title)}</b><small>${d.cards.length} cards · ${n?n+" to practise now":"all known for now"}${d.best!=null?" · best "+d.best+"%":""}</small></div>
   <div class="x-buttons">${button("quiz","Quiz",{data:d.id})}${button("cards","Flashcards",{data:d.id})}<button type="button" class="icon-btn" data-do="remove" data-value="${esc(d.id)}" aria-label="Delete ${esc(d.title)}" title="Delete">${kit.icon("trash-2")}</button></div></article>`;};
 async function readFile(e){
   const f=e.target.files[0],name=kit.$("studyName");e.target.value="";if(!f)return;
@@ -70,7 +70,7 @@ async function make(_,b){
 }
 function ready(deck){
   frame();
-  screen.innerHTML=`<div class="x-score"><h3>${esc(deck.title)}</h3><p>${deck.cards.length} cards, saved in your decks.</p></div>
+  screen.innerHTML=`<div class="x-score"><h3 data-raw>${esc(deck.title)}</h3><p>${deck.cards.length} cards, saved in your decks.</p></div>
     <div class="x-buttons center">${button("quiz","Start quiz",{main:true,data:deck.id})}${button("cards","Flashcards",{data:deck.id})}${button("home","All decks")}</div>`;
 }
 const pick=(deck,only)=>{const ready=only||due(deck),list=ready.length?ready:deck.cards;return [...list].sort((a,b)=>a.box-b.box||Math.random()-.5).slice(0,20);};
@@ -91,7 +91,7 @@ function flash(deckId){
     if(!card){
       screen.innerHTML=`<div class="x-score"><strong>${known}<small> of ${total}</small></strong><p>known at the first try. The others came back until you knew them.</p></div><div class="x-buttons center">${button("quiz","Now the quiz",{main:true,data:deck.id})}${button("home","All decks")}</div>`;return;
     }
-    screen.innerHTML=`<p class="x-step">${esc(deck.title)}<span>${queue.length} left</span></p>
+    screen.innerHTML=`<p class="x-step"><b data-raw>${esc(deck.title)}</b><span>${queue.length} left</span></p>
       <button type="button" class="x-flip" aria-label="Turn the card"><span class="x-face"><span class="md">${md(card.q)}</span><small>Tap to turn</small></span><span class="x-face back" aria-hidden="true"><span class="md">${md(card.a)}</span>${card.why?`<span class="md x-why">${md(card.why)}</span>`:""}</span></button>
       <div class="x-buttons center" hidden><button type="button" class="btn">Not yet</button><button type="button" class="btn btn-primary">I knew it</button></div>`;
     const flip=screen.querySelector(".x-flip"),bar=screen.querySelector(".x-buttons"),[no,yes]=bar.children;
@@ -106,11 +106,11 @@ hooks.features.push({id:"study",group:"Write and learn",icon:"graduation-cap",ti
 // In the chat: the AI writes the questions and the message gets buttons to start.
 cards.deck=(box,card)=>{
   const deck=decks().find(d=>d.id===card.id);
-  box.innerHTML=deck?`<div class="x-card-head">${kit.icon("graduation-cap")}<div><b>${esc(deck.title)}</b><small>${deck.cards.length} questions, saved in Study</small></div></div><div class="x-buttons">${button("quiz","Start quiz",{main:true})}${button("cards","Flashcards")}</div>`:`<small>${esc(card.title)} was deleted.</small>`;
+  box.innerHTML=deck?`<div class="x-card-head">${kit.icon("graduation-cap")}<div><b data-raw>${esc(deck.title)}</b><small>${deck.cards.length} questions, saved in Study</small></div></div><div class="x-buttons">${button("quiz","Start quiz",{main:true})}${button("cards","Flashcards")}</div>`:`<small>${esc(card.title)} was deleted.</small>`;
   clicks(box,{quiz(){frame();view.open();startQuiz(deck.id);},cards(){frame();view.open();flash(deck.id);}});
 };
 hooks.tools.push(({chat,userMsg})=>userMsg.code||!hooks.isOn("study")?[]:[{
-  name:"make_quiz",last:true,description:"Make an interactive quiz with flashcards that the user can play. Use it whenever they want to be quizzed or tested, practise, revise or get flashcards. Write the questions yourself, 10 unless they say another number.",
+  name:"make_quiz",last:true,description:"Make an interactive quiz with flashcards that the user can play. Use it whenever they want to be quizzed or tested, practise, revise or get flashcards. Write the questions yourself, 10 unless they say another number, with one answer that is certainly right and no wrong answer that could also be right.",
   parameters:schema({title:say("Short title"),cards:list(schema({q:say("Question"),a:say("The one correct answer, short"),wrong:list(say("A plausible wrong answer"),"Three wrong answers"),why:say("One sentence that explains it")}),"The questions")}),
   run(data){
     const deck=saveDeck(unpack(data));

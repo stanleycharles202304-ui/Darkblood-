@@ -23,14 +23,14 @@ hooks.instructions.push(({chat})=>{
 });
 hooks.message.push((el,m,index)=>{
   const h=index===0&&m.role==="user"&&kit.current()?.helper;if(!h)return;
-  const tag=document.createElement("span");tag.className="x-using";tag.innerHTML=kit.icon(ICONS.includes(h.icon)?h.icon:"star")+esc(words(h.name,40));el.querySelector(".body").prepend(tag);
+  const tag=document.createElement("span");tag.className="x-using";tag.dataset.raw="";tag.innerHTML=kit.icon(ICONS.includes(h.icon)?h.icon:"star")+esc(words(h.name,40));el.querySelector(".body").prepend(tag);
 });
 let view,edit=null;
 function draw(){
   const extra=hooks.catalog().filter(f=>f.optional);
   view.body.innerHTML=edit?form():`<div class="x-head"><h3>My tools</h3><div class="x-buttons">${button("import","Import",{icon:"upload"})}${mine().length?button("export","Export all",{icon:"download"}):""}</div></div>
     <p class="help">Tell Xeroyo once how to do a job, and start a chat with it any time. A tool is only text, so it can’t run anything on your device.</p><input type="file" id="toolFile" accept=".json,application/json" hidden>
-    <div class="x-list">${mine().map(t=>`<article class="x-row"><span class="x-icon">${kit.icon(t.icon)}</span><div><b>${esc(t.name)}</b><small>${esc(words(t.instructions,110))}</small></div><div class="x-buttons">${button("use","Start",{data:t.id,main:true})}<button type="button" class="icon-btn" data-do="edit" data-value="${esc(t.id)}" aria-label="Edit ${esc(t.name)}" title="Edit">${kit.icon("pencil")}</button><button type="button" class="icon-btn" data-do="export" data-value="${esc(t.id)}" aria-label="Export ${esc(t.name)}" title="Export">${kit.icon("download")}</button></div></article>`).join("")||'<p class="help">No tools yet.</p>'}</div>
+    <div class="x-list">${mine().map(t=>`<article class="x-row"><span class="x-icon">${kit.icon(t.icon)}</span><div><b data-raw>${esc(t.name)}</b><small data-raw>${esc(words(t.instructions,110))}</small></div><div class="x-buttons">${button("use","Start",{data:t.id,main:true})}<button type="button" class="icon-btn" data-do="edit" data-value="${esc(t.id)}" aria-label="Edit ${esc(t.name)}" title="Edit">${kit.icon("pencil")}</button><button type="button" class="icon-btn" data-do="export" data-value="${esc(t.id)}" aria-label="Export ${esc(t.name)}" title="Export">${kit.icon("download")}</button></div></article>`).join("")||'<p class="help">No tools yet.</p>'}</div>
     <div class="x-buttons">${button("make","Make a tool",{main:!mine().length,icon:"plus"})}</div>
     <h3 class="section-title">Extra tools</h3><p class="help">Switch off what you don’t use. It then disappears from Explore and the AI no longer offers it.</p>
     <div class="group">${extra.map(f=>`<div class="row"><label for="on-${esc(f.id)}">${esc(f.title)}<small>${esc(f.text)}</small></label><input class="switch" type="checkbox" id="on-${esc(f.id)}" data-id="${esc(f.id)}"${hooks.isOn(f.id)?" checked":""}></div>`).join("")}</div>`;

@@ -51,7 +51,7 @@ function build(){
     <section id="writeResult" hidden aria-live="polite">
       <div class="x-head"><h3>Result</h3><label class="x-check"><input type="checkbox" id="writeShow" checked>Show changes</label></div>
       <p class="help" id="writeSummary"></p>
-      <div class="x-text" id="writeOut" dir="auto"></div>
+      <div class="x-text" id="writeOut" dir="auto" data-raw></div>
       <div class="x-buttons">${button("copy","Copy",{icon:"copy",main:true})}${button("message","Put in message box")}${button("again","Improve this one further")}</div>
     </section>`});
   const $=kit.$;

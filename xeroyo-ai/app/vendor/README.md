@@ -4,7 +4,7 @@ Third-party files bundled so Xeroyo works offline and inside the desktop app.
 |---|---|---|---|
 | marked.esm.js | marked | 18.4.2 | MIT |
 | purify.es.js | dompurify | 3.5.2 | Apache-2.0 / MPL-2.0 |
-| icons.js | lucide-static | 1.94.0 | ISC |
+| icons.js, ../explore/icons.js | lucide-static | 1.94.0 | ISC |
 | katex.js | katex | 0.19.1 | MIT |
 | highlight.js | highlight.js | 11.13.0 | BSD-3-Clause |
 | inter.woff2 | @fontsource-variable/inter | 5.3.2 | OFL-1.1 |

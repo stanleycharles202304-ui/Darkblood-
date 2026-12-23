@@ -50,7 +50,7 @@ function ring(list,missed){
   const old=alarm.isConnected&&!missed?alarm.ids:[],ids=[...new Set([...old,...list.map(r=>r.id)])];
   alarm.ids=ids;
   const rows=ids.map(rid=>reminders().find(r=>r.id===rid)).filter(Boolean);
-  alarm.innerHTML=`${kit.icon("bell-ring")}<div><small>${missed?"While Xeroyo was closed":"Reminder"}</small>${rows.map(r=>`<b>${esc(r.text)}</b>${missed?`<small>${esc(when(r.last||r.at))}</small>`:""}`).join("")}
+  alarm.innerHTML=`${kit.icon("bell-ring")}<div><small>${missed?"While Xeroyo was closed":"Reminder"}</small>${rows.map(r=>`<b data-raw>${esc(r.text)}</b>${missed?`<small>${esc(when(r.last||r.at))}</small>`:""}`).join("")}
     <div class="x-buttons">${button("done","Done",{main:true})}${button("later","In 10 minutes")}</div></div>`;
   onTop(alarm);
   if(!missed)beep([660,880,660,880],.17);
@@ -68,6 +68,7 @@ function check(){
   if(late.length)ring(late,true);
   if(fresh.length){ring(fresh);fresh.forEach(r=>notify("Reminder",r.text,"reminder-"+r.id));}
 }
+(hooks.synced||=[]).push(()=>{check();replan();if(view?.el.open)draw();});
 hooks.start.push(()=>{clearInterval(watching);watching=setInterval(check,5000);check();replan();});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&watching)check();});
 
@@ -88,7 +89,7 @@ export function calendarFile(r){
 }
 const calendar=r=>kit.saveBlob(new Blob([calendarFile(r)],{type:"text/calendar"}),"reminder.ics");
 let view;
-const row=r=>`<article class="x-row"><div><b dir="auto">${esc(r.text)}</b><small>${esc(when(r.fired?r.last||r.at:r.at))}${r.repeat!=="none"?" · "+REPEATS[r.repeat]:""}${r.fired?" · passed":""}</small></div>
+const row=r=>`<article class="x-row"><div><b dir="auto" data-raw>${esc(r.text)}</b><small>${esc(when(r.fired?r.last||r.at:r.at))}${r.repeat!=="none"?" · "+REPEATS[r.repeat]:""}${r.fired?" · passed":""}</small></div>
   <div class="x-buttons">${r.fired?"":`<button type="button" class="icon-btn" data-do="calendar" data-value="${esc(r.id)}" aria-label="Add to calendar" title="Add to calendar">${kit.icon("calendar-plus")}</button>`}<button type="button" class="icon-btn" data-do="remove" data-value="${esc(r.id)}" aria-label="Delete ${esc(r.text)}" title="Delete">${kit.icon("trash-2")}</button></div></article>`;
 function draw(){
   const next=coming(),past=reminders().filter(r=>r.fired);
@@ -125,7 +126,7 @@ hooks.features.push({id:"reminders",group:"Every day",icon:"bell",title:"Reminde
 // ---------------------------------------------------------------- in the chat
 cards.reminder=(box,card)=>{
   const r=reminders().find(r=>r.id===card.id),gone=!r||r.fired;
-  box.innerHTML=`<div class="x-card-head">${kit.icon("bell")}<div><b dir="auto">${esc(card.text)}</b><small>${esc(when(r?r.at:card.at))}${card.repeat!=="none"?" · "+REPEATS[card.repeat]:""}${gone?" · done or removed":""}</small></div></div>
+  box.innerHTML=`<div class="x-card-head">${kit.icon("bell")}<div><b dir="auto" data-raw>${esc(card.text)}</b><small>${esc(when(r?r.at:card.at))}${card.repeat!=="none"?" · "+REPEATS[card.repeat]:""}${gone?" · done or removed":""}</small></div></div>
     ${gone?"":`<small class="x-truth"></small><div class="x-buttons">${button("calendar","Add to calendar",{icon:"calendar-plus"})}${button("list","All reminders")}<span class="x-allow"></span></div>`}`;
   if(gone)return;
   clicks(box,{calendar:()=>calendar(r),list:openReminders,async allow(){await ask();kit.renderAll();}});

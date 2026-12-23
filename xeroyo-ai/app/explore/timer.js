@@ -22,7 +22,7 @@ function draw(){
       stop(v){const l=timers(),at=l.findIndex(t=>t.id===v);if(at>=0)l.splice(at,1);kit.persist();replan();draw();}
     });
   }
-  box.innerHTML=list.map(t=>`<div class="x-timer${t.done?" done":""}" data-id="${esc(t.id)}"><span><small>${esc(t.label)}</small><b>${t.done?"Time is up":clock(left(t))}</b></span>
+  box.innerHTML=list.map(t=>`<div class="x-timer${t.done?" done":""}" data-id="${esc(t.id)}"><span><small data-raw>${esc(t.label)}</small><b>${t.done?"Time is up":clock(left(t))}</b></span>
     ${t.done?"":`<button type="button" class="icon-btn" data-do="hold" data-value="${esc(t.id)}" aria-label="${t.paused!=null?"Go on":"Pause"}">${kit.icon(t.paused!=null?"play":"pause")}</button>`}
     <button type="button" class="text-btn" data-do="more" data-value="${esc(t.id)}" aria-label="One minute more">+1 min</button><button type="button" class="icon-btn" data-do="stop" data-value="${esc(t.id)}" aria-label="Remove timer">${kit.icon("x")}</button></div>`).join("");
   onTop(box);tick||=setInterval(update,250);

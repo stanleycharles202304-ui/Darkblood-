@@ -91,7 +91,7 @@ function drawFamily(){
       if(!/^\d{4,8}$/.test(value))return problem(form,"Use 4 to 8 digits.");
       if(value!==kit.$("famAgain").value)return problem(form,"The two PINs are not the same.");
       b.disabled=true;const salt=[...crypto.getRandomValues(new Uint8Array(16))];
-      Object.assign(s,{hash:await hash(value,salt),salt,on:true,wrong:0,until:0});await kit.persist();guard.close();kit.toast("Family mode is on.");return;
+      const sum=await hash(value,salt);Object.assign(state(),{hash:sum,salt,on:true,wrong:0,until:0});await kit.persist();guard.close();kit.toast("Family mode is on.");return;
     }
     const wait=Math.ceil(((s.until||0)-Date.now())/1000);
     if(wait>0)return problem(form,"Too many wrong tries. Wait "+wait+" seconds.");

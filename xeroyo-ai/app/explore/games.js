@@ -37,7 +37,7 @@ function openChess(){
     board=kit.dialog({id:"chess",title:"Chess",wide:true,html:`<div class="x-chess"><div class="x-board" role="group" aria-label="Chess board"></div>
       <div class="x-side"><p class="x-status" role="status"></p>
         <div class="x-fields"><label>Opponent<select id="chessLevel">${Object.entries(LEVELS).map(([v,t])=>`<option value="${v}">${t}</option>`).join("")}</select></label><label>You play<select id="chessSide"><option value="1">White</option><option value="-1">Black</option></select></label></div>
-        <ol class="x-moves" aria-label="Moves"></ol>
+        <ol class="x-moves" data-raw aria-label="Moves"></ol>
         <div class="x-buttons">${button("undo","Take back",{icon:"undo-2"})}${button("fresh","New game",{icon:"rotate-ccw"})}</div>
         <p class="help">The opponent runs on this device, also without a connection. Your game is kept when you close this.</p></div></div>`});
     const el=board.el;
@@ -117,7 +117,7 @@ async function reply(){
   if(g.over||g.p.turn===m.side)return;
   const mine=++turnOf,began=Date.now(),c=await think([...m.moves],m.level);
   await new Promise(done=>setTimeout(done,Math.max(0,450-(Date.now()-began))));
-  if(mine===turnOf&&c&&match()===m)move(c);
+  if(mine===turnOf&&c)move(c);
 }
 
 // ---------------------------------------------------------------- trivia
@@ -142,7 +142,7 @@ function openTrivia(){
 }
 function triviaMenu(){
   const s=saved(),r=s.round;
-  screen.innerHTML=`${r?.queue?.length?`<div class="x-row"><div><b>${esc(r.title)}</b><small>${Object.keys(r.first).length} of ${r.items.length} answered</small></div>${button("resume","Resume",{main:true,icon:"play"})}</div>`:""}
+  screen.innerHTML=`${r?.queue?.length?`<div class="x-row"><div><b data-raw>${esc(r.title)}</b><small>${Object.keys(r.first).length} of ${r.items.length} answered</small></div>${button("resume","Resume",{main:true,icon:"play"})}</div>`:""}
     <h3 class="section-title">Ready to play, no connection needed</h3>
     <div class="x-chips">${["Mixed",...CATEGORIES].map(c=>button("offline",c,{data:c})).join("")}</div>
     <h3 class="section-title">Questions about anything</h3>
@@ -157,9 +157,9 @@ function startOffline(from){
   runTrivia({...round(shuffle(list)),title:from});
 }
 function runTrivia(state){
-  const s=saved();s.round=state;kit.persist();
+  saved().round=state;kit.persist();
   screen.innerHTML="<div></div>";
-  play(screen.firstElementChild,state,{onSave:()=>kit.persist(),onDone(r){
+  play(screen.firstElementChild,state,{onSave(){saved().round=state;kit.persist();},onDone(r){const s=saved();
     const score=Math.round(10*r.right/r.total);s.round=null;s.rounds++;s.best=Math.max(s.best,score);kit.persist();
     result(screen,r,state.title,button("menu","Play again",{main:true}));
   }});

@@ -197,6 +197,12 @@ async function check(name,run){
     assert.equal(await p.locator('.x-story a').getAttribute('href'),'https://news1.example.com/a');await shot(p,'briefing');
     const n=outside.length;await shut(p,'briefing');await p.click('#homeExtras [data-do=briefing]');await p.waitForSelector('.x-story');assert.equal(outside.length,n,'kept for a while');await p.context().close();
   })),
+  ()=>check('News comes from the page of the day, also when the AI is busy, and old news is not shown',async()=>{
+    const item=n=>`<li><a href="/wiki/X">Topic</a><ul><li>Something important number ${n} happened in a large city today. <a rel="nofollow" class="external text" href="https://paper${n}.example.com/x">(Paper)</a></li></ul></li>`;
+    let busy=true;const {p,calls}=await open(()=>busy?503:sse('{"stories":[]}'),{other:u=>/Current_events/.test(decodeURIComponent(u))?json({parse:{text:'<div>'+[1,2,3].map(item).join('')+'<ul><li>edit this page now and forever and ever and ever</li></ul></div>'}}):'offline'});
+    await p.click('#homeExtras [data-do=briefing]');await p.waitForSelector('.x-story');assert.equal(await p.locator('.x-story').count(),5);assert.match(await p.innerText('.x-story'),/^Something important number 1 happened/);assert.match(await p.innerText('.x-news'),/From Wikipedia/);
+    busy=false;await p.click('#briefing [data-do=refresh]');await p.waitForFunction(()=>/No fresh news/.test(document.querySelector('.x-newsjob').textContent));assert.match(task(calls.at(-1)),/three days old/);await p.context().close();
+  }),
   ()=>check('Tour is offered once, tips can be closed and switched off',()=>both(async size=>{
     const {p}=await open(()=>sse('ok'),size);assert.match(await p.innerText('#homeExtras'),/New here/);await shot(p,'home-new');
     await p.click('#homeExtras [data-do=tour]');for(let i=1;i<=5;i++){assert.match(await p.innerText('.x-tour'),new RegExp('Step '+i+' of 5'));if(i===1)await shot(p,'tour');await p.click('#tour [data-go="1"]');}
@@ -212,7 +218,7 @@ async function check(name,run){
     await p.click(size.isMobile?'#topNew':'#newChatBtn');await send(p,'hello again');assert.doesNotMatch(task(calls[1]),/BANANA/);
     await go(p,'tools');const got=p.waitForEvent('download');await p.locator('#tools .x-row [data-do=export]').click();const file=await (await got).path(),saved=JSON.parse(fs.readFileSync(file));assert.equal(saved.format,'xeroyo-tools/1');
     saved.tools[0]={name:'Imported',icon:'"><script>',instructions:'Be brief',run:'alert(1)'};
-    await p.setInputFiles('#toolFile',{name:'t.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(saved))});assert.match(await p.innerText('#ask'),/Import “Imported”[\s\S]+Be brief/);await p.click('#yes');await p.waitForFunction(()=>document.querySelectorAll('#tools .x-row').length===2);await shot(p,'tools');
+    await p.setInputFiles('#toolFile',{name:'t.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(saved))});await p.waitForSelector('#ask[open]');assert.match(await p.innerText('#ask'),/Import “Imported”[\s\S]+Be brief/);await p.click('#yes');await p.waitForFunction(()=>document.querySelectorAll('#tools .x-row').length===2);await shot(p,'tools');
     const kept=await p.evaluate(async()=>(await import('./kit.js')).kit.data('mytools').at(-1));assert.deepEqual({...kept,id:0},{id:0,name:'Imported',icon:'star',instructions:'Be brief'});
     await p.setInputFiles('#toolFile',{name:'t.json',mimeType:'application/json',buffer:Buffer.from('{"a":1}')});await p.waitForFunction(()=>/not a file with Xeroyo tools/.test(document.getElementById('toast').textContent));
     await p.locator('#on-study').click();await shut(p,'tools');await send(p,'quiz me');assert(!calls[2].tools.some(t=>t.function.name==='make_quiz'));assert.doesNotMatch(task(calls[2]),/Quizzes and flashcards from/);assert.match(task(calls[2]),/Imported \(Your own tool\)/);
