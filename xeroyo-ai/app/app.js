@@ -17,6 +17,8 @@ import {startWork,finishedWork} from "./work.js";
 import {previewPane,combine,isPage,hasScript,testPage} from "./preview.js";
 import {GUIDE,PLACES,openPlace} from "./guide.js";
 import {calls} from "./call.js";
+import {canDictate,dictate} from "./dictate.js";
+import {fillVoiceSelect} from "./voices.js";
 import {kit,hooks} from "./kit.js";
 import {openExplore,openPlus,runFeature} from "./explore.js";
 import "./features.js";
@@ -483,7 +485,7 @@ function updateSendBtn() {
 
 async function send(textOverride,extra={}) {
   if (controller || !profile) return;
-  if(recog){recog.onresult=null;recog.abort();}
+  recog?.abort();
   const text = (textOverride ?? $("input").value).trim();
   if (!text && pending.length === 0 && !activeFile) return;
   if(activeFile?.reading)return toast("Still reading "+activeFile.name+". One moment.");
@@ -664,30 +666,17 @@ function closePreview(){previewHtml="";livePreview.close();}
 function downloadText(name, text, type = "text/html") { saveBlob(new Blob([text], { type }), name); }
 
 // ---------------------------------------------------------------- voice
-let recog = null;
+let recog = null; // while someone dictates: {stop(),abort()}, see dictate.js
 function toggleMic() {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) { toast("Voice typing is unavailable here. Try the microphone on your keyboard."); return; }
-  if (recog) { try{recog.stop();}catch{recog=null;$("micBtn").classList.remove("on");}return; }
-  recog = new SR();
-  recog.lang = navigator.language || "en-US";
-  recog.interimResults = true; recog.continuous = true;
+  if (recog) { recog.stop(); return; }
+  if (!canDictate()) { toast("Voice typing is unavailable here. Try the microphone on your keyboard."); return; }
   const base = $("input").value ? $("input").value.trimEnd() + " " : "";
-  recog.onresult = (e) => {
-    let t = "";
-    for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript;
-    $("input").value = base + t; autoGrow(); updateSendBtn();
-  };
-  recog.onerror = (e) => {
-    if(e.error==="aborted")return; // Sending a message or signing out ends voice typing.
-    toast(e.error==="not-allowed"?"Microphone permission was denied.":
-      e.error==="no-speech"?"No speech was heard. Tap the microphone to try again.":
-      DESKTOP&&["network","service-not-allowed"].includes(e.error)?"Voice typing isn’t available in the Windows app. Press Windows + H to dictate.":
-      "Voice typing stopped: "+e.error);
-  };
-  recog.onend = () => { recog = null; $("micBtn").classList.remove("on"); };
-  try{recog.start();}catch{recog=null;toast("Voice input is unavailable on this device.");return;}
   $("micBtn").classList.add("on");
+  recog = dictate({
+    onText: text => { $("input").value = base + text; autoGrow(); updateSendBtn(); },
+    onLevel: level => $("micBtn").style.setProperty("--level", level),
+    onEnd: () => { recog = null; $("micBtn").classList.remove("on"); }
+  });
 }
 const voices=()=>window.speechSynthesis?.getVoices()||[];
 function speak(text) {
@@ -725,12 +714,7 @@ $("callBtn").onclick=()=>{
 };
 
 // ---------------------------------------------------------------- settings dialog
-function fillVoices(){
-  const mine=(navigator.language||"en").slice(0,2),list=voices().sort((a,b)=>b.lang.startsWith(mine)-a.lang.startsWith(mine)||a.name.localeCompare(b.name));
-  $("voice").replaceChildren(new Option("Automatic",""),...list.map(v=>new Option(v.name+" · "+v.lang,v.voiceURI)));
-  $("voice").value=settings.voice;
-  if($("voice").selectedIndex<0)$("voice").value="";
-}
+const fillVoices=()=>fillVoiceSelect($("voice"));
 function fillSettings(){
   for(const key of ["style","imageSize","persona"])$(key).value=settings[key];
   $("webSearch").checked=settings.webSearch;

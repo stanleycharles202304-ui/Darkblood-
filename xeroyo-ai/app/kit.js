@@ -35,7 +35,7 @@ export const kit={
   setting({section,key,value,label,help="",type="switch",options=[],changed=()=>{}}){
     kit.settings[key]=value;
     if(type==="select")kit.choices[key]=options.map(o=>o[0]);
-    let group=[...document.querySelectorAll("#settings .section-title")].find(h=>h.textContent===section)?.nextElementSibling;
+    let group=[...document.querySelectorAll("#settings .section-title")].find(h=>(h.dataset.section||h.textContent)===section)?.nextElementSibling;
     if(!group){
       const h=document.createElement("h3");h.className="section-title";h.textContent=section;
       group=document.createElement("div");group.className="group";

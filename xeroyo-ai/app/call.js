@@ -2,12 +2,17 @@
 //
 // Speech to text: iPhone and iPad use Apple's recognizer, which is part of the system. The Windows app has
 // none that works, so short clips go to a free hosted model that accepts audio without an account.
-// Text to speech is always the device's own voice.
+// Text to speech is one of the voices that the device has (voices.js).
+import {tuneVoice,speechLanguage,languageOf,isOnline,fillVoiceSelect,pickVoice,hello,mood} from "./voices.js";
+import {englishName,ownName,match,base} from "./languages.js";
+import {pickSpeech} from "./lang.js";
+import {t,language} from "./i18n.js";
 
 // Kilo AI Gateway: documented anonymous access to free models, counted per internet address.
 const STT={url:"https://ai-gateway.kilo.ai/api/v1/chat/completions",model:"nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"};
 const ONLINE_NOTE="Your voice is sent to Kilo and NVIDIA, who may keep it. Leave private details out.";
 const DEVICE_NOTE="Apple turns your voice into text and may process it online.";
+const SPEAKS_ONLINE=" The natural voices in Edge are spoken by Microsoft.";
 const STT_MS=15000, FRAMES=50; // sound pieces per second
 const store={get(k){try{return localStorage.getItem(k);}catch{return null;}},set(k,v){try{localStorage.setItem(k,v);}catch{}}};
 
@@ -18,22 +23,24 @@ function plain(line){
     .replace(/!\[[^\]]*\]\([^)]*\)/g," ")
     .replace(/\[([^\]]+)\]\([^)]*\)/g,"$1")
     .replace(/\[\d+\](?:,?\s*\[\d+\])*/g,"")
-    .replace(/<?\b(?:https?:\/\/|www\.)[^\s<>)\]]+[^\s<>)\].,!?;:]>?/gi,"the link in the chat")
-    .replace(/`([^`]*)`/g,(_,code)=>/^[\w .-]{1,24}$/.test(code)?code:"the code in the chat")
+    .replace(/<?\b(?:https?:\/\/|www\.)[^\s<>)\]]+[^\s<>)\].,!?;:]>?/gi,()=>t("the link in the chat"))
+    .replace(/`([^`]*)`/g,(_,code)=>/^[\w .-]{1,24}$/.test(code)?code:t("the code in the chat"))
     .replace(/<\/?[a-z][^>]*>/gi," ")
     .replace(/^\s*(?:#{1,6}|[-*+•]|>+)\s+/,"")
-    .replace(/(\d)\s*[*×]\s*(?=\d)/g,"$1 times ")
+    .replace(/(\d)\s*[*×]\s*(?=\d)/g,language()==="en"?"$1 times ":"$1 × ")
     .replace(/[\p{Extended_Pictographic}\u{FE0F}\u{200D}\u{1F3FB}-\u{1F3FF}]/gu,"")
     .replace(/[*_~`#|<>\\{}[\]$]+/g," ")
     .replace(/\s+/g," ").replace(/\s+([.,!?;:])/g,"$1").trim();
 }
 // Takes the answer as it streams and returns each sentence as soon as it is complete.
+// quick: the first clause doesn't wait for the end of its sentence, so the voice starts sooner.
 export class Reader{
+  constructor(quick=false){this.quick=quick;}
   rest="";until=null;code=false;table=false;
   push(piece,done=false){
     this.rest+=piece;
     const out=[],say=text=>{
-      if(/^\s*\|/.test(text)){if(!this.table)out.push("There’s a table in the chat.");this.table=true;return;}
+      if(/^\s*\|/.test(text)){if(!this.table)out.push(t("There’s a table in the chat."));this.table=true;return;}
       const words=plain(text);
       if(/[\p{L}\p{N}]/u.test(words))out.push(words);
     };
@@ -54,11 +61,16 @@ export class Reader{
         say(part);from=stop;
       }
       if(block||done){say(text.slice(from));from=text.length;}
-      if(!block){this.rest=text.slice(from);break;}
+      if(out.length)this.quick=false;
+      if(!block){
+        const clause=this.quick&&/^\s*[^|\-*#>`\s][^`|[]{22,}?(?:[,;:–—]\s|[，、；：])/.exec(text);
+        if(clause){this.quick=false;say(clause[0]);from=clause[0].length;}
+        this.rest=text.slice(from);break;
+      }
       this.rest=this.rest.slice(block.index+block[0].length);
       if(block[1]){
         this.until=block[1]==="```"?/\n[ \t]*```/:/\n[ \t]*~~~/;
-        if(!this.code)out.push("The code is in the chat.");
+        if(!this.code)out.push(t("The code is in the chat."));
         this.code=true;
       }else this.until=/<\/think>/;
     }
@@ -114,7 +126,7 @@ export class Ear{
       if(this.low>.5*this.part/this.count)this.floor=Math.max(this.floor,this.low);
       this.low=1;this.part=this.count=0;
     }
-    if(this.still<.9*FRAMES&&this.length<40*FRAMES)return "";
+    if(this.still<.75*FRAMES&&this.length<40*FRAMES)return "";
     return this.stop();
   }
   stop(){
@@ -141,13 +153,13 @@ export function wav(pieces,rate){
 }
 const base64=blob=>new Promise((yes,no)=>{const r=new FileReader();r.onload=()=>yes(r.result.split(",")[1]);r.onerror=()=>no(r.error);r.readAsDataURL(blob);});
 const trouble=message=>new Error(message);
-async function transcribe(clip,signal){
+// language: the one the speaker probably uses, as a tag such as "es-ES".
+export async function transcribe(clip,signal,tag=speechLanguage()){
   const ctl=new AbortController(),halt=()=>ctl.abort(),timer=setTimeout(halt,STT_MS);
   signal.addEventListener("abort",halt,{once:true});
   try{
     signal.throwIfAborted();
-    let language="";
-    if(!/^en/i.test(navigator.language||"en"))try{language="The speaker probably uses "+new Intl.DisplayNames(["en"],{type:"language"}).of(navigator.language.split("-")[0])+". ";}catch{}
+    const language=base(tag)==="en"?"":"The speaker probably uses "+englishName(match(tag)||base(tag))+". ";
     const r=await fetch(STT.url,{method:"POST",signal:ctl.signal,credentials:"omit",redirect:"error",referrerPolicy:"no-referrer",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({model:STT.model,stream:false,temperature:0,max_tokens:800,reasoning:{enabled:false},messages:[{role:"user",content:[
         {type:"text",text:language+"Transcribe this recording word for word in the language spoken. Reply with only the transcript. If nobody speaks, reply with [silence]."},
@@ -165,22 +177,11 @@ async function transcribe(clip,signal){
 }
 
 // ---------------------------------------------------------------- speaking
-const NOVELTY=/^(?:Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Good News|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Fred|Junior|Kathy|Ralph|Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley)\b/i;
-export function rankVoices(list,language="en-US"){
-  const want=language.toLowerCase().replace("_","-"),base=want.split("-")[0];
-  const score=v=>{
-    const lang=v.lang.toLowerCase().replace("_","-"),id=v.name+" "+v.voiceURI;
-    return (lang===want?4:0)+(/natural|neural|premium/i.test(id)?9:/enhanced|siri/i.test(id)?7:0)+
-      (/samantha|ava|zoe|aria|jenny|zira/i.test(v.name)?2:0)+(v.default?1:0);
-  };
-  // Online voices would send the answer to one more company, so only the device's own are offered.
-  return list.filter(v=>v.localService!==false&&v.lang.toLowerCase().split(/[-_]/)[0]===base&&!NOVELTY.test(v.name)).sort((a,b)=>score(b)-score(a));
-}
 function speaker(changed){
   const synth=window.speechSynthesis;
   let queue=[],now=null,held=false,misses=0,timer;
   const me={
-    began:0,beat:0,voice:null,broken:!synth,recent:"",
+    began:0,beat:0,since:0,at:0,lang:"",feeling:"",online:false,broken:!synth,recent:"",
     active:()=>!held&&(!!now||queue.length>0),
     waiting:()=>held&&(!!now||queue.length>0),
     said:()=>now?.text||"",
@@ -201,7 +202,8 @@ function speaker(changed){
     // Without a working voice the answer is shown long enough to read it.
     if(me.broken){timer=setTimeout(()=>{if(now===item){now=null;next();}},1200+text.length*45);return changed();}
     const u=item.utterance=new SpeechSynthesisUtterance(text); // kept in `now`, or Chromium may drop its events
-    if(me.voice){u.voice=me.voice;u.lang=me.voice.lang;}else u.lang=navigator.language||"en-US";
+    me.online=isOnline(tuneVoice(u,text,{lang:languageOf(text,me.lang||speechLanguage()),feeling:mood(text)||me.feeling}).voice);
+    me.at=me.since=me.beat=0;
     const finish=ok=>{
       if(now!==item)return;
       clearTimeout(timer);now=null;
@@ -214,15 +216,23 @@ function speaker(changed){
     const giveUp=(ms,ok)=>{clearTimeout(timer);timer=setTimeout(()=>{if(now===item){synth.cancel();finish(ok);}},ms);};
     u.onstart=()=>{
       if(now!==item)return;
-      me.began||=performance.now();me.beat=performance.now();
+      me.began||=performance.now();me.since=me.beat=performance.now();changed();
       giveUp(5000+text.length*140,true); // some engines forget to report the end
     };
-    u.onboundary=()=>{me.beat=performance.now();};
+    u.onboundary=e=>{if(now!==item)return;me.beat=performance.now();me.at=Math.min(text.length,(e.charIndex||0)+(e.charLength||(text.slice(e.charIndex||0).search(/\s|$/))));};
     u.onend=()=>finish(true);
     u.onerror=()=>finish(false);
     giveUp(5000,false);
     synth.resume();synth.speak(u);changed();
   }
+  // How far the voice is in its sentence. Engines that don't report words are estimated by the time.
+  me.spoken=()=>!now||!me.since?0:Math.max(me.at,me.beat>me.since?0:Math.min(now.text.length,Math.round((performance.now()-me.since)/68)));
+  // Nothing reports how loud the voice of the device is: it follows the words, and syllables in between.
+  me.level=()=>{
+    if(!now||!me.since)return .12;
+    const time=performance.now(),beat=Math.exp((me.beat-time)/200),letter=now.text[me.spoken()]||" ";
+    return .14+.36*beat+(/[\s,.;:!?…]/.test(letter)?.04:.3)*Math.abs(Math.sin(time/88)*Math.sin(time/310+1));
+  };
   return me;
 }
 
@@ -302,10 +312,22 @@ export function calls({ask,stop=()=>{},toast,icon}){
   }
   const light=orb($("callOrb"),()=>{
     const p=phase(),state=["listening","thinking","speaking"].includes(p)?p:"idle";
-    // Nothing reports how loud the device's voice is, so it pulses with the words.
-    return {state,level:state==="speaking"?.22+.4*Math.exp((call.speech.beat-performance.now())/220):state==="listening"?call.level:0};
+    if(state==="speaking")caption(call);
+    return {state,level:state==="speaking"?call.speech.level():state==="listening"?call.level:0};
   });
-  const put=(id,text)=>{if($(id).textContent!==text)$(id).textContent=text;};
+  // Compared with what was written last, because the text on the screen can be translated (i18n.js).
+  const last={};
+  const put=(id,text)=>{if(last[id]!==text){last[id]=text;$(id).textContent=text;}};
+  // The sentence that is spoken, with the words that were already said in full light.
+  const said=[document.createElement("span"),document.createElement("span")];
+  function caption(c,text=last.callSaid||""){
+    const el=$("callSaid");
+    if(last.callSaid!==text||!el.contains(said[0])){last.callSaid=text;el.dir="auto";el.replaceChildren(...said);said[0].textContent="";said[1].textContent=text;}
+    let at=phase(c)==="speaking"?c.speech.spoken():text.length;
+    if(at>0&&at<text.length)at+=text.slice(at).search(/\s|$/);
+    if(said[0].textContent.length===at)return;
+    said[0].textContent=text.slice(0,at);said[1].textContent=text.slice(at);
+  }
   function render(){
     const c=call;if(!c)return;
     const p=phase(c);
@@ -317,13 +339,14 @@ export function calls({ask,stop=()=>{},toast,icon}){
       p==="thinking"&&c.reader?.until?"Writing it in the chat":
       p==="listening"&&c.quiet?"Still here. Say something when you’re ready.":c.notice||""));
     put("callHeard",c.heard?"“"+c.heard+"”":"");
-    put("callSaid",p==="thinking"?"":c.said);
+    caption(c,p==="thinking"?"":c.said);
+    put("callLanguage",ownName(match(c.lang))||c.lang);
     $("callIntro").hidden=!c.intro;$("callBar").hidden=!!c.intro;
     $("callLight").disabled=["intro","connecting","muted"].includes(p);
     $("callLight").setAttribute("aria-label",p==="speaking"||p==="thinking"?"Interrupt":p==="problem"?"Try again":"Finish speaking");
     $("callMute").setAttribute("aria-label",c.muted?"Unmute":"Mute");put("callMuteText",c.muted?"Unmute":"Mute");
     $("callMute").classList.toggle("on",c.muted);
-    put("callNote",c.route==="online"?ONLINE_NOTE:DEVICE_NOTE);
+    put("callNote",(c.route==="online"?ONLINE_NOTE:DEVICE_NOTE)+(c.speech.online?SPEAKS_ONLINE:""));
     if(c.route==="device"&&c.ready){if(p==="listening"&&!c.muted)listen(c);else hush(c);}
   }
   const fail=(c,message,retry)=>{if(call!==c)return;c.problem=message;c.retry=retry;c.level=0;c.speech.hold();render();};
@@ -412,7 +435,7 @@ export function calls({ask,stop=()=>{},toast,icon}){
     c.line=c.line.then(async()=>{
       if(era!==c.era||call!==c)return;
       let text;
-      try{text=await transcribe(clip,signal);}
+      try{text=await transcribe(clip,signal,c.lang);}
       catch(e){
         if(call===c&&era===c.era){c.reading--;fail(c,e.message+" Tap the light to try again.",()=>{c.problem="";recognize(c,clip);});}
         return;
@@ -443,7 +466,7 @@ export function calls({ask,stop=()=>{},toast,icon}){
   function listen(c){
     if(c.rec||c.recWait||!Recognizer)return;
     const rec=c.rec=new Recognizer(),started=Date.now();
-    rec.lang=navigator.language||"en-US";rec.interimResults=true;rec.continuous=true;
+    rec.lang=c.lang;rec.interimResults=true;rec.continuous=true;
     const done=()=>{
       if(c.rec!==rec)return;
       if(c.ear.on&&!c.deaf&&Date.now()-c.changed<4000){c.pause=setTimeout(done,250);return;}
@@ -489,6 +512,13 @@ export function calls({ask,stop=()=>{},toast,icon}){
     if(rec){rec.onresult=rec.onerror=rec.onend=null;try{rec.abort();}catch{}}
   }
 
+  // The speaker's language, and that of the answer ("let's speak Spanish"), decide what is heard and spoken next.
+  function follow(c,text){
+    const next=languageOf(text,c.lang);
+    if(base(next)!==base(c.lang))c.lang=next;
+    c.speech.lang=c.lang;
+  }
+
   // ---- the answer
   async function drop(c){
     c.speech.clear();c.barge=false;clearTimeout(c.wait);
@@ -498,8 +528,9 @@ export function calls({ask,stop=()=>{},toast,icon}){
   function submit(c,text){
     const over=c.speech.waiting()||c.answer;
     c.heard=text;c.said="";c.notice="";
+    follow(c,text);c.speech.feeling=mood(text)==="soft"||/\b(?:sad|scared|afraid|lonely|crying|tired|triste|traurig|triste|smutn|üzgün)\b|حزين|दुखी|难过|悲し/i.test(text)?"soft":"";
     if(over&&HUSH.test(text)){drop(c);return render();}
-    const run={ctl:new AbortController()},reader=new Reader(),last=drop(c);
+    const run={ctl:new AbortController()},reader=new Reader(true),last=drop(c);
     c.answer=run;c.reader=reader;c.alarms=0;c.speech.began=0;render();
     run.done=(async()=>{
       let seen="";
@@ -507,7 +538,7 @@ export function calls({ask,stop=()=>{},toast,icon}){
       try{
         await Promise.all([last,c.ending]);
         if(run.ctl.signal.aborted)return;
-        const full=await ask(text,piece=>{if(c.answer===run){seen+=piece;say(piece);render();}},run.ctl.signal);
+        const full=await ask(text,piece=>{if(c.answer===run){seen+=piece;if(seen.length<400)follow(c,seen);say(piece);render();}},run.ctl.signal);
         if(c.answer!==run)return;
         if(full===null)c.notice="Nothing was sent.";
         else say(full.startsWith(seen)?full.slice(seen.length):seen?"":full,true);
@@ -523,11 +554,12 @@ export function calls({ask,stop=()=>{},toast,icon}){
   // ---- start and end
   function start(){
     if(call)return;
-    const c=call={ear:new Ear(),before:[],clip:[],words:"",heard:"",said:"",notice:"",level:0,reading:0,era:0,reads:new AbortController(),line:Promise.resolve(),muted:false,
+    const c=call={ear:new Ear(),before:[],clip:[],words:"",heard:"",said:"",notice:"",level:0,lang:speechLanguage(),reading:0,era:0,reads:new AbortController(),line:Promise.resolve(),muted:false,
       route:iOS&&Recognizer?"device":"online",focus:document.activeElement};
     c.speech=speaker(()=>{if(call!==c)return;if(!c.speech.active())c.spokeAt=Date.now();render();});
     voices();
     c.clock=setInterval(()=>tick(c),500);
+    for(const id in last)delete last[id];
     put("callTime","");$("callMuteIcon").innerHTML=icon("mic");
     view.showModal();light.start();
     c.intro=c.route==="online"&&!agreed();
@@ -572,17 +604,21 @@ export function calls({ask,stop=()=>{},toast,icon}){
     if(c.muted){c.ear.reset();c.clip=[];if(!c.reading)c.words="";carryOn(c);}else render();
   }
   // Voices often arrive a moment after the page does.
-  function voices(){
-    const list=rankVoices(window.speechSynthesis?.getVoices()||[],navigator.language||"en-US"),saved=store.get("xeroyo.callVoice");
-    const chosen=list.find(v=>v.voiceURI===saved)||list[0]||null;
-    if(call)call.speech.voice=chosen;
-    $("callVoice").replaceChildren(...list.map(v=>new Option(v.name.replace(/^Microsoft /,"").replace(/ - .*$/,""),v.voiceURI,false,v===chosen)));
-    $("callVoiceBox").hidden=list.length<2;
-  }
-  window.speechSynthesis?.addEventListener?.("voiceschanged",voices);
+  function voices(){fillVoiceSelect($("callVoice"));}
+  window.speechSynthesis?.addEventListener?.("voiceschanged",()=>{if(call)voices();});
   $("callVoice").onchange=e=>{
-    store.set("xeroyo.callVoice",e.target.value);voices();
-    const c=call;if(c&&phase(c)==="listening"&&!c.ear.on||c&&phase(c)==="muted")c.speech.say("Hi, this is how I sound now.");
+    pickVoice(e.target.value);
+    const c=call,p=phase(c);
+    if(c&&(p==="listening"&&!c.ear.on||p==="muted"))c.speech.say(hello(e.target.value,c.lang).text);
+  };
+  // The language that is heard. It follows the speaker, and this button sets it by hand.
+  const tongue=document.createElement("button");
+  tongue.type="button";tongue.id="callLanguage";tongue.setAttribute("aria-label","I speak");tongue.dataset.raw="";
+  document.querySelector(".call-top").append(tongue);
+  tongue.onclick=async()=>{
+    const tag=await pickSpeech(),c=call;
+    if(tag===null||!c)return;
+    c.lang=c.speech.lang=speechLanguage();hush(c);render();
   };
   $("callBegin").onclick=()=>{const c=call;if(!c)return;store.set("xeroyo.callOnline","1");connect(c);$("callEnd").focus();};
   $("callCancel").onclick=$("callEnd").onclick=()=>end();

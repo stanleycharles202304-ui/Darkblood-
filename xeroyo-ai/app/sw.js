@@ -6,6 +6,7 @@ const SHELL = [
   "brain.js","tools.js","pictures.js","work.js","guide.js","merge.js","remember.js","device.js","project.js","calculator.js","clip.js","accounts.js","sync.js","connection.js",
   "vendor/katex.js","kit.js","features.js","explore.js","preview.js","preview-frame.html",
   "call.js","call.css","call-mic.js",
+  "i18n.js","i18n-table.js","i18n-texts.js","languages.js","lang.js","lang.css","voices.js","dictate.js","translate.js",
   "icons/apple-touch-icon.png",
   "icons/aurora.jpg",
   "icons/car.jpg",
