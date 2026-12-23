@@ -56,7 +56,7 @@ const list=[
   await p.locator('.chat-item[data-id=ccc]').click({button:'right'});await shot(p,'pc-chat-menu');await choose(p,'pin');
   assert.equal((await titles(p))[0],'Old story');assert.match(await p.innerText('#chatList'),/^New project\s+Pinned/);
   await p.hover('.chat-item[data-id=bbb]');await p.click('.chat-item[data-id=bbb] .more');await choose(p,'rename');
-  await p.fill('#askTextValue','Maths <b>');await p.keyboard.press('Enter');assert((await titles(p)).includes('Maths <b>'));
+  await p.fill('#askTextValue','Maths <b>');await p.keyboard.press('Enter');await p.waitForFunction(()=>[...document.querySelectorAll('.chat-item .title')].some(t=>t.textContent==='Maths <b>'));
   await p.fill('#filter','blue knight');await p.waitForSelector('.chat-item mark');
   assert.equal(await p.locator('.chat-item').count(),1);assert.match(await p.innerText('.chat-item .hit'),/met the Blue Knight at dawn/);await shot(p,'pc-search');
   await p.click('.chat-item .open');await p.waitForSelector('.md mark.found');
