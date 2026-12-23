@@ -487,6 +487,8 @@ pre code{color:#d9dcd8;font-size:13px;line-height:1.7}
 #clipInputs>.pair:first-child{margin-top:12px}
 
 
+math{font-size:1.12em}
+.formula{overflow-x:auto;padding:4px 0}
 /* ---------------------------------------------------------------- answers: sources, retry, steps */
 .cite{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;margin:0 1px 0 3px;border-radius:6px;background:var(--tint);color:var(--link);font-size:11px;font-weight:620;line-height:1;text-decoration:none;vertical-align:2px}
 .cite:hover{background:var(--accent);color:var(--on-accent)}

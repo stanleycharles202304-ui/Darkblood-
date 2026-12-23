@@ -51,3 +51,10 @@ for(const q of ["make it blue","now add a score","why?","can you make it faster"
 for(const q of ["thanks","how are you","tell me a joke","this is amazing","that's cool","what is the capital of spain","who are you"])assert.equal(isCodingFollowUp(q),false,q);
 console.log("Passed",talk.length,"direct,",coding.length,"coding and",current.length,"lookup messages");
 console.log("Passed",examples.length,"arithmetic cases, privacy routing and ranking");
+import {readFileSync} from "node:fs";
+const source=readFileSync(new URL("../app/app.js",import.meta.url),"utf8");
+const DRAW_RE=eval(source.match(/^const DRAW_RE = (\/.+\/i);/m)[1]),PICTURE_OF=eval(source.match(/^const PICTURE_OF=(\/.+\/i);/m)[1]);
+const paints=t=>PICTURE_OF.test(t)||DRAW_RE.test(t)&&!isCoding(t);
+for(const t of ["make a picture of a python wrapped around a tree","make a picture of someone coding at night","draw a cat","make a logo for my pizza app","can you make a poster for my party"])assert.ok(paints(t),t);
+for(const t of ["create a picture puzzle game","create a photo slideshow page","i need a photo id for school","i need a drawing tablet","i want art classes","draw a circle in python","make a website that shows a photo of the day"])assert.ok(!paints(t),t);
+console.log("Picture requests are told apart from code and everyday words");

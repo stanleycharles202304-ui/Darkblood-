@@ -8,6 +8,7 @@ import {origin,api} from "./sync.js";
 import {resumeDevice,profileCount,signIn,backupName} from "./profile.js";
 import ICONS from "./vendor/icons.js";
 import hljs from "./vendor/highlight.js";
+import "./vendor/katex.js"; // sets globalThis.katex
 import {publicURL,planSearch,isCoding,isCodingFollowUp} from "./research.js";
 import {askSmart} from "./brain.js";
 import {abilities} from "./tools.js";
@@ -38,7 +39,7 @@ const PERSONA=`You are Xeroyo, a smart, warm assistant that talks like a real pe
 const STYLES={balanced:"",short:" Keep answers short: the answer first, in a few sentences unless the task needs more.",detailed:" Give thorough answers with explanations and examples."};
 // Default instructions of earlier versions. Unchanged copies are dropped, edited ones are kept.
 const OLD_PERSONA = `You are Xeroyo AI, a helpful assistant. Be clear, direct and honest about uncertainty. Answer in the user's language. Use fenced code with the language name. For site designs return one self-contained HTML file in a fenced html block. The preview supports CSS but scripts are disabled. For image creation use the picture button. Never claim to have performed tasks or accessed websites without evidence.`;
-const CODING="Work as an expert software engineer. Write the complete, working program, never a sketch, placeholder or \"add your code here\". Put it in fenced blocks tagged with the language. For a game, app, tool or website, unless the user names another language, return one self-contained HTML file with its CSS and JavaScript inside: every feature they asked for really works, with mouse or touch and keyboard, at phone and PC size, with a beautiful, modern design in one theme of its own (no prefers-color-scheme) where every text is easy to read, and it loads nothing from the internet (no CDN libraries, fonts or remote images). It runs in a sandboxed preview, so don't use prompt(), confirm(), popups or external requests. When fixing code, name the cause in a sentence and give the full corrected code. Before you answer, go through the code line by line for undeclared names, wrong imports, syntax errors and edge cases. A game waits on a start screen until the player starts, and the player can't lose in the first seconds. Finish with one or two lines on how to use or play it; for a page, say to press Run above the code. Don't claim that you ran it.";
+const CODING="Work as an expert software engineer. Write the complete, working program, never a sketch, placeholder or \"add your code here\". Put it in fenced blocks tagged with the language. For a game, app, tool or website, unless the user names another language, return one self-contained HTML file with its CSS and JavaScript inside: every feature they asked for really works, with mouse or touch and keyboard, at phone and PC size, with a beautiful, modern design in one theme of its own (no prefers-color-scheme) where every text is easy to read, and it loads nothing from the internet (no CDN libraries, fonts or remote images). It runs in a sandboxed preview, so don't use prompt(), confirm(), popups or external requests. When fixing code, name the cause in a sentence and give the full corrected code. Before you answer, go through the code line by line for undeclared names, wrong imports, syntax errors and edge cases. A game waits on a start screen until the player starts, and the player can't lose in the first seconds. Finish with one or two lines on how to use or play it; for a page, say to press Run above the code. For Roblox write real Luau: only classes and members that exist, local functions declared before they are used, and say which script type it is and where it goes. Don't claim that you ran it.";
 function instruction({code,file,web,spoken}){
   return PERSONA+STYLES[settings.style]+
     (settings.persona?"\n\nThe user's own instructions, follow them unless they conflict with the last rule above:\n"+settings.persona:"")+
@@ -93,7 +94,24 @@ const CHOICES={mode:["smart","fast"],style:Object.keys(STYLES),imageSize:["1024x
 
 // ---------------------------------------------------------------- markdown
 const marked = new Marked({ gfm: true, breaks: true });
+// Formulas: $$..$$, \\[..\\], \\(..\\) and $..$, but not prices such as $5 and $10.
+const formula=(tex,display)=>{
+  try{return globalThis.katex.renderToString(tex,{displayMode:display,output:"mathml",throwOnError:true,trust:false,maxExpand:200,maxSize:20}).replace(/<annotation[\s\S]*?<\/annotation>/g,"");}
+  catch{return "<code>"+escapeHtml(tex)+"</code>";}
+};
 marked.use({
+  extensions:[
+    {name:"mathBlock",level:"block",start:src=>src.match(/\$\$|\\\[/)?.index,
+      tokenizer(src){const m=/^ {0,3}(?:\$\$([\s\S]{1,2000}?)\$\$|\\\[([\s\S]{1,2000}?)\\\])[ \t]*(?:\n|$)/.exec(src);if(m)return {type:"mathBlock",raw:m[0],tex:(m[1]??m[2]).trim()};},
+      renderer:t=>'<p class="formula">'+formula(t.tex,true)+"</p>"},
+    {name:"mathInline",level:"inline",start:src=>src.match(/\$|\\[(\[]/)?.index,
+      tokenizer(src){
+        const m=/^\$\$([^$]{1,800}?)\$\$/.exec(src)||/^\\\(([\s\S]{1,800}?)\\\)/.exec(src)||/^\\\[([\s\S]{1,800}?)\\\]/.exec(src)||/^\$(?!\s)((?:\\.|[^$\\\n]){0,300}?(?:\\.|[^$\\\s]))\$(?!\d)/.exec(src);
+        if(!m||m[0][1]!=="$"&&m[0][0]==="$"&&!/[\\^_=+<>]|^[a-zA-Z]$/.test(m[1]))return;
+        return {type:"mathInline",raw:m[0],tex:m[1].trim()};
+      },
+      renderer:t=>formula(t.tex,false)}
+  ],
   renderer: {
     html({text}) {return escapeHtml(text);},
     image({text}) {return escapeHtml(text||"Image");},
@@ -117,6 +135,12 @@ function renderMarkdown(text) {
   // Pull out <think> blocks that reasoning models emit.
   let thinking = "";
   let body = text.replace(/<think>([\s\S]*?)(<\/think>|$)/g, (_, inner) => { thinking += inner; return ""; }).trim();
+  // Some models forget the marks around a page: without them there would be no Run button.
+  const page=/<!doctype html/i.exec(body);
+  if(page&&(body.slice(0,page.index).match(/^\s*```/gm)||[]).length%2===0){
+    const end=body.toLowerCase().lastIndexOf("</html>"),stop=end<0?body.length:end+7;
+    body=body.slice(0,page.index)+"\n```html\n"+body.slice(page.index,stop)+"\n```\n"+body.slice(stop).replace(/^\s*```[ \t]*(?:\n|$)/,"");
+  }
   let html = "";
   if (thinking.trim()) html += `<details class="think"><summary>Thinking</summary>${escapeHtml(thinking.trim())}</details>`;
   html += marked.parse(body);
@@ -397,7 +421,9 @@ function toOpenAI(msgs,system) {
 
 // ---------------------------------------------------------------- picture maker
 const PICTURE_WORD=/\b(?:pic\w*|photo\w*|image\w*|draw\w*|paint\w*|sketch\w*|logo\w*|wallpaper|poster|illustrat\w*|art\w*|icon|avatar|portrait|render|mock-?up|screenshot|meme|foto\w*|imagen\w*|dibuj\w*|pinta\w*)\b/i;
-const DRAW_RE = /^\s*(?:\/(?:image|img|draw)\s+|(?:(?:hey|yo|bro|ok|okay|please|pls)[\s,]+)*(?:(?:can|could|would|will)\s+(?:you|u)\s+(?:please\s+)?|i\s+(?:want|need)\s+(?:you|u)\s+to\s+)?(?:(?:draw|paint|sketch)\b(?!\s+(?:up|out|from|attention|conclusions?|the\s+line|an?\s+(?:conclusion|comparison|parallel|line\s+between))\b)|illustrate\s+(?:me\s+)?an?\b|(?:create|generate|make|design|i\s+want|i\s+need)\s+(?:me\s+)?(?:an?\s+|the\s+)?(?:\w+\s+){0,2}(?:image|picture|photo|drawing|painting|illustration|wallpaper|logo|poster|thumbnail|artwork|art)\b(?!\s+(?:prompts?|ideas?|names?|book|frame|history|class|project|homework|essay)\b)))/i;
+const DRAW_RE = /^\s*(?:\/(?:image|img|draw)\s+|(?:(?:hey|yo|bro|ok|okay|please|pls)[\s,]+)*(?:(?:can|could|would|will)\s+(?:you|u)\s+(?:please\s+)?|i\s+(?:want|need)\s+(?:you|u)\s+to\s+)?(?:(?:draw|paint|sketch)\b(?!\s+(?:up|out|from|attention|conclusions?|the\s+line|an?\s+(?:conclusion|comparison|parallel|line\s+between))\b)|illustrate\s+(?:me\s+)?an?\b|(?:create|generate|make|design|i\s+want|i\s+need)\s+(?:me\s+)?(?:an?\s+|the\s+)?(?:\w+\s+){0,2}(?:image|picture|photo|drawing|painting|illustration|wallpaper|logo|poster|thumbnail|artwork|art)\b(?!\s+(?:prompts?|ideas?|names?|book|frame|history|class(?:es)?|project|homework|essay|puzzle|slide ?show|gallery|editor|app|application|game|page|site|web ?site|viewer|id|tablet|album|tool|maker|generator|organi[sz]er|lessons?|supplies|teacher|degree|school|studio|show|sharing)\b)))/i;
+// Names a picture outright, so words about code in it ("a picture of someone coding") are its subject.
+const PICTURE_OF=/^\s*(?:\w+[\s,]+){0,6}?(?:make|create|generate|design|draw|paint|want|need|give me|show me)\s+(?:me\s+)?(?:an?\s+|the\s+|another\s+)?(?:\w+\s+){0,2}(?:image|picture|pic|photo|drawing|painting|illustration|wallpaper|poster)\s+(?:of|with|showing|where)\b(?![^\n]*\b(?:html|css|svg|canvas|javascript|python code|script|code for|program that)\b)/i;
 let imageMode=false,codeMode=false;
 function refreshHome(){
   const home=!current()?.messages.length;
@@ -480,7 +506,7 @@ async function send(textOverride) {
     userMsg.file=activeFile;
     if(!text)userMsg.content="Review the attached file and explain it.";
   }
-  const wantsPicture=!!text&&(imageMode||!pending.length&&!activeFile&&!codeMode&&DRAW_RE.test(text)&&!isCoding(text));
+  const wantsPicture=!!text&&(imageMode||!pending.length&&!activeFile&&!codeMode&&(PICTURE_OF.test(text)||DRAW_RE.test(text)&&!isCoding(text)));
   // Sync can replace the chat list while the question above is open.
   if (!current()) newChat(true);
   const chat = current();

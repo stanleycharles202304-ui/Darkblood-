@@ -4,7 +4,7 @@ const SHELL = [
   "./",
   "app.js",
   "brain.js","tools.js","pictures.js","work.js","guide.js","merge.js","remember.js","device.js","project.js","calculator.js","clip.js","accounts.js","sync.js","connection.js",
-  "preview.js","preview-frame.html",
+  "vendor/katex.js","preview.js","preview-frame.html",
   "call.js","call.css","call-mic.js",
   "icons/apple-touch-icon.png",
   "icons/aurora.jpg",

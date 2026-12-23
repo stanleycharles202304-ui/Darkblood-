@@ -11,7 +11,7 @@ const ULTRA=kilo("nvidia/nemotron-3-ultra-550b-a55b:free"), SOLAR=kilo("upstage/
   // Without an account OVHcloud takes two short prompts a minute, so it is only a last resort.
   QWEN={url:OVH,model:"Qwen3.8-27B",vision:true,longest:1000};
 export const HOSTS="Kilo Gateway";
-const CHAT=[ULTRA,SOLAR,PARTICLE,FLINT,AUTO,OMNI,QWEN], FAST=[SOLAR,ULTRA,PARTICLE,FLINT,AUTO,OMNI,QWEN], CODE=[ULTRA,PARTICLE,FLINT,AUTO,SOLAR,QWEN];
+const CHAT=[ULTRA,SOLAR,PARTICLE,FLINT,AUTO,OMNI,QWEN], FAST=[SOLAR,ULTRA,PARTICLE,FLINT,AUTO,OMNI,QWEN], CODE=[ULTRA,AUTO,SOLAR,PARTICLE,FLINT,QWEN];
 
 const FIRST_MS=8000, FIRST_CODE_MS=20000, QUIET_MS=40000, THINK_MS=45000, THINK_CODE_MS=90000, MORE=5, ROUNDS=4;
 const CONTINUE="Your last message was cut off. Continue from the exact character where it stopped. Do not repeat anything, do not add an introduction and do not reopen a code block that is already open.";
