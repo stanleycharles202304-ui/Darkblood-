@@ -35,7 +35,7 @@ async function check(name,run){
   // reply(model, body, callNumber) answers for the AI, other(url) for every other service.
   async function open(reply,{other=()=>'offline',...options}={}){
     const context=await browser.newContext({viewport:{width:1300,height:860},reducedMotion:'reduce',...options}),calls=[],outside=[];
-    const p=await context.newPage();p.setDefaultTimeout(9000);p.on('pageerror',e=>errors.push(e.message));
+    const p=await context.newPage();p.setDefaultTimeout(15000);p.on('pageerror',e=>errors.push(e.message));
     await p.route('**/*',async r=>{
       const url=r.request().url();
       if(url.startsWith(site+'/'))return r.continue();
@@ -62,8 +62,9 @@ async function check(name,run){
     if(await p.locator('#access:visible').count()){await p.fill('#username','Studio');await p.fill('#password',password);await p.click('#enterBtn');await p.waitForSelector('#app:visible');}
   };
 
-  await Promise.all([
-  check('A new account chats at once, with no download and no question',async()=>{
+  // A few at a time, so a slow machine does not turn into false failures.
+  const list=[
+  ()=>check('A new account chats at once, with no download and no question',async()=>{
     const {p,calls,outside}=await open(()=>sse('Doing great! How about you?'));
     assert.match(await send(p,'how are you?'),/How about you/);
     assert.equal(calls.length,1);assert.equal(calls[0].stream,true);assert.deepEqual(outside,[]);
@@ -72,17 +73,17 @@ async function check(name,run){
     assert.match(await p.innerText('.work.finished .work-now'),/^Worked for \d+s$/);
     await p.context().close();
   }),
-  check('A busy or broken service is skipped without waiting',async()=>{
+  ()=>check('A busy or broken service is skipped without waiting',async()=>{
     const {p,calls}=await open((m,b,n)=>n===1?429:n===2?503:sse('Answered by the third'));
     const start=Date.now();assert.match(await send(p,'Tell me a joke'),/Answered by the third/);
     assert.equal(calls.length,3);assert.equal(new Set(calls.map(c=>c.model)).size,3);assert(Date.now()-start<5000);
     await send(p,'Another one');assert.equal(calls[3].model,calls[2].model,'busy models rest for a minute');await p.context().close();
   }),
-  check('A silent service is replaced within seconds',async()=>{
+  ()=>check('A silent service is replaced within seconds',async()=>{
     const {p}=await open((m,b,n)=>n===1?new Promise(()=>{}):sse('Here I am'));
     const start=Date.now();assert.match(await send(p,'Tell me a joke'),/Here I am/);const spent=Date.now()-start;assert(spent<14000,'took '+spent);await p.context().close();
   }),
-  check('Long code that hits the output limit is finished',async()=>{
+  ()=>check('Long code that hits the output limit is finished',async()=>{
     const {p,calls}=await open((m,b,n)=>n===1?sse('```html\n<h1>Snake</h1>\n<p>first half','length'):sse(' second half</p>\n```\nOpen it in a browser.'));
     await send(p,'Make me a snake game');
     assert.match(await p.locator('.assistant pre code').innerText(),/first half second half<\/p>/);
@@ -92,16 +93,16 @@ async function check(name,run){
     await send(p,'the button doesnt work');assert.match(calls[2].messages[0].content,/complete, working program/);
     assert.match(JSON.stringify(calls[2].messages),/first half second half/);await p.context().close();
   }),
-  check('A dropped connection is picked up by the next service',async()=>{
+  ()=>check('A dropped connection is picked up by the next service',async()=>{
     const {p,calls}=await open((m,b,n)=>n===1?sse('The sky is ',''):sse('blue.'));
     assert.match(await send(p,'Why is the sky blue'),/The sky is blue\./);assert.notEqual(calls[0].model,calls[1].model);await p.context().close();
   }),
-  check('With no connection the error is clear and can be retried',async()=>{
+  ()=>check('With no connection the error is clear and can be retried',async()=>{
     let up=false;const {p}=await open(()=>up?sse('Back online'):'offline');
     assert.match(await send(p,'Tell me a story'),/couldn’t reach the internet/);
     up=true;await p.locator('[data-act=regen]').last().click();await p.waitForFunction(()=>/Back online/.test(document.querySelector('.assistant:last-child .md').innerText));await p.context().close();
   }),
-  check('It searches by itself, reads pages, cites them and shows the steps',async()=>{
+  ()=>check('It searches by itself, reads pages, cites them and shows the steps',async()=>{
     const results=[1,2,3].map(n=>({url:'https://site'+n+'.example.com/story',title:'Story '+n,snippet:'Snippet '+n,published_at:'2026-12-20'}));
     const {p,calls,outside}=await open((m,b,n)=>n===1?use('web_search',{query:'rocket launch December 2026'},'Let me check.'):sse('It launched on Tuesday [2]. Use list[1] in code: `a[1]`.'),
       {other:url=>/freeserp/.test(url)?plain(JSON.stringify({ok:true,results})):/r\.jina\.ai/.test(url)?plain('Full article text about the launch.'):'offline'});
@@ -116,16 +117,16 @@ async function check(name,run){
     assert.match(steps[0],/^Searched the web for “rocket launch/);assert(steps.some(s=>/^Read site1/.test(s)));
     assert(outside.some(u=>/freeserp/.test(u)));await p.context().close();
   }),
-  check('With search off it never searches',async()=>{
+  ()=>check('With search off it never searches',async()=>{
     const {p,calls,outside}=await open(()=>sse('Okay'));
     await p.click('#settingsBtn');await p.uncheck('#webSearch');await p.click('#saveSettings');await p.waitForSelector('#settings',{state:'hidden'});
     await send(p,'latest space news');assert.equal(calls[0].tools.some(t=>t.function.name==='web_search'),false);assert.deepEqual(outside,[]);await p.context().close();
   }),
-  check('A search query with private details is not sent',async()=>{
+  ()=>check('A search query with private details is not sent',async()=>{
     const {p,calls,outside}=await open((m,b,n)=>n===1?use('web_search',{query:'my password is hunter2'}):sse('Okay'));
     await send(p,'look into it');assert.match(calls[1].messages.at(-1).content,/private details/);assert.deepEqual(outside,[]);await p.context().close();
   }),
-  check('Pictures are made at once, checked, and repainted when something is missing',async()=>{
+  ()=>check('Pictures are made at once, checked, and repainted when something is missing',async()=>{
     let checks=0;
     const {p,calls,outside}=await open((m,b)=>/asked for this picture/.test(lastText(b))?sse(++checks===1?'a golden dog':'OK'):sse('A golden dog and a red car on a sunny beach, both large and fully visible.'),{other:picture});
     await send(p,'draw a red car and a golden dog on a beach');
@@ -135,22 +136,22 @@ async function check(name,run){
     assert.equal(checks,2);assert(calls.filter(c=>JSON.stringify(c.messages).includes('image_url')).every(c=>/particle|omni|^Qwen3/.test(c.model)));
     assert.match((await p.locator('.work-steps li').allTextContents()).join('|'),/Missing: a golden dog\|Painted it again/);await p.context().close();
   }),
-  check('A busy picture maker is waited for, with a countdown',async()=>{
+  ()=>check('A busy picture maker is waited for, with a countdown',async()=>{
     const {p}=await open((m,b)=>/asked for this picture/.test(lastText(b))?sse('OK'):sse('A fluffy cat, large and fully visible.'),{other:(u,n)=>n===1?{status:402,headers:{...cors,'Retry-After':'2'},body:'{}'}:picture()});
     await p.fill('#input','draw a cat');await p.click('#sendBtn');await p.waitForFunction(()=>/Waiting for the picture maker, \d+s left/.test(document.querySelector('.work-now')?.textContent));
     await p.waitForSelector('.assistant .gen img');await p.context().close();
   }),
-  check('The AI can make a picture in the middle of a chat',async()=>{
+  ()=>check('The AI can make a picture in the middle of a chat',async()=>{
     const {p}=await open((m,b,n)=>n===1?use('create_picture',{prompt:'A tiny blue dragon'}):/asked for this picture/.test(lastText(b))?sse('OK'):sse('Here is your dragon!'),{other:picture});
     assert.match(await send(p,'surprise me with a dragon'),/Here is your dragon/);assert.equal(await p.locator('.assistant .gen img').count(),1);await p.context().close();
   }),
-  check('Attached pictures only go to models that can see, also for follow-ups',async()=>{
+  ()=>check('Attached pictures only go to models that can see, also for follow-ups',async()=>{
     const {p,calls}=await open((m,b,n)=>n===1?429:sse('A small logo'));
     await p.setInputFiles('#fileInput','app/icons/favicon-32.png');await p.waitForSelector('.thumb');
     assert.match(await send(p,'What is this'),/logo/);await send(p,'what colour is it');
     assert(calls.every(c=>/particle|omni|^Qwen3/.test(c.model)&&JSON.stringify(c.messages).includes('image_url')));await p.context().close();
   }),
-  check('It knows where things are and opens them',async()=>{
+  ()=>check('It knows where things are and opens them',async()=>{
     const {p,calls}=await open((m,b,n)=>use('open_screen',{screen:'password'},'Open Account from your name at the bottom of the sidebar, then “Change password”. Type your current password, then the new one twice, and press “Update password”.'));
     assert.match(await send(p,'where do i change my password'),/bottom of the sidebar/);assert.equal(calls.length,1);
     await p.waitForSelector('#account[open]');assert.equal(await p.locator('#pwDetails').getAttribute('open'),'');
@@ -162,7 +163,7 @@ async function check(name,run){
     });
     assert.deepEqual(guide,{gone:[],missing:[]});await p.context().close();
   }),
-  check('Settings are kept, and changing them needs no Save',async()=>{
+  ()=>check('Settings are kept, and changing them needs no Save',async()=>{
     const {p,calls}=await open(()=>sse('Hi!'));
     await p.click('#settingsBtn');await p.selectOption('#mode','fast');await p.selectOption('#style','short');await p.fill('#persona','Call me Captain.');await p.keyboard.press('Escape');
     await p.waitForSelector('#settings',{state:'hidden'});await p.waitForFunction(()=>/Settings saved/.test(document.getElementById('toast').textContent));await signIn(p);
@@ -172,7 +173,15 @@ async function check(name,run){
     await p.click('#settingsBtn');await p.click('#deleteChats');await p.click('#yes');await p.waitForFunction(()=>!document.querySelector('.chat-item'));
     await p.context().close();
   }),
-  check('Two open windows keep each other’s messages',async()=>{
+  ()=>check('Code is run before it is shown as finished, and repaired when it fails',async()=>{
+    const page=script=>'```html\n<!doctype html><html><body><h1>Counter</h1><script>'+script+'</script></body></html>\n```\nTap the button.';
+    const {p,calls}=await open((m,b,n)=>n===1?sse(page('const total;')):n===2?sse(page('missingThing()')):sse(page('document.title="ok"')));
+    await send(p,'make me a counter app');assert.equal(calls.length,3);
+    assert.match(calls[1].messages.at(-1).content,/Missing initializer/);assert.match(calls[2].messages.at(-1).content,/missingThing/);
+    assert.match(await p.locator('.assistant pre code').innerText(),/document\.title/);
+    assert.match((await p.locator('.work-steps li').allTextContents()).join('|'),/Found an error: .+Fixed it\|.+Tested it again: no errors$/);await p.context().close();
+  }),
+  ()=>check('Two open windows keep each other’s messages',async()=>{
     const {p}=await open(()=>sse('Noted.'));await send(p,'first window start');
     const q=await p.context().newPage();q.setDefaultTimeout(9000);
     await q.route(u=>/chat\/completions/.test(u.href),r=>r.request().method()==='OPTIONS'?r.fulfill({status:204,headers:cors}):r.fulfill(sse('Noted.')));
@@ -183,18 +192,19 @@ async function check(name,run){
     await q.click('.chat-item:has-text("first window start")');assert.match(await q.innerText('#thread'),/first window again/);
     await q.click('.chat-item:has-text("second window message")');assert.match(await q.innerText('#thread'),/second window again/);await q.context().close();
   }),
-  check('Stopping keeps what was written and shows the time',async()=>{
+  ()=>check('Stopping keeps what was written and shows the time',async()=>{
     const {p}=await open(()=>new Promise(()=>{}));
     await p.fill('#input','Tell me a long story');await p.click('#sendBtn');await p.waitForSelector('.work[open] .work-dot',{state:'attached'});
     await p.waitForFunction(()=>document.querySelector('.work-time').textContent.replace(/\D/g,'')>=2);
     await p.click('#stopBtn');assert.match(await p.locator('.assistant .md').innerText(),/Stopped/);assert.match(await p.innerText('.work-now'),/^Stopped after/);await p.context().close();
   }),
-  check('Settings fit on an iPhone',async()=>{
+  ()=>check('Settings fit on an iPhone',async()=>{
     const {p}=await open(()=>sse('x'),{viewport:{width:375,height:667},isMobile:true,hasTouch:true,userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)'});
     await p.evaluate(()=>document.getElementById('settingsBtn').click());await p.waitForSelector('#settings[open]');
     assert.equal(await p.evaluate(()=>{const d=document.getElementById('settings');return d.scrollWidth<=d.clientWidth&&[...d.querySelectorAll('select,input,textarea,button')].every(e=>e.getBoundingClientRect().right<=innerWidth);}),true);await p.context().close();
-  })]);
-  await check('No page errors',async()=>assert.deepEqual(errors,[]));
+  })];
+  await Promise.all([0,1,2,3].map(async()=>{while(list.length)await list.shift()();}));
+  await check('No page errors',async()=>assert.deepEqual(errors.filter(e=>!/Missing initializer|missingThing/.test(e)),[]));
 })().catch(e=>{console.error(e);failed++;}).finally(async()=>{
   await browser?.close();web.closeAllConnections();web.close();
   if(failed){console.log(failed+' failed');process.exitCode=1;}else console.log('All AI checks passed');

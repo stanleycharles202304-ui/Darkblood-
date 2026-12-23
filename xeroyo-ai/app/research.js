@@ -277,22 +277,3 @@ export async function readURL(url,signal,desktop){
   if(!content.trim()||/^Warning: Target URL returned error/im.test(content))throw new Error("The page could not be read.");
   return {url,text:content,kind:"Page",title:new URL(url).hostname};
 }
-export async function gather(text,signal,status,desktop) {
-  const links=[...new Set(findLinks(text))].slice(0,3);
-  if (!links.length && /\b\w+:\/\//.test(text)) throw new Error("Use a public HTTPS page.");
-  let docs=[];
-  if (links.length) {
-    const valid=links.map(publicURL);
-    if(valid.some(u=>!u)) throw new Error("Use public HTTPS pages without credentials, local addresses or private tokens.");
-    status("Reading "+valid.length+" public page"+(valid.length>1?"s":"")+"…");
-    docs=await Promise.all(valid.map(url=>readURL(url,signal,desktop).catch(()=>{signal.throwIfAborted();return {url,failed:true};})));
-  } else {
-    status("Searching public sources…");
-    try {docs=await search(text,signal,desktop);}catch {signal.throwIfAborted();}
-  }
-  signal.throwIfAborted();
-  const good=docs.filter(p=>!p.failed);
-  if(!good.length) throw new Error(links.length?"No page could be read. Check the link or paste the public text instead.":"Search is unavailable or found no matches. Try keywords or paste a public HTTPS link.");
-  const size=Math.floor(30000/good.length);
-  return {context:good.map(p=>({url:p.url,kind:p.kind,text:p.text.slice(0,size)})),sources:docs.map(p=>({url:p.url,ok:!p.failed,kind:p.kind,title:String(p.title||"").slice(0,120)}))};
-}

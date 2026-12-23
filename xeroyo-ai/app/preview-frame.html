@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Host page for generated code. It is a real file because a srcdoc, blob: or data: frame would inherit
+     the app's own policy, which blocks inline scripts. This policy allows inline code and nothing from the
+     network. The frame's sandbox attribute (see index.html) gives it an origin of its own. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preview</title>
+<script>
+(()=>{
+  "use strict";
+  // Refuse to run anywhere except inside an isolated frame.
+  if(parent===window||self.origin!=="null")return;
+  const app=parent,later=setTimeout.bind(window),seen=new Set();
+  let port=null,send=()=>{};
+  function report(text){
+    text=String(text).slice(0,300);
+    if(seen.size>=20||seen.has(text))return;
+    seen.add(text);send({issue:text});
+  }
+
+  // An isolated page has no storage. These stand-ins live in memory. The app holds a copy as plain text
+  // while the preview is open, so that a high score survives location.reload().
+  const stores={};let changed=false;
+  function keep(){
+    if(changed)return;
+    changed=true;
+    queueMicrotask(()=>{changed=false;send({keep:JSON.stringify({localStorage:[...stores.localStorage],sessionStorage:[...stores.sessionStorage]})});});
+  }
+  function storage(kind){
+    const data=stores[kind]=new Map();
+    const api={
+      getItem:k=>data.get(String(k))??null,
+      setItem(k,v){data.set(String(k),String(v));keep();},
+      removeItem(k){data.delete(String(k));keep();},
+      clear(){data.clear();keep();},
+      key:i=>[...data.keys()][i]??null
+    };
+    return new Proxy(api,{
+      get:(t,k)=>k==="length"?data.size:typeof k==="symbol"||k in t?t[k]:data.get(k),
+      set(t,k,v){api.setItem(k,v);return true;},
+      has:(t,k)=>k in t||data.has(k),
+      deleteProperty(t,k){api.removeItem(k);return true;},
+      ownKeys:()=>[...data.keys()],
+      getOwnPropertyDescriptor:(t,k)=>data.has(k)?{value:data.get(k),writable:true,enumerable:true,configurable:true}:undefined
+    });
+  }
+  for(const kind of ["localStorage","sessionStorage"])
+    Object.defineProperty(window,kind,{value:storage(kind),configurable:true});
+  const cookies=new Map();
+  Object.defineProperty(document,"cookie",{configurable:true,
+    get:()=>[...cookies].map(x=>x.join("=")).join("; "),
+    set(text){const [k,...v]=String(text).split(";")[0].split("=");cookies.set(k.trim(),v.join("=").trim());}});
+  // Peer connections are not covered by connect-src, and the iPhone message handlers are not for this page.
+  for(const x of ["RTCPeerConnection","webkitRTCPeerConnection","webkit"])
+    if(x in window)try{Object.defineProperty(window,x,{value:undefined});}catch{}
+  // A nested frame would get fresh copies of those, and frame-src does not cover srcdoc. Remove such frames.
+  const guard=root=>new MutationObserver(()=>{
+    for(const x of root.querySelectorAll("iframe,frame")){x.remove();report("Frames inside the page do not work in the preview.");}
+  }).observe(root,{childList:true,subtree:true});
+  const attach=Element.prototype.attachShadow;
+  Element.prototype.attachShadow=function(options){const root=attach.call(this,options);guard(root);return root;};
+
+  // Pop-ups are off in the sandbox, so show alerts inside the page. Nothing can block the app.
+  let card=null,asked=0;
+  function show(text){
+    card?.remove();
+    const host=card=document.createElement("div");
+    host.style.cssText="all:initial;position:fixed;z-index:2147483647;left:0;right:0;top:12px;display:flex;justify-content:center;pointer-events:none";
+    const root=host.attachShadow({mode:"closed"}),box=document.createElement("div"),label=document.createElement("span"),ok=document.createElement("button");
+    box.setAttribute("role","alert");
+    box.style.cssText="pointer-events:auto;display:flex;gap:14px;align-items:center;max-width:min(86vw,420px);padding:12px 12px 12px 18px;border-radius:14px;background:#20222c;color:#f4f5fb;font:15px/1.4 system-ui,sans-serif;box-shadow:0 8px 32px #0007;white-space:pre-wrap;overflow-wrap:anywhere";
+    ok.style.cssText="flex:none;border:0;border-radius:9px;min-height:36px;padding:0 14px;background:#c5cfff;color:#14151c;font:600 14px system-ui,sans-serif";
+    label.textContent=String(text).slice(0,1000);ok.textContent="OK";
+    // Do not take the keyboard from a game.
+    ok.onpointerdown=e=>e.preventDefault();ok.onclick=()=>host.remove();
+    box.append(label,ok);root.append(box);
+    (document.body||document.documentElement)?.append(host);
+    later(()=>host.remove(),8000);
+  }
+  // while(confirm()) or while(prompt()) would never end without a real pop-up.
+  function limit(){
+    if(!asked++)later(()=>{asked=0;},0);
+    if(asked>20)throw Error("The page asked with pop-ups again and again. Pop-up questions do not work in the preview.");
+  }
+  window.alert=(text="")=>show(text);
+  window.confirm=(text="")=>{limit();show(text+"\n(Answered OK automatically)");return true;};
+  window.prompt=(text="",value=null)=>{
+    limit();report("Pop-up questions do not work in the preview. A text box on the page will. Question: "+text);
+    return value===null?null:String(value);
+  };
+
+  function watch(){
+    addEventListener("error",e=>{
+      // Line numbers are left out: they are wrong in a document that was written by a script.
+      if(e.message)report(e.message.replace(/^Uncaught /,"").replace("Failed to execute 'write' on 'Document': ",""));
+    });
+    addEventListener("unhandledrejection",e=>report(e.reason?.message||e.reason||"A promise failed"));
+    addEventListener("securitypolicyviolation",e=>{
+      if(e.effectiveDirective==="form-action")return report("The preview is offline, so the form was not sent.");
+      let what=e.blockedURI;
+      try{what=new URL(what).host||what;}catch{}
+      report("The preview is offline, so it did not load "+(what||"a file")+".");
+    });
+    addEventListener("click",follow);addEventListener("auxclick",follow);
+  }
+  function follow(e){
+    const link=e.composedPath().find(x=>x.localName==="a"&&x.href);
+    if(!link||e.defaultPrevented)return;
+    const to=String(link.href.baseVal??link.href);
+    if(/^javascript:/i.test(to)||to.split("#")[0]===location.href.split("#")[0])return;
+    e.preventDefault();report("Links to other pages do not open in the preview.");
+  }
+
+  addEventListener("message",e=>{
+    if(e.source!==app||port||!e.ports[0]||typeof e.data?.html!=="string")return;
+    port=e.ports[0];send=port.postMessage.bind(port);
+    port.onmessage=()=>send({here:true});
+    try{const saved=JSON.parse(e.data.kept);for(const kind in stores)for(const [k,v] of saved[kind])stores[kind].set(k,v);}catch{}
+    guard(document);
+    // open() clears the listeners on this window but keeps the policy above and the stand-ins.
+    document.open();watch();document.write(e.data.html);document.close();
+  });
+  addEventListener("load",()=>app.postMessage({xeroyoPreview:"ready"},"*"));
+})();
+</script>
+</head>
+<body></body>
+</html>

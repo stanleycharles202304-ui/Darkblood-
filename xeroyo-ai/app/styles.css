@@ -218,7 +218,11 @@ pre code{color:#d9dcec;font-size:13px;line-height:1.72}
 .preview{display:flex;flex-direction:column;width:43%;background:var(--paper);border-left:1px solid var(--edge);z-index:2}
 .preview-bar{gap:10px;color:var(--ink);min-height:calc(68px + var(--top));padding:var(--top) 17px 0;font-size:14px;background:#15171e}
 .preview-bar>.icon{color:var(--blue)}
-.preview iframe{flex:auto;background:white;width:100%;border:none}
+.preview iframe{flex:1 1 0;min-height:0;background:white;width:100%;border:none}
+.preview{padding-bottom:var(--bottom)}
+.preview-issues{display:flex;align-items:flex-start;gap:10px;padding:8px 8px 8px 17px;max-height:30%;overflow:auto;background:#2a1d22;color:#ffd3dc;font-size:13px;line-height:1.5;border-top:1px solid var(--edge)}
+.preview-issues>.icon{flex:none;width:17px;height:17px;margin-top:9px}
+#previewIssueList{flex:1;min-width:0;padding:7px 0;overflow-wrap:anywhere}
 .gen{max-width:478px}
 .gen-frame{border-radius:20px;overflow:hidden;background:var(--panel)}
 .gen-frame img{display:block;height:auto;cursor:zoom-in;width:100%;object-fit:contain;max-height:61vh}

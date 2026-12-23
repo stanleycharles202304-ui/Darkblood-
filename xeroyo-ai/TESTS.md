@@ -27,6 +27,14 @@ The test host supports partial downloads. Another host may return a complete fil
 
 `tests/regressions.cjs` covers bugs that the earlier suites missed. Each check fails on the original source and passes now: the unsubscribe button in a real browser, provider replies longer than two minutes, text too long for the compact iPhone model, a picture request during a sync, and voice typing while sending. Link punctuation and division by zero are covered in `tests/reasoning.mjs`. `tests/recovery.py` now waits for the copied text instead of reading it too early.
 
+## Running generated pages
+
+`tests/preview.cjs` runs pages in the preview: a canvas game with the keyboard, a calculator, separate HTML, CSS and JavaScript blocks, errors and touch. Hostile pages then try to read the app page, its storage and the desktop bridge, send data over 19 kinds of request, WebRTC, forms, links and navigation, and open windows. The request, navigation and WebRTC attempts first run on a normal page to show that they work there.
+
+The Windows shell was checked with the same kind of page in Electron 45.8.2 on Linux. It sent no request, WebRTC packet or name lookup.
+
+Known limits: in the browser version, a frame or navigation that is blocked can still make the browser look up the host name first, so a hostile page could leak a few characters that way. An endless loop in a page can freeze the app on an iPhone, where the frame may share a process with it. The preview has not been tried on a real iPhone.
+
 ## Packaging
 
 The Windows setup archive was extracted and checked against the staged files. The app code was smoke tested under headless Linux Electron with a test-only override for the single-instance lock. The iOS archive uses the original arm64 executable and compiled asset catalog. The packaging script checks archive integrity, executable permissions and the bundled web files. These packages are unsigned.
