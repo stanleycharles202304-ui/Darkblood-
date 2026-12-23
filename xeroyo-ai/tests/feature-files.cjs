@@ -128,7 +128,7 @@ const shot=(p,name)=>SHOTS?p.screenshot({path:path.join(SHOTS,name+'.png')}):nul
   }),
   ()=>check('An old chat with one file still opens, and its file is still sent',async()=>{
     const {p,calls}=await open(()=>sse('Yes.'));
-    await p.evaluate(async()=>{const {kit}=await import('/kit.js');kit.chats().unshift({id:'0ld-chat-1',title:'Old',updated:Date.now(),messages:[{role:'user',content:'Review this',images:[],file:{name:'old.js',text:'const legacyValue=5;',code:true},time:1},{role:'assistant',content:'Fine.',time:2}]});kit.openChat('0ld-chat-1');});
+    await p.evaluate(async()=>{const {kit}=await import('/kit.js');kit.chats().unshift({id:'0ld-chat-1',title:'Old',updated:Date.now(),messages:[{role:'user',content:'Review this',images:[],file:{name:'old.js',text:'const legacyValue=5;',code:true},time:1},{role:'user',content:'damaged',files:[null,7,{}],images:[],time:1},{role:'assistant',content:'Fine.',time:2}]});kit.openChat('0ld-chat-1');});
     assert.match(await p.innerText('.user .file-chip'),/old\.js/);await send(p,'what is the value?');assert.match(JSON.stringify(calls[0].messages),/Attached file old\.js.+legacyValue=5/);
     await p.context().close();
   }),
