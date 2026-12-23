@@ -35,3 +35,7 @@ export function openPlace(name){
   if(section&&!section.hidden){section.open=true;section.scrollIntoView({block:"center"});}
   return true;
 }
+
+// Sent with every other message instead of the guide.
+export const ABOUT="You live in the Xeroyo app for Windows, iPhone and iPad. People just type what they want: an answer, a picture, code that runs, a reminder, a timer, a quiz, a recipe, a workout. It also has voice calls, files, Deep think, Deep research, memory, projects, and games and tools in Explore. When they ask how or where something in the app is, call app_help first and never guess.";
+export const ABOUT_APP=/xeroyo|\b(?:apps?|settings?|side ?bar|buttons?|icons?|password|username|accounts?|backups?|sync(?:ed|s)?|recovery|recover|sign(?:ed)? ?(?:in|out|up)|log ?(?:in|out|ged)|themes?|dark mode|light mode|text size|font size|notifications?|microphone|voice call|family mode|personality|memory|remember about me|delete (?:my |all |this )?chats?|(?:my|old|all) chats?|shortcuts?|deep (?:think|research)|explore|briefing|what (?:can|do) (?:you|u) do|contrasena|contraseña|cuenta|ajustes|configuraci[oó]n|aplicaci[oó]n|mot de passe|compte|param[eè]tres|passwort|konto|einstellungen|senha|minha conta|configura[cç][oõ]es|wachtwoord|instellingen|impostazioni)\b/i;

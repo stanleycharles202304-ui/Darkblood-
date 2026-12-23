@@ -162,6 +162,12 @@ async function check(name,run){
     assert.match(calls[1].messages.at(-1).content,/already over 0\.[68] seconds|already over 1/);assert.match(calls[2].messages.at(-1).content,/null/);
     assert.match(await steps(p),/no errors$/);await p.context().close();
   }),
+  ()=>check('A game drawn frame by frame runs at its real speed while it is checked, and at phone width',async()=>{
+    // The snake crawls to the wall by itself: about two seconds on a phone.
+    const game=wait=>'```html\n<!doctype html><html><body><canvas id=c></canvas><h2 id=o style="display:none">Game Over</h2><button id=s>Start</button><script>let x=innerWidth/2,last=0,on=0,go='+(wait?0:1)+';addEventListener("keydown",()=>go=1);function f(t){if(on&&go&&t-last>130){last=t;x+=20;if(x>innerWidth){o.style.display="block";on=0}}requestAnimationFrame(f)}requestAnimationFrame(f);s.onclick=()=>on=1</script></body></html>\n```\nHave fun.';
+    const {p,calls}=await open((m,b,n)=>sse(game(n>1)));await send(p,'make me a snake game');
+    assert.equal(calls.length,2,await steps(p));assert.match(calls[1].messages.at(-1).content,/already over [12]\.\d seconds/);assert.match(await steps(p),/no errors$/);await p.context().close();
+  }),
   ()=>check('Errors behind a button are found, and a tool without faults passes',async()=>{
     const {p,calls}=await open((m,b,n)=>sse('```html\n<!doctype html><html><body><input id=t><button onclick="add()">Add</button><ul id=l></ul><script>function add(){'+(n===1?'list.push(t.value)':'l.innerHTML+="<li>"+t.value')+'}</script></body></html>\n```'));
     await send(p,'make me a todo list app');assert.equal(calls.length,2);assert.match(calls[1].messages.at(-1).content,/list/);await p.context().close();
@@ -178,6 +184,21 @@ async function check(name,run){
     await send(p,'my dog died yesterday');assert.match(system(calls[1]),/They sound sad.+no jokes/);
     await send(p,'what are you');assert.match(system(calls[2]),/several online AI models behind the scenes/);assert.match(system(calls[2]),/language of the user's last message/);
     const page=await p.evaluate(()=>document.body.textContent);assert.doesNotMatch(page,/nemotron|solar-?mini|particle-1|flint|qwen/i);await p.context().close();
+  }),
+  ()=>check('The instructions stay short, and the guide of the app comes when it is needed',async()=>{
+    const {p,calls}=await open((m,b,n)=>n===4?use('app_help',{}):sse('Okay'));
+    await send(p,'why is the sky blue');assert(system(calls[0]).length<4500,String(system(calls[0]).length));assert.doesNotMatch(system(calls[0]),/three dots on a chat/);
+    await send(p,'make me a todo app');assert(system(calls[1]).length<5000);assert.doesNotMatch(system(calls[1]),/three dots on a chat|app_help/);
+    await p.click('#newChatBtn');await send(p,'how do i change my password');assert.match(system(calls.at(-1)),/Update password/);assert(!calls.at(-1).tools.some(t=>t.function.name==='app_help'));
+    await p.click('#newChatBtn');const n=calls.length;assert.equal(n,3);await send(p,'kote mwen ka wè foto mwen yo');assert.equal(calls.length,5);assert.match(calls[4].messages.at(-1).content,/Pictures \(every picture/);await p.context().close();
+  }),
+  ()=>check('Looking things up ends in time, and a written-out tool call is never shown',async()=>{
+    const {p,calls}=await open((m,b,n)=>b.tools?use('weather',{place:'Oslo '+n}):n===4?sse('<|tool_call:start|>name="web_search" and so on'):sse('It is cold there.<|tool_call:start|>name="x"'));
+    const text=await send(p,'tell me about oslo');assert.equal(text.trim(),'It is cold there.');assert.equal(calls.length,5);assert.notEqual(calls[3].model,calls[4].model);
+    assert.match(calls[4].messages.at(-1).content,/nothing more can be looked up/);await send(p,'why');assert.equal(await p.locator('.assistant .md').count(),2);await p.context().close();
+  }),
+  ()=>check('An answer may begin with a bracket',async()=>{
+    const {p}=await open(()=>sse('<b> is bold'));assert.match(await send(p,'short'),/is bold/);await p.context().close();
   }),
   ()=>check('When every service is busy it goes round once more, then says so',async()=>{
     let down=true;const {p,calls}=await open(()=>down?503:sse('Back again'));

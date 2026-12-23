@@ -92,7 +92,8 @@ export function testPage(html,ms=1500,{play=false}={}){
     // animation in frames that are off screen or not displayed.
     frame.inert=true;frame.setAttribute("aria-hidden","true");
     frame.allow+="; autoplay 'none'";
-    frame.style.cssText="position:fixed;left:0;top:0;width:min(100vw,800px);height:min(100vh,600px);border:0;opacity:0;pointer-events:none;z-index:-1";
+    // It is played at the width of a phone, where the edges of a game are closest.
+    frame.style.cssText="position:fixed;left:0;top:0;width:min(100vw,"+(play?390:800)+"px);height:min(100vh,600px);border:0;opacity:0;pointer-events:none;z-index:-1";
     const done=()=>{
       clearTimeout(timer);link.end();frame.remove();
       if(!here)errors.push(link.begun?"The page left the preview or got stuck.":"The page check could not start.");
