@@ -2,7 +2,9 @@
 // report with numbered sources. Every step is shown, it can be stopped at any time and it has fixed limits.
 import {askSmart} from "./brain.js";
 import {search,readURL,safeQuery,isPersonal} from "./research.js";
-const SEARCHES=5, MORE_SEARCHES=3, PAGES=12, MORE_PAGES=5, AT_ONCE=4, PAGE_TEXT=9000, PAGE_MS=9000;
+const SEARCHES=5, MORE_SEARCHES=3, PAGES=12, MORE_PAGES=5, AT_ONCE=6, PAGE_TEXT=9000, PAGE_MS=8000;
+// Opening pages stops after WAVE_MS, comparing after COMPARE_MS, and is left out when the search itself took LATE_MS.
+const WAVE_MS=22000, COMPARE_MS=45000, LATE_MS=100000;
 const plain=t=>t.normalize("NFD").replace(/\p{M}/gu,"").replace(/[‘’]/g,"'").toLowerCase().trim();
 const ASKED=/^(?:(?:hey|yo|ok|okay|please|pls|xeroyo|bro|por favor)[\s,]+)*(?:(?:can|could|would) (?:you|u) )?(?:please )?(?:i (?:want|need) (?:you to )?)?(?:(?:do|make|write|run|start|give me|prepare) )?(?:an? |some |me )?(?:(?:deep|full|detailed|in-?depth|thorough|proper|complete)[ -]+(?:research|dive|report)|research report|research(?! (?:papers?|questions?|topics?|projects?|methods?|methodology|assistants?|jobs?|proposals?|ideas?|skills?|is|was|are|my|your)\b)|investiga (?:a fondo|en profundidad)|haz una investigacion|fais une recherche approfondie|faca uma pesquisa (?:profunda|completa)|recherchiere (?:grundlich|ausfuhrlich)|doe diepgaand onderzoek)\b(?! (?:paper|essay) (?:for|outline))/;
 export const wantsResearch=text=>{const t=plain(String(text||""));return t.length<1500&&ASKED.test(t)&&t.split(/\s+/).length>1;};
@@ -37,7 +39,7 @@ export async function deepResearch(messages,{question,signal,desktop,step,say,sh
   plan("Planned "+list.length+" searches");
   if(!list.length)throw new Error("I couldn’t turn that into a web search. Tell me the topic in a few words.");
 
-  const pages=[],seen=new Set(),sites=new Map(),leads=[];
+  const began=Date.now(),pages=[],seen=new Set(),sites=new Map(),leads=[];
   let failed=0;
   async function wave(asked,most){
     const found=[];
@@ -58,7 +60,9 @@ export async function deepResearch(messages,{question,signal,desktop,step,say,sh
       seen.add(hit.url);sites.set(site,(sites.get(site)||0)+1);pick.push(hit);
     }
     for(const hits of found)for(const hit of hits||[])if(!seen.has(hit.url)){seen.add(hit.url);leads.push(hit);}
+    const until=Date.now()+WAVE_MS;
     await pool(pick.map(hit=>async()=>{
+      if(Date.now()>until&&pages.length>4){if(hit.text)leads.push(hit);return;}
       const done=step("Reading "+host(hit.url));
       try{
         const page=await within(readURL(hit.url,signal,desktop),PAGE_MS);
@@ -85,17 +89,21 @@ export async function deepResearch(messages,{question,signal,desktop,step,say,sh
   gaps(extra.length?"Found "+extra.length+" open question"+(extra.length>1?"s":""):"Nothing important is missing");
   if(extra.length)await wave(extra,MORE_PAGES);
 
-  const compare=step("Comparing "+pages.length+" sources");
   let notes="";
+  if(Date.now()-began<LATE_MS){
+  const compare=step("Comparing "+pages.length+" sources");
+  const late=new AbortController(),stop=()=>late.abort(),timer=setTimeout(stop,COMPARE_MS);signal.addEventListener("abort",stop,{once:true});
   try{
-    notes=await whole([{role:"system",content:DATA+"Compare these sources for the question. Write short notes: 1) key facts that two or more independent sources confirm, with all their numbers like [2][5]; 2) points where sources disagree, with who says what, the dates, and which is more reliable and why; 3) important claims that only one source makes. Copy names, numbers and dates exactly. No introduction."},{role:"user",content:"Question: "+topic+"\n\n"+given()}],{signal,think:true});
+    notes=await whole([{role:"system",content:DATA+"Compare these sources for the question. Write short notes: 1) key facts that two or more independent sources confirm, with all their numbers like [2][5]; 2) points where sources disagree, with who says what, the dates, and which is more reliable and why; 3) important claims that only one source makes. Copy names, numbers and dates exactly. No introduction."},{role:"user",content:"Question: "+topic+"\n\n"+given(6000)}],{signal:late.signal});
     compare("Compared "+pages.length+" sources");
-  }catch{signal.throwIfAborted();compare("Couldn’t compare them separately");}
+  }catch{signal.throwIfAborted();compare("Compared them while writing");}
+  finally{clearTimeout(timer);signal.removeEventListener("abort",stop);}
+  }
 
   const writing=step("Writing the report");
   const system=messages[0].content+"\n\nWrite a research report that answers the user's question from the sources below, in the language of the user's last message. Structure: a title, a short answer first (two to four sentences), then sections with headings that fit the topic, a table where things are compared, a section on what is uncertain or disputed, and a short conclusion. Put [n] right after every fact that comes from source n, several like [2][5] when they agree. Only use source numbers that are given. Say when a claim rests on one source or on a summary only. Don't add a list of sources, the app shows it. Don't invent anything; if the sources don't answer a part, say so. "+DATA;
   let text="";
-  for await(const piece of askSmart([{role:"system",content:system},...talk.slice(0,-1),{role:"user",content:(talk.at(-1)?.content||question)+"\n\n---\nNotes from comparing the sources:\n"+(notes||"none")+"\n\nSources:\n"+given()}],{signal,onWriting:()=>say("Writing the report")})){text+=piece;show(piece);}
+  for await(const piece of askSmart([{role:"system",content:system},...talk.slice(0,-1),{role:"user",content:(talk.at(-1)?.content||question)+"\n\n---\nNotes from comparing the sources:\n"+(notes||"none")+"\n\nSources:\n"+given(notes?4500:7000)}],{signal,onWriting:()=>say("Writing the report")})){text+=piece;show(piece);}
   writing("Wrote the report");
   return {pages:pages.length,searches:list.length+extra.length,failed,text};
 }

@@ -11,8 +11,10 @@ export function saveDeck(data){
   const deck={id:id(),title:words(data.title,80)||"New deck",made:Date.now(),cards:list.map(c=>({...c,box:0,due:0}))};
   decks().unshift(deck);kit.persist();return deck;
 }
-function mark(deck,q,good){
-  const card=deck.cards.find(c=>c.q===q);
+const find=deckId=>decks().find(d=>d.id===deckId);
+// Looked up each time: another device may have changed the deck meanwhile.
+function mark(deckId,q,good){
+  const card=find(deckId)?.cards.find(c=>c.q===q);
   if(!card)return;
   card.box=good?Math.min(card.box+1,WAIT.length-1):0;card.due=good?Date.now()+WAIT[card.box]*DAY-36e5*4:0;
   kit.persist();
@@ -27,7 +29,7 @@ function frame(){
     home,make,
     quiz:v=>startQuiz(v),cards:v=>flash(v),
     file:()=>kit.$("studyFile").click(),
-    async remove(v){const deck=decks().find(d=>d.id===v);if(!deck||!await kit.ask("Delete “"+deck.title+"”?","The cards and your progress in them are removed.","Delete"))return;decks().splice(decks().indexOf(deck),1);kit.persist();home();}
+    async remove(v){const deck=decks().find(d=>d.id===v);if(!deck||!await kit.ask("Delete “"+deck.title+"”?","The cards and your progress in them are removed.","Delete"))return;const at=decks().findIndex(d=>d.id===v);if(at>=0)decks().splice(at,1);kit.persist();home();}
   });
 }
 function home(){
@@ -61,11 +63,11 @@ async function readFile(e){
 async function make(_,b){
   const text=kit.$("studyText").value.trim(),count=+kit.$("studyCount").value,level=kit.$("studyLevel").value,notes=file||text.length>200;
   if(!text&&!file)return kit.$("studyText").focus(),kit.toast("Write a topic, paste notes or choose a file first.");
-  b.disabled=true;job=working(kit.$("studyBusy"),"Writing "+count+" questions");
+  b.disabled=true;const busy=kit.$("studyBusy");job=working(busy,"Writing "+count+" questions");
   try{
     const deck=await askJSON(`Make ${count} study questions, level ${level}, in the language of the material. ${notes?"Use only facts that are in the material.":"The material is the topic."} Cover the most important points and don't repeat yourself. Format: ${FORMAT}`,
       (file?"File "+file.name+":\n"+file.text+"\n\n":"")+text,data=>saveDeck(data),{signal:job.signal});
-    job.done();if(view.el.open)ready(deck);
+    job.done();if(!view.el.open)return;if(busy.isConnected)ready(deck);else kit.toast(kit.t("“{title}” is ready in your decks.",{title:deck.title}));
   }catch(e){job.fail(e);b.disabled=false;}
 }
 function ready(deck){
@@ -77,8 +79,8 @@ const pick=(deck,only)=>{const ready=only||due(deck),list=ready.length?ready:dec
 function startQuiz(deckId,only){
   const deck=decks().find(d=>d.id===deckId);if(!deck)return home();
   screen.innerHTML='<div class="x-play"></div>';view.el.scrollTop=0;
-  play(screen.firstElementChild,round(pick(deck,only)),{again:true,onAnswer:(item,good)=>mark(deck,item.q,good),onDone(r){
-    const percent=Math.round(100*r.right/r.total);deck.best=Math.max(deck.best||0,percent);kit.persist();
+  play(screen.firstElementChild,round(pick(deck,only)),{again:true,onAnswer:(item,good)=>mark(deckId,item.q,good),onDone(r){
+    const percent=Math.round(100*r.right/r.total);const now=find(deckId);if(now)now.best=Math.max(now.best||0,percent);kit.persist();
     result(screen,r,deck.title,(r.missed.length?button("missed","Practise the missed ones",{main:true}):button("quiz","Another round",{main:true,data:deck.id}))+button("home","All decks"));
     const b=screen.querySelector("[data-do=missed]");if(b)b.onclick=()=>startQuiz(deck.id,deck.cards.filter(c=>r.missed.some(m=>m.q===c.q)));
   }});
@@ -96,7 +98,7 @@ function flash(deckId){
       <div class="x-buttons center" hidden><button type="button" class="btn">Not yet</button><button type="button" class="btn btn-primary">I knew it</button></div>`;
     const flip=screen.querySelector(".x-flip"),bar=screen.querySelector(".x-buttons"),[no,yes]=bar.children;
     flip.onclick=()=>{const on=flip.classList.toggle("on");bar.hidden=false;flip.children[0].setAttribute("aria-hidden",on);flip.children[1].setAttribute("aria-hidden",!on);};
-    const answer=good=>{queue.shift();if(!seen.has(card)){seen.add(card);mark(deck,card.q,good);if(good)known++;}if(!good)queue.push(card);next();};
+    const answer=good=>{queue.shift();if(!seen.has(card)){seen.add(card);mark(deckId,card.q,good);if(good)known++;}if(!good)queue.push(card);next();};
     no.onclick=()=>answer(false);yes.onclick=()=>answer(true);
   };
   next();

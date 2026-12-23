@@ -45,7 +45,7 @@ export function drawHome(){
   const n=Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5)%TIPS.length,[tip,act]=TIPS[n],real=!act||!/^[a-z]+$/.test(act)||hooks.features.some(f=>f.id===act);
   const chips=[tool&&`<span class="chip x-tool">${kit.icon(tool.icon)}<b data-raw>${esc(tool.name)}</b><button type="button" data-do="drop" aria-label="Stop using ${esc(tool.name)}">${kit.icon("x")}</button></span>`,
     hooks.isOn("briefing")&&`<button type="button" class="chip" data-do="briefing">${kit.icon("sun")}Today’s briefing</button>`,
-    soon&&`<button type="button" class="chip" data-do="reminders">${kit.icon("bell")}<span class="x-cut" data-raw>${esc(when(soon.at).replace(/^Today, /,"")+" · "+soon.text)}</span></button>`,
+    soon&&`<button type="button" class="chip" data-do="reminders">${kit.icon("bell")}<span class="x-cut" data-raw>${esc(when(soon.at,true)+" · "+soon.text)}</span></button>`,
     family()&&`<button type="button" class="chip" data-do="family">${kit.icon("shield-check")}Family mode</button>`].filter(Boolean).join("");
   const card=tourWaiting()?`<div class="x-tip x-invite"><span>${kit.icon("compass")}New here? See how Xeroyo works in five short steps.</span><button type="button" class="text-btn" data-do="tour">Show me</button><button type="button" class="icon-btn" data-do="notour" aria-label="No, thanks">${kit.icon("x")}</button></div>`:
     kit.settings.tips&&d.tipClosed!==day()&&real?`<div class="x-tip"><span>${kit.icon("lightbulb")}${esc(tip)}</span>${act?`<button type="button" class="text-btn" data-do="tip" data-value="${n}">Try it</button>`:""}<button type="button" class="icon-btn" data-do="notip" aria-label="Close the tip">${kit.icon("x")}</button></div>`:"";
@@ -53,8 +53,9 @@ export function drawHome(){
   if(box.dataset.html!==html){box.dataset.html=html;box.innerHTML=html;}
 }
 kit.setting({section:"Home screen",key:"tips",value:true,label:"Tip of the day",help:"One short tip on the home screen.",changed:drawHome});
-(hooks.synced||=[]).push(()=>drawHome());
-hooks.start.push(()=>{drawHome();new MutationObserver(drawHome).observe(kit.$("welcome"),{attributes:true,attributeFilter:["hidden"]});});
+hooks.synced.push(()=>drawHome());
+let turning=0;
+hooks.start.push(()=>{clearInterval(turning);turning=setInterval(()=>{if(!document.hidden)drawHome();},30000);drawHome();new MutationObserver(drawHome).observe(kit.$("welcome"),{attributes:true,attributeFilter:["hidden"]});});
 document.addEventListener("close",()=>{if(box)drawHome();},true);
 
 // ---------------------------------------------------------------- briefing
@@ -74,14 +75,14 @@ function load(again){
   view.el.querySelector(".x-date").textContent=kit.date(new Date(),{weekday:"long",day:"numeric",month:"long"});
   const until=new Date();until.setHours(23,59,59);
   const today=coming().filter(r=>r.at<=until);
-  view.el.querySelector(".x-day").innerHTML=today.length?`<ul class="x-plain">${today.map(r=>`<li class="x-say"><b>${esc(when(r.at).replace(/^Today, /,""))}</b> <span dir="auto" data-raw>${esc(r.text)}</span></li>`).join("")}</ul>`:'<p class="help x-say">No reminders for the rest of today.</p>';
+  view.el.querySelector(".x-day").innerHTML=today.length?`<ul class="x-plain">${today.map(r=>`<li class="x-say"><b>${esc(when(r.at,true))}</b> <span dir="auto" data-raw>${esc(r.text)}</span></li>`).join("")}</ul>`:'<p class="help x-say">No reminders for the rest of today.</p>';
   weather(again);news(again);
 }
 const tool=(name,signal,source=()=>1)=>abilities({signal,desktop:kit.desktop,source,step:()=>()=>{}}).find(t=>t.name===name);
 async function weather(again){
   const el=view.el.querySelector(".x-weather"),d=data(),old=d.weather;
   if(!d.city){el.innerHTML=`<form class="x-inline"><input id="homeCity" maxlength="80" placeholder="Your city" aria-label="Your city" autocomplete="address-level2"><button class="btn btn-primary">Save</button></form><p class="help">Only the name of the city is sent to the weather service, Open-Meteo.</p>`;return;}
-  if(!again&&old?.city===d.city&&Date.now()-old.at<18e5)return showWeather(el,old.now);
+  if(!again&&old?.city===d.city&&Date.now()-old.at<18e5&&day(old.at)===day())return showWeather(el,old.now);
   const job=working(el,"Checking the weather");jobs.push(job);
   try{
     const out=await tool("weather",job.signal).run({place:d.city});

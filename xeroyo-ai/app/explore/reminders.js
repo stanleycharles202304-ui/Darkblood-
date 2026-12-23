@@ -2,23 +2,43 @@
 import {kit,hooks} from "../kit.js";
 import {esc,words,id,day,localTime,button,clicks,cards,showCard,schema,say,num,onTop,beep} from "./ui.js";
 import {permission,allow,notify,plan,background} from "./notify.js";
-const REPEATS={none:"Once",daily:"Every day",weekdays:"Monday to Friday",weekly:"Every week"};
+const REPEATS={none:"once",daily:"every day",weekdays:"Monday to Friday",weekly:"every week"}; // for the AI
+const often=r=>kit.t(r==="daily"?"Every day":r==="weekdays"?"Monday to Friday":r==="weekly"?"Every week":"Once");
 export const reminders=()=>kit.data("reminders",[]);
 export const coming=()=>reminders().filter(r=>!r.fired).sort((a,b)=>a.at-b.at);
-export const when=t=>{
-  const d=new Date(t),time=kit.date(d,{hour:"2-digit",minute:"2-digit"}),off=Math.round((new Date(day(t)+"T12:00")-new Date(day()+"T12:00"))/864e5);
-  return (off===0?"Today":off===1?"Tomorrow":off===-1?"Yesterday":kit.date(d,{weekday:"short",day:"numeric",month:"short",...(d.getFullYear()!==new Date().getFullYear()?{year:"numeric"}:{})}))+", "+time;
+const clockTime=t=>kit.date(new Date(t),{hour:"2-digit",minute:"2-digit"});
+// short leaves out "Today".
+export const when=(t,short=false)=>{
+  const d=new Date(t),time=clockTime(t),off=Math.round((new Date(day(t)+"T12:00")-new Date(day()+"T12:00"))/864e5);
+  if(short&&off===0)return time;
+  return (Math.abs(off)<2?kit.t(off===0?"Today":off===1?"Tomorrow":"Yesterday"):kit.date(d,{weekday:"short",day:"numeric",month:"short",...(d.getFullYear()!==new Date().getFullYear()?{year:"numeric"}:{})}))+", "+time;
 };
 // The next time after now, at the same time on the clock, also when the clocks change.
-export function following(at,repeat,now=Date.now()){
-  const d=new Date(at);
-  do d.setDate(d.getDate()+(repeat==="weekly"?7:1));while(d<=now||repeat==="weekdays"&&(d.getDay()===0||d.getDay()===6));
+// clock "HH:MM" is the time the person chose: an hour that is skipped once doesn't move the days after it.
+export function following(at,repeat,now=Date.now(),clock=""){
+  const d=new Date(at),[h,m]=(clock||localTime(at).slice(11)).split(":").map(Number);
+  do{d.setDate(d.getDate()+(repeat==="weekly"?7:1));d.setHours(h,m,0,0);}while(d<=now||repeat==="weekdays"&&(d.getDay()===0||d.getDay()===6));
   return +d;
 }
 export function addReminder(text,at,repeat="none"){
   const r={id:id(),text:words(text,200),at:+at,repeat:Object.hasOwn(REPEATS,repeat)?repeat:"none"};
   if(r.repeat==="weekdays"&&[0,6].includes(new Date(r.at).getDay()))r.at=following(r.at,"weekdays",r.at);
+  if(r.repeat!=="none"){r.clock=localTime(r.at).slice(11);r.zone=zone();}
   reminders().push(r);saved();return r;
+}
+const zone=()=>Intl.DateTimeFormat().resolvedOptions().timeZone||"";
+// After a journey "every day at 8" means 8 o'clock there. Something planned once keeps its moment.
+function travelled(){
+  let moved=false;
+  for(const r of coming()){
+    if(r.repeat==="none"||!r.zone||r.zone===zone())continue;
+    try{
+      const p=Object.fromEntries(new Intl.DateTimeFormat("en-u-ca-gregory-nu-latn",{timeZone:r.zone,year:"numeric",month:"numeric",day:"numeric"}).formatToParts(r.at).map(x=>[x.type,+x.value])),[h,m]=r.clock.split(":").map(Number);
+      r.at=+new Date(p.year,p.month-1,p.day,h,m);
+    }catch{}
+    r.zone=zone();moved=true;
+  }
+  if(moved)saved();
 }
 export function removeReminder(rid){const l=reminders(),at=l.findIndex(r=>r.id===rid);if(at<0)return null;const [r]=l.splice(at,1);saved();return r;}
 function saved(){kit.persist();replan();if(view?.el.open)draw();}
@@ -26,11 +46,11 @@ export function replan(){
   if(!background())return;
   const now=Date.now()+2000,items=[];
   for(const r of coming()){
-    const d=new Date(r.at),on={hour:d.getHours(),minute:d.getMinutes()},base={title:"Reminder",body:r.text};
+    const d=new Date(r.at),[hour,minute]=(r.clock||localTime(r.at).slice(11)).split(":").map(Number),on={hour,minute},base={title:"Reminder",body:r.text};
     // iOS repeats start at once, so a first time further away is planned on its own days.
     const soon=r.at-now<({weekly:7,weekdays:3}[r.repeat]||1)*864e5;
     if(r.repeat==="none")items.push({...base,at:Math.max(r.at,now)});
-    else if(!soon)for(let i=0,at=r.at;i<8;i++,at=following(at,r.repeat,at))items.push({...base,at});
+    else if(!soon)for(let i=0,at=r.at;i<8;i++,at=following(at,r.repeat,at,r.clock))items.push({...base,at});
     else if(r.repeat==="weekdays")for(const weekday of [2,3,4,5,6])items.push({...base,on:{...on,weekday}});
     else items.push({...base,on:r.repeat==="weekly"?{...on,weekday:d.getDay()+1}:on});
   }
@@ -62,15 +82,15 @@ function check(){
   const late=[],fresh=[];
   for(const r of ready){
     (now-r.at>12e4?late:fresh).push(r);r.last=r.at;
-    if(r.repeat==="none")r.fired=true;else r.at=following(r.at,r.repeat,now);
+    if(r.repeat==="none")r.fired=true;else r.at=following(r.at,r.repeat,now,r.clock);
   }
   saved();
   if(late.length)ring(late,true);
   if(fresh.length){ring(fresh);fresh.forEach(r=>notify("Reminder",r.text,"reminder-"+r.id));}
 }
-(hooks.synced||=[]).push(()=>{check();replan();if(view?.el.open)draw();});
-hooks.start.push(()=>{clearInterval(watching);watching=setInterval(check,5000);check();replan();});
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&watching)check();});
+hooks.synced.push(()=>{check();replan();if(view?.el.open)draw();});
+hooks.start.push(()=>{clearInterval(watching);watching=setInterval(check,5000);travelled();check();replan();});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&watching){travelled();check();}});
 
 // ---------------------------------------------------------------- the list
 export async function truth(){
@@ -89,7 +109,7 @@ export function calendarFile(r){
 }
 const calendar=r=>kit.saveBlob(new Blob([calendarFile(r)],{type:"text/calendar"}),"reminder.ics");
 let view;
-const row=r=>`<article class="x-row"><div><b dir="auto" data-raw>${esc(r.text)}</b><small>${esc(when(r.fired?r.last||r.at:r.at))}${r.repeat!=="none"?" · "+REPEATS[r.repeat]:""}${r.fired?" · passed":""}</small></div>
+const row=r=>`<article class="x-row"><div><b dir="auto" data-raw>${esc(r.text)}</b><small>${esc(when(r.fired?r.last||r.at:r.at))}${r.repeat!=="none"?" · "+often(r.repeat):""}${r.fired?" · "+kit.t("Passed"):""}</small></div>
   <div class="x-buttons">${r.fired?"":`<button type="button" class="icon-btn" data-do="calendar" data-value="${esc(r.id)}" aria-label="Add to calendar" title="Add to calendar">${kit.icon("calendar-plus")}</button>`}<button type="button" class="icon-btn" data-do="remove" data-value="${esc(r.id)}" aria-label="Delete ${esc(r.text)}" title="Delete">${kit.icon("trash-2")}</button></div></article>`;
 function draw(){
   const next=coming(),past=reminders().filter(r=>r.fired);
@@ -100,7 +120,7 @@ export function openReminders(){
   if(!view){
     view=kit.dialog({id:"reminders",title:"Reminders",html:`<form class="x-form"><label class="field-label" for="remText">Remind me to</label><input id="remText" maxlength="200" placeholder="Call mum" autocomplete="off">
       <div class="x-chips">${button("quick","In 10 minutes",{data:"10"})}${button("quick","In an hour",{data:"60"})}${button("quick","Tonight",{data:"night"})}${button("quick","Tomorrow morning",{data:"morning"})}</div>
-      <div class="x-fields"><label>When<input type="datetime-local" id="remWhen"></label><label>Repeat<select id="remRepeat">${Object.entries(REPEATS).map(([v,t])=>`<option value="${v}">${t}</option>`).join("")}</select></label></div>
+      <div class="x-fields"><label>When<input type="datetime-local" id="remWhen"></label><label>Repeat<select id="remRepeat">${Object.keys(REPEATS).map(v=>`<option value="${v}">${esc(often(v))}</option>`).join("")}</select></label></div>
       <div class="x-buttons"><button class="btn btn-primary">${kit.icon("plus")}Add reminder</button></div></form>
       <h3 class="section-title">Your reminders</h3><div class="x-list"></div><p class="help x-truth"></p>${button("allow","Allow notifications",{icon:"bell"})}`});
     const set=t=>{kit.$("remWhen").value=localTime(t);};
@@ -126,14 +146,14 @@ hooks.features.push({id:"reminders",group:"Every day",icon:"bell",title:"Reminde
 // ---------------------------------------------------------------- in the chat
 cards.reminder=(box,card)=>{
   const r=reminders().find(r=>r.id===card.id),gone=!r||r.fired;
-  box.innerHTML=`<div class="x-card-head">${kit.icon("bell")}<div><b dir="auto" data-raw>${esc(card.text)}</b><small>${esc(when(r?r.at:card.at))}${card.repeat!=="none"?" · "+REPEATS[card.repeat]:""}${gone?" · done or removed":""}</small></div></div>
+  box.innerHTML=`<div class="x-card-head">${kit.icon("bell")}<div><b dir="auto" data-raw>${esc(card.text)}</b><small>${esc(when(r?r.at:card.at))}${card.repeat!=="none"?" · "+often(card.repeat):""}${gone?" · "+kit.t("Done or removed"):""}</small></div></div>
     ${gone?"":`<small class="x-truth"></small><div class="x-buttons">${button("calendar","Add to calendar",{icon:"calendar-plus"})}${button("list","All reminders")}<span class="x-allow"></span></div>`}`;
   if(gone)return;
   clicks(box,{calendar:()=>calendar(r),list:openReminders,async allow(){await ask();kit.renderAll();}});
   truth().then(t=>{const el=box.querySelector(".x-truth");if(el)el.textContent=t;});
   permission().then(p=>{if(p==="ask")box.querySelector(".x-allow").innerHTML=button("allow","Allow notifications");});
 };
-hooks.instructions.push(()=>"The user's local time is "+new Date().toLocaleTimeString("en",{hour:"2-digit",minute:"2-digit",hour12:false})+".");
+hooks.instructions.push(()=>"The user's local time is "+new Date().toLocaleTimeString("en",{hour:"2-digit",minute:"2-digit",hourCycle:"h23"})+".");
 hooks.tools.push(({chat,userMsg})=>userMsg.code||!hooks.isOn("reminders")?[]:[{
   name:"set_reminder",last:true,description:"Set a reminder for the user. Use it whenever they ask to be reminded of something. A time without a day is the next time that hour comes: at 14:00, \"at 6\" is 18:00 today.",
   parameters:schema({text:say("What to remind them of, short, in their language, such as: Call mum"),when:say("Local date and time as YYYY-MM-DDTHH:MM. Leave out when in_minutes is given"),in_minutes:num("Only for \"in 10 minutes\" or \"in 2 hours\": the number of minutes from now"),repeat:say("How often",{enum:Object.keys(REPEATS)})},["text"]),
@@ -145,7 +165,7 @@ hooks.tools.push(({chat,userMsg})=>userMsg.code||!hooks.isOn("reminders")?[]:[{
     if(at>Date.now()+3*366*864e5)return "Error: that is more than three years away.";
     const r=addReminder(text,at,repeat);
     showCard(chat,{kind:"reminder",id:r.id,text:r.text,at:r.at,repeat:r.repeat});
-    return "Saved: “"+r.text+"”, "+new Date(r.at).toLocaleString("en",{weekday:"long",day:"numeric",month:"long",hour:"2-digit",minute:"2-digit",hour12:false})+(r.repeat!=="none"?", "+REPEATS[r.repeat].toLowerCase():"")+". "+await truth()+" Confirm the day and time in one sentence"+(background()?".":" and say honestly that it only appears while Xeroyo is open; the card has a button that puts it in their calendar.");
+    return "Saved: “"+r.text+"”, "+new Date(r.at).toLocaleString("en",{weekday:"long",day:"numeric",month:"long",hour:"2-digit",minute:"2-digit",hourCycle:"h23"})+(r.repeat!=="none"?", "+REPEATS[r.repeat]:"")+". "+await truth()+" Confirm the day and time in one sentence"+(background()?".":" and say honestly that it only appears while Xeroyo is open; the card has a button that puts it in their calendar.");
   }},{
   name:"reminders",description:"List the user's reminders, or delete one, when they ask for it.",
   parameters:schema({action:say("What to do",{enum:["list","delete"]}),id:say("Only for delete: the id from the list")},["action"]),
