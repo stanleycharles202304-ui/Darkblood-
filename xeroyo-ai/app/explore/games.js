@@ -147,7 +147,7 @@ function triviaMenu(){
     <div class="x-chips">${["Mixed",...CATEGORIES].map(c=>button("offline",c,{data:c})).join("")}</div>
     <h3 class="section-title">Questions about anything</h3>
     <div class="x-inline"><input id="triviaTopic" maxlength="120" placeholder="A film, a sport, your home town…" aria-label="Topic">${button("ai","Play",{main:true})}</div><div id="triviaBusy" hidden></div>
-    <p class="help">${s.rounds?`Best round: ${s.best} of 10. Rounds played: ${s.rounds}. `:""}Questions about your own topic are written by the AI, so one can be wrong now and then.</p>`;
+    <p class="help">${s.rounds?`Best round: ${esc(s.best)} of 10. Rounds played: ${esc(s.rounds)}. `:""}Questions about your own topic are written by the AI, so one can be wrong now and then.</p>`;
   kit.$("triviaTopic").onkeydown=e=>{if(e.key==="Enter")screen.querySelector("[data-do=ai]").click();};
 }
 function startOffline(from){

@@ -25,7 +25,7 @@ All services are stubbed in the automated checks. Live answers from the real ser
 
 ## Fixes after the first 3.1.2 source release
 
-`tests/feature-accounts.cjs` runs the app against a real account server on this computer: nothing readable is left for the next person, answers cut off by closing can be asked for again, two windows and two devices combine chats, settings and feature data, offline use and later sync, a password changed elsewhere, accounts over 6 MB, a chat over the limit, a restored server, forgotten passwords, two-step sign-in, several people on one device, profiles of version 3.2.0, a 45 MB history, the update check and hostile Markdown.
+`tests/feature-accounts.cjs` runs the app against a real account server on this computer: nothing readable is left for the next person, answers cut off by closing can be asked for again, two windows and two devices combine chats, settings and feature data, offline use and later sync, a password changed elsewhere, accounts over 6 MB, a chat over the limit, a restored server, forgotten passwords, two-step sign-in, several people on one device, profiles of version 3.2.0, a 45 MB history, a slow connection that loses answers, the data of every feature, notifications after signing out, the update check, hostile Markdown and hostile saved data on every screen.
 
 `tests/regressions.cjs` covers bugs that the earlier suites missed. Each check fails on the original source and passes now: the unsubscribe button in a real browser, provider replies longer than two minutes, a picture request during a sync, and voice typing while sending. Link punctuation and division by zero are covered in `tests/reasoning.mjs`. `tests/recovery.py` now waits for the copied text instead of reading it too early.
 

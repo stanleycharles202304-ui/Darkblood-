@@ -21,10 +21,10 @@ export function pretty(n){
 const METRIC=/^(?:g|gr?|ml|kg|l|cl|dl|mg)$/i;
 function showRecipe(box,r,portions=r.portions,change){
   const scale=portions/r.portions,qty=i=>i.amount?(METRIC.test(i.unit)?String(+(i.amount*scale).toFixed(i.amount*scale<10?1:0)):pretty(i.amount*scale))+(i.unit?" "+i.unit:""):"";
-  box.innerHTML=`<div class="x-card-head">${kit.icon("cooking-pot")}<div><b data-raw>${esc(r.title)}</b><small>${r.minutes?"About "+r.minutes+" minutes":""}</small></div>
-    <div class="x-stepper" role="group" aria-label="Portions"><button type="button" class="icon-btn" data-do="less" aria-label="Fewer portions"${portions<2?" disabled":""}>${kit.icon("minus")}</button><span>${portions}<small> ${portions===1?"portion":"portions"}</small></span><button type="button" class="icon-btn" data-do="plus" aria-label="More portions">${kit.icon("plus")}</button></div></div>
+  box.innerHTML=`<div class="x-card-head">${kit.icon("cooking-pot")}<div><b data-raw>${esc(r.title)}</b><small>${r.minutes?"About "+esc(r.minutes)+" minutes":""}</small></div>
+    <div class="x-stepper" role="group" aria-label="Portions"><button type="button" class="icon-btn" data-do="less" aria-label="Fewer portions"${portions<2?" disabled":""}>${kit.icon("minus")}</button><span>${esc(portions)}<small> ${portions===1?"portion":"portions"}</small></span><button type="button" class="icon-btn" data-do="plus" aria-label="More portions">${kit.icon("plus")}</button></div></div>
     <ul class="x-ingredients">${r.ingredients.map(i=>`<li><b>${esc(qty(i))}</b><span data-raw>${esc(i.name)}</span></li>`).join("")}</ul>
-    <ol class="x-cook">${r.steps.map((s,n)=>`<li><span data-raw>${esc(s.text)}</span>${s.minutes?`<button type="button" class="chip" data-do="time" data-value="${n}">${kit.icon("timer")}${s.minutes} min</button>`:""}</li>`).join("")}</ol>
+    <ol class="x-cook">${r.steps.map((s,n)=>`<li><span data-raw>${esc(s.text)}</span>${s.minutes?`<button type="button" class="chip" data-do="time" data-value="${n}">${kit.icon("timer")}${esc(s.minutes)} min</button>`:""}</li>`).join("")}</ol>
     ${r.tip?`<p class="help"><b>Tip:</b> <span data-raw>${esc(r.tip)}</span></p>`:""}<p class="help">Check labels for allergens. Cooking times differ per stove.</p>`;
   box.onclick=e=>{
     const b=e.target.closest("[data-do]");if(!b)return;
@@ -59,7 +59,7 @@ function kitchenHome(){
   kitchen.body.firstElementChild.innerHTML=`<label class="field-label" for="cookHave">What do you have at home?</label><textarea id="cookHave" rows="3" maxlength="1500" placeholder="Eggs, half a courgette, rice, cheese…"></textarea>
     <div class="x-fields"><label>Portions<input id="cookPortions" type="number" inputmode="numeric" min="1" max="20" value="2"></label><label>Time<select id="cookTime"><option value="0">Any</option><option value="15">15 minutes</option><option value="30" selected>30 minutes</option><option value="60">1 hour</option></select></label><label>Diet or allergies<input id="cookDiet" maxlength="150" placeholder="None"></label></div>
     <div class="x-buttons">${button("cook","Find a dish",{main:true,icon:"cooking-pot"})}</div><div id="cookBusy" hidden></div>
-    ${l.length?`<h3 class="section-title">Your recipes</h3><div class="x-list">${l.map(r=>`<article class="x-row"><div><b data-raw>${esc(r.title)}</b><small>${r.minutes?r.minutes+" minutes · ":""}${r.portions} portions</small></div><div class="x-buttons">${button("open","Open",{data:r.id})}<button type="button" class="icon-btn" data-do="remove" data-value="${esc(r.id)}" aria-label="Delete ${esc(r.title)}" title="Delete">${kit.icon("trash-2")}</button></div></article>`).join("")}</div>`:""}`;
+    ${l.length?`<h3 class="section-title">Your recipes</h3><div class="x-list">${l.map(r=>`<article class="x-row"><div><b data-raw>${esc(r.title)}</b><small>${r.minutes?esc(r.minutes)+" minutes · ":""}${esc(r.portions)} portions</small></div><div class="x-buttons">${button("open","Open",{data:r.id})}<button type="button" class="icon-btn" data-do="remove" data-value="${esc(r.id)}" aria-label="Delete ${esc(r.title)}" title="Delete">${kit.icon("trash-2")}</button></div></article>`).join("")}</div>`:""}`;
 }
 function kitchenRecipe(r){
   const s=kitchen.body.firstElementChild;s.innerHTML=`<div class="x-card"></div><div class="x-buttons">${button("home","Back")}</div>`;kitchen.el.scrollTop=0;

@@ -28,6 +28,11 @@ async function device({server=true,...options}={}){
     if(url.startsWith(site+'/'))return r.continue();
     if(url.startsWith(base+'/')){
       if(d.down)return r.abort();
+      // A bad connection: slow, and sometimes the answer is lost although the server did the work.
+      if(d.flaky&&r.request().method()==='POST'){
+        const n=d.flaky++;await new Promise(y=>setTimeout(y,n%4*250));if(n%5===1)return r.abort().catch(()=>{});
+        const got=await r.fetch({headers:{...r.request().headers(),...from()}}).catch(()=>null);return (got&&n%3?r.fulfill({response:got}):r.abort()).catch(()=>{});
+      }
       if(!d.restored||!url.endsWith('/pull')||r.request().method()!=='POST')return r.continue({headers:{...r.request().headers(),...from()}});
       d.restored=false; // As if the server had been set back to an older copy: it sends everything.
       const all=await post('/pull',{rev:0},r.request().headers().authorization.slice(7));
@@ -85,6 +90,11 @@ check('Combining keeps both sides and never doubles',async()=>{
   let out=both(chat('c',[...start,u('mine',5),a('m',6)]),chat('c',[...start,u('theirs',3),a('t',4)],{title:'Named'}));
   assert.deepEqual([out.length,out[0].messages.map(x=>x.content),out[0].title],[1,['one','1','theirs','t','mine','m'],'Named']);
   const again=j(out);m.absorbAll({chats:out,settings:{},data:{}},[['chat/c',j(chat('c',[...start,u('theirs',3),a('t',4)],{title:'Named'}))]],new Map([['chat/c',j(chat('c',start))]]));assert.equal(j(out),again);
+  // What another device wrote earlier, but sent later, stands before what is known here. Two questions of the same millisecond are two questions.
+  out=both(chat('c',[...start,u('mine',7),a('m',8),u('new',9)]),chat('c',[...start,u('late',5),a('l',6),u('mine',7),a('m',8)]),chat('c',[...start,u('mine',7),a('m',8)]));
+  assert.deepEqual([out.length,out[0].messages.map(x=>x.content)],[1,['one','1','late','l','mine','m','new']]);
+  out=both(chat('c',[...start,u('left',3),a('L',4)]),chat('c',[...start,u('right',3),a('R',4)]));assert.deepEqual([out.length,out[0].messages.map(x=>x.content).sort()],[1,['1','L','R','left','one','right']]);
+  out=both(chat('c',[...start,u('q',3)]),chat('c',[...start,u('q',3),a('answer',4)]),chat('c',[...start,u('q',3)]));assert.deepEqual(out[0].messages.map(x=>x.content),['one','1','q','answer']);
   // An edited question: the other version becomes a chat of its own, with the same id wherever this happens.
   const edited=()=>both(chat('c',[u('one edited',9),a('x',10)]),chat('c',[...start,u('theirs',3),a('t',4)]));
   out=edited();assert.equal(out.length,2);assert.equal(out.find(c=>c.id!=='c').id,edited().find(c=>c.id!=='c').id);
@@ -303,6 +313,42 @@ check('A web page can not make the AI send private words in an address',async()=
     return opened.map(u=>new URL(u).hostname);
   });
   assert.deepEqual(out,['news.example.com','news.example.com','given.example.com','en.wikipedia.org']);await d.context.close();
+});
+check('A slow connection that loses answers doubles and loses nothing',async()=>{
+  const s=await account('Pia'),d=await device(),e=await device(phone),p=await d.page(),q=await e.page();
+  await signIn(p,'Pia');await inside(p);await say(p,'start');await synced(p);await signIn(q,'Pia');await inside(q);await q.waitForFunction(()=>/start/.test(document.getElementById('thread').innerText));
+  d.flaky=e.flaky=1;const all=[];
+  for(let i=0;i<5;i++){all.push('left '+i,'right '+i);await Promise.all([say(p,'left '+i),say(q,'right '+i)]);}
+  await p.reload();await inside(p);d.flaky=e.flaky=0;
+  for(const x of [p,q])await until(async()=>{const t=await x.innerText('#thread');return all.every(m=>t.includes(m));},25000);await synced(p);await synced(q);
+  for(const x of [p,q]){assert.deepEqual(await chats(x),['start']);const t=await x.evaluate(()=>[...document.querySelectorAll('.user .bubble')].map(b=>b.textContent));assert.deepEqual([...t].sort(),['start',...all].sort());}
+  assert.equal((await post('/pull',{rev:0},s.token)).items.filter(x=>x.id.startsWith('chat/')).length,1);
+  await d.context.close();await e.context.close();
+});
+check('Nothing that was saved or imported can add elements to any screen',async()=>{
+  for(const size of [{},phone]){
+    const d=await device({server:false,...size}),p=await d.page(),X='"><b class=pwn>x</b><img src=x onerror=window.hit=1>\'';await create(p,'Studio');
+    await p.evaluate(async X=>{
+      const {kit}=await import('./kit.js'),n=Date.now(),today=new Date().toLocaleDateString('sv'),recipe={title:X,portions:X,minutes:X,ingredients:[{amount:1,unit:X,name:X}],steps:[{text:X,minutes:X}],tip:X};
+      Object.assign(kit.state().data,{memory:[{id:'m'+X,text:X,time:n}],projects:[{id:'p1',name:X,color:X,instructions:X,files:[{name:X,text:X}]}],personalities:[{id:'own-'+X,name:X,text:X}],mytools:[{id:'t'+X,name:X,icon:X,instructions:X}],
+        reminders:[{id:'r'+X,text:X,at:n+9e6,repeat:X},{id:'r2',text:X,at:n-9e6,repeat:'none',fired:true}],recipes:[{id:'c'+X,...recipe}],decks:[{id:'d'+X,title:X,cards:[{q:X,a:X,wrong:[X],why:X}],best:X}],taste:[{id:'k'+X,text:X,kind:X}],
+        home:{city:X,tipClosed:'',briefing:{day:today,at:n,stories:[{headline:X,detail:X,source:{url:'https://a.co/'+X}}]}},trivia:{best:X,rounds:X,round:null,seen:[]},usage:{since:n,days:{[today]:{messages:X,answers:3,pictures:X}}},timers:[{id:'x'+X,label:X,end:n+9e6}]});
+      const more=[{},{image:{url:'data:image/png;base64,'+X,prompt:X,w:X,h:X}},{card:{kind:'recipe',...recipe}},{card:{kind:'workout',title:X,moves:[{name:X,seconds:X,rest:X,how:X}]}},{card:{kind:'reminder',id:X,text:X,at:X,repeat:X}},{card:{kind:'deck',id:X,title:X,count:X,cards:[]}}];
+      more.forEach((m,i)=>kit.chats().push({id:'h'+i,title:X,updated:n,project:'p1',on:X,helper:{name:X,icon:X,instructions:X},messages:[{role:'user',content:X,time:n,files:[{name:X,kind:X,text:X,detail:X,size:X}],images:[X]},{role:'assistant',content:X,time:n,steps:[X],sources:[{url:'https://a.co/'+X,title:X},{url:'javascript:1',title:X}],next:[X],rating:X,took:X,...m}]}));
+      await kit.persist();
+    },X);
+    await p.reload();await inside(p);
+    const clean=async where=>assert.deepEqual(await p.evaluate(()=>[!!window.hit,document.querySelectorAll('.pwn,img[src="x"]').length,document.querySelectorAll('a[href^="javascript" i]').length,document.documentElement.scrollWidth>innerWidth+1]),[false,0,0,false],where);
+    for(let i=0;i<6;i++){await p.evaluate(async i=>(await import('./kit.js')).kit.openChat('h'+i),i);await p.waitForTimeout(80);await clean('chat '+i);}
+    // The picker for the screen belongs to the browser and stops everything else.
+    for(const id of await p.evaluate(async()=>(await import('./kit.js')).hooks.features.map(f=>f.id).filter(x=>x!=='screen'))){
+      await p.evaluate(async id=>{(await import('./kit.js')).hooks.features.find(f=>f.id===id).run();},id);await p.waitForTimeout(150);await clean(id);
+      for(const act of ['open','edit']){const b=p.locator('dialog[open] [data-do='+act+']').first();if(await b.isVisible()){await b.click();await p.waitForTimeout(80);await clean(id+' '+act);}}
+      await p.evaluate(()=>document.querySelectorAll('dialog[open]').forEach(x=>x.close()));
+    }
+    assert.equal(await p.evaluate(async()=>{const {webPage}=await import('./share.js'),{kit}=await import('./kit.js');return new DOMParser().parseFromString(webPage(kit.chats().find(c=>c.id==='h0')),'text/html').querySelectorAll('.pwn,script,[src=x],a[href^=javascript]').length;}),0);
+    await d.context.close();
+  }
 });
 check('A family on one device: everyone has a private profile, and switching is quick',async()=>{
   for(const server of [false,true]){

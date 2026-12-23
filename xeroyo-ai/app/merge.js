@@ -96,25 +96,38 @@ export function mergeValue(base,own,other,depth=0){
   return own;
 }
 
-const twin=(a,b)=>!!a&&!!b&&a.role===b.role&&(a.time&&b.time?a.time===b.time:a.content===b.content);
+// The same message on two devices. Two people can press Send in the same millisecond, so for a question the words count too.
+const twin=(a,b)=>!!a&&!!b&&a.role===b.role&&(a.time&&b.time?a.time===b.time&&(a.role!=="user"||a.content===b.content):a.content===b.content);
 // Questions with their answers, in the order in which they were asked.
 function exchanges(list){
   const out=[];
   for(const m of list){if(m.role==="user"||!out.length)out.push([m]);else out.at(-1).push(m);}
   return out;
 }
+const holds=(list,base)=>{let at=0;for(const m of base){while(at<list.length&&!twin(m,list[at]))at++;if(at++>=list.length)return false;}return true;};
+// Both sides only added something: their additions are put together. Returns null when one side took something away.
 function mergeMessages(base,own,other){
-  const n=base.length;
-  if(own.length<n||other.length<n||!base.every((m,i)=>twin(m,own[i])&&twin(m,other[i])))return null;
-  const head=base.map((m,i)=>mergeValue(m,own[i],other[i])),tail=exchanges(own.slice(n));
-  for(const group of exchanges(other.slice(n))){
-    const mine=tail.find(g=>twin(g[0],group[0]));
-    if(!mine){tail.push(group);continue;}
-    mine[0]=mergeValue(undefined,mine[0],group[0]);
-    mine.push(...group.slice(1).filter(m=>!mine.some(x=>twin(x,m))));
-  }
-  tail.sort((a,b)=>(a[0].time||0)-(b[0].time||0));
-  return [...head,...tail.flat()];
+  if(!holds(own,base)||!holds(other,base))return null;
+  // The beginning is the same nearly always. The rest starts at a question, so that answers stay with theirs.
+  let n=0;const asks=m=>!m||m.role==="user";
+  while(n<base.length&&twin(base[n],own[n])&&twin(base[n],other[n]))n++;
+  while(n&&!(asks(own[n])&&asks(other[n])))n--;
+  const head=own.slice(0,n).map((m,i)=>mergeValue(base[i],m,other[i])),was=base.slice(n);
+  const mine=exchanges(own.slice(n)),out=exchanges(other.slice(n)),shared=new Set();
+  const pairs=mine.map(g=>{const t=out.find(t=>twin(t[0],g[0])&&!shared.has(t));if(t)shared.add(t);return t;});
+  let at=0;
+  mine.forEach((g,i)=>{
+    const theirs=pairs[i];
+    if(theirs){
+      const joined=[...g.map(m=>{const t=theirs.find(x=>twin(x,m));return t?mergeValue(was.find(x=>twin(x,m)),m,t):m;}),...theirs.filter(m=>!g.some(x=>twin(x,m)))];
+      const place=out.indexOf(theirs);out[place]=joined;at=Math.max(at,place+1);
+      return;
+    }
+    // Something that only this device has goes where its time belongs, but not past what both have.
+    while(at<out.length&&!shared.has(out[at])&&(out[at][0].time||0)<=(g[0].time||0))at++;
+    out.splice(at++,0,g);
+  });
+  return [...head,...out.flat()];
 }
 function digest(text){
   let a=0x811c9dc5,b=0x9e3779b9;

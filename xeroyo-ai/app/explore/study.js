@@ -43,7 +43,7 @@ function home(){
     ${all.length?`<h3 class="section-title">Your decks</h3><div class="x-list">${all.map(row).join("")}</div>`:""}`;
   kit.$("studyFile").onchange=readFile;
 }
-const row=d=>{const n=due(d).length;return `<article class="x-row"><div><b data-raw>${esc(d.title)}</b><small>${d.cards.length} cards · ${n?n+" to practise now":"all known for now"}${d.best!=null?" · best "+d.best+"%":""}</small></div>
+const row=d=>{const n=due(d).length;return `<article class="x-row"><div><b data-raw>${esc(d.title)}</b><small>${d.cards.length} cards · ${n?n+" to practise now":"all known for now"}${d.best!=null?" · best "+esc(d.best)+"%":""}</small></div>
   <div class="x-buttons">${button("quiz","Quiz",{data:d.id})}${button("cards","Flashcards",{data:d.id})}<button type="button" class="icon-btn" data-do="remove" data-value="${esc(d.id)}" aria-label="Delete ${esc(d.title)}" title="Delete">${kit.icon("trash-2")}</button></div></article>`;};
 async function readFile(e){
   const f=e.target.files[0],name=kit.$("studyName");e.target.value="";if(!f)return;
