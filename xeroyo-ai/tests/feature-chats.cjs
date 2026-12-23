@@ -14,7 +14,7 @@ async function check(name,run){try{await run();console.log('PASS',name);}catch(e
 const PHONE={viewport:{width:393,height:852},isMobile:true,hasTouch:true,deviceScaleFactor:2,userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile Safari/604.1'};
 async function open(reply,options={}){
   const context=await browser.newContext({viewport:{width:1300,height:860},reducedMotion:'reduce',...options}),calls=[],p=await context.newPage();
-  p.setDefaultTimeout(8000);p.on('pageerror',e=>errors.push(e.message));
+  p.setDefaultTimeout(8000);p.on('pageerror',e=>/Service worker is disabled/.test(e.message)||errors.push(e.message));
   // Speech that reports what it says, because the test browser has no voices.
   await p.addInitScript(()=>{window.said=[];const s={speaking:false,cancel(){clearTimeout(s.t);s.speaking=false;},getVoices:()=>[],addEventListener(){},speak(u){if(u.volume===0)return;window.said.push(u.text);s.speaking=true;s.t=setTimeout(()=>{s.speaking=false;u.onend?.();},window.speakMs||30);}};
     Object.defineProperty(window,'speechSynthesis',{value:s,configurable:true});});
@@ -41,6 +41,13 @@ const titles=p=>p.locator('.chat-item .title').allTextContents();
 const seed=(p,list)=>kit(p,'(kit,list)=>{kit.chats().push(...list);return kit.saveChats().then(()=>kit.renderAll());}',list);
 const chat=(id,title,days,messages,extra={})=>({id,title,updated:Date.now()-days*864e5,messages:messages.map((content,i)=>({role:i%2?'assistant':'user',content,time:1000+i})),...extra});
 
+// An answer that comes when the test says so: feed() before sending, then put() pieces and end().
+const feed=p=>p.evaluate(()=>{const real=window.realFetch||=fetch,wait=[];window.put=t=>wait.length?wait.shift()(t):(window.queue||=[]).push(t);window.queue=[];
+  window.fetch=(u,o)=>/chat\/completions/.test(String(u))?Promise.resolve(new Response(new ReadableStream({async start(c){const e=new TextEncoder();o?.signal?.addEventListener('abort',()=>{try{c.error(new DOMException('x','AbortError'));}catch{}});
+    for(;;){const t=window.queue.length?window.queue.shift():await new Promise(r=>wait.push(r));c.enqueue(e.encode('data: '+JSON.stringify({choices:[t===null?{delta:{},finish_reason:'stop'}:{delta:{content:t}}]})+'\n\n'));if(t===null){c.enqueue(e.encode('data: [DONE]\n\n'));c.close();return;}}}}),{headers:{'content-type':'text/event-stream'}})):real(u,o);});
+const put=(p,text)=>p.evaluate(t=>window.put(t),text),end=p=>put(p,null);
+const PIC='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+
 const list=[
 ()=>check('Chat list: days, pin, rename, search that jumps to the line, delete with Undo',async()=>{
   const {p}=await open(()=>'Fine.');
@@ -49,7 +56,7 @@ const list=[
   await p.locator('.chat-item[data-id=ccc]').click({button:'right'});await shot(p,'pc-chat-menu');await choose(p,'pin');
   assert.equal((await titles(p))[0],'Old story');assert.match(await p.innerText('#chatList'),/^New project\s+Pinned/);
   await p.hover('.chat-item[data-id=bbb]');await p.click('.chat-item[data-id=bbb] .more');await choose(p,'rename');
-  await p.fill('#askTextValue','Maths <b>');await p.keyboard.press('Enter');assert((await titles(p)).includes('Maths <b>'));
+  await p.fill('#askTextValue','Maths <b>');await p.keyboard.press('Enter');await p.waitForFunction(()=>[...document.querySelectorAll('.chat-item .title')].some(t=>t.textContent==='Maths <b>'));
   await p.fill('#filter','blue knight');await p.waitForSelector('.chat-item mark');
   assert.equal(await p.locator('.chat-item').count(),1);assert.match(await p.innerText('.chat-item .hit'),/met the Blue Knight at dawn/);await shot(p,'pc-search');
   await p.click('.chat-item .open');await p.waitForSelector('.md mark.found');
@@ -97,8 +104,8 @@ const list=[
 ()=>check('Message actions: menu, rating that changes later answers, follow-ups, branch, compare',async()=>{
   const {p,calls}=await open((b,n)=>/wants to compare/.test(b.messages[0].content)?'A second, very different answer.':n===1?'The sky is blue because of **scattering**.\n\n<next>Why is it red at night?|What about Mars?|Explain scattering</next>':'Answer '+n+'.');
   const text=await send(p,'why is the sky blue');assert.doesNotMatch(text,/next>|Mars/);assert.deepEqual(await p.locator('.next button').allTextContents(),['Why is it red at night?','What about Mars?','Explain scattering']);await shot(p,'pc-answer');
-  await p.fill('#input','my draft');await p.click('.next button >> nth=1');await p.waitForTimeout(100);await idle(p);
-  assert.equal(said(calls[1]),'What about Mars?');assert.equal(await p.inputValue('#input'),'my draft');await p.fill('#input','');
+  await p.fill('#input','my draft');await p.locator('.next button').nth(1).evaluate(b=>{b.click();b.click();});await p.waitForTimeout(100);await idle(p);
+  assert.equal(said(calls[1]),'What about Mars?');assert.equal(await p.inputValue('#input'),'my draft');assert.equal(await p.locator('.msg').count(),4);await p.fill('#input','');
   // About an older answer
   await p.locator('.assistant [data-act=more]').first().click();await shot(p,'pc-more');await choose(p,'simple');await p.waitForTimeout(100);await idle(p);
   assert.match(said(calls[2]),/five/);assert.match(system(calls[2]),/earlier answer of yours[\s\S]*scattering/);
@@ -121,6 +128,9 @@ const list=[
   await p.locator('.user').first().hover();await p.locator('.user [data-act=edit]').first().click();await p.fill('.edit textarea','better question');await shot(p,'pc-edit');await p.click('.edit .btn-primary');await p.waitForTimeout(150);await idle(p);
   assert.equal(await p.locator('.msg').count(),2);assert.equal(said(calls.at(-1)),'better question');assert.equal((await titles(p))[0],'better question');
   await p.click('#toast button');assert.equal(await p.locator('.msg').count(),4);assert.match(await p.innerText('#thread'),/first question[\s\S]*Reply 1[\s\S]*second question[\s\S]*Reply 2/);assert.equal((await titles(p))[0],'first question');
+  // Messages written after an edit come back too
+  await p.locator('.user [data-act=edit]').last().click();await p.fill('.edit textarea','third question');await p.click('.edit .btn-primary');await p.waitForTimeout(150);await idle(p);await send(p,'and more');
+  await p.locator('[data-act=undo-edit]').click();assert.doesNotMatch(await p.innerText('#thread'),/and more/);await p.click('#toast button');assert.match(await p.innerText('#thread'),/third question[\s\S]*and more/);await p.locator('[data-act=undo-edit]').click();
   await p.locator('.user').last().hover();await p.locator('.user [data-act=edit]').last().click();await p.keyboard.press('Escape');assert.match(await p.locator('.user .bubble').last().innerText(),/second/);
   await p.context().close();
 }),
@@ -185,6 +195,69 @@ const list=[
   const {p}=await open(()=>'x');await seed(p,[chat('aaa','Many',0,Array.from({length:301},(_,i)=>'Message number '+i))]);await p.click('.chat-item[data-id=aaa] .open');
   assert(await p.locator('.msg').count()<=40);await p.evaluate(()=>{document.getElementById('scroll').scrollTop=100;});await p.waitForFunction(()=>document.querySelectorAll('.msg').length>40);
   await p.fill('#filter','message number 3');await p.waitForSelector('.chat-item .hit mark');await p.fill('#filter','number 7');await p.waitForTimeout(100);await p.click('.chat-item .open');await p.waitForSelector('mark.found');await p.context().close();
+}),
+()=>check('Code colours that arrive late reach short and long code, also while it is written',async()=>{
+  const {p}=await open(()=>'x',{serviceWorkers:'block'});let let_go;const gate=new Promise(r=>let_go=r);
+  await p.route('**/vendor/highlight.js',async r=>{await gate;return r.continue();});
+  const long='const value = "text"; // note\n'.repeat(700);await feed(p);
+  await p.fill('#input','write javascript code');await p.click('#sendBtn');
+  await put(p,'Short:\n\n```js\nlet a = 1;\n```\n\nLong:\n\n```js\n'+long);await p.waitForFunction(()=>document.querySelectorAll('.piece').length>4);
+  assert.equal(await p.locator('.md [class^=hljs]').count(),0);let_go();
+  await p.waitForFunction(()=>document.querySelector('.code-block [class^=hljs]'));await put(p,'let last = 2;\n```\n\nDone.');await end(p);await idle(p);
+  const plain=await p.evaluate(()=>[...document.querySelectorAll('.code-block')].map(b=>[b.querySelectorAll('.piece').length,[...b.querySelectorAll('.piece')].filter(x=>!x.querySelector('[class^=hljs]')).length,!!b.querySelector('[class^=hljs]')]));
+  assert(plain.every(x=>x[2]&&!x[1]),JSON.stringify(plain));assert.equal(await p.evaluate(()=>[...document.querySelectorAll('code')].at(-1).textContent.trimEnd()),long+'let last = 2;');await p.context().close();
+}),
+()=>check('Code colours that arrive after the answer is finished',async()=>{
+  const {p}=await open(()=>'Here:\n\n```js\nlet a = 1;\n```',{serviceWorkers:'block'});let let_go;const gate=new Promise(r=>let_go=r);
+  await p.route('**/vendor/highlight.js',async r=>{await gate;return r.continue();});
+  await feed(p);await p.fill('#input','write javascript code');await p.click('#sendBtn');await put(p,'Here:\n\n```js\nlet a = 1;\n');await p.waitForSelector('.code-block.writing');await put(p,'let b = 2;\n```');await end(p);await idle(p);
+  let_go();await p.waitForSelector('.md [class^=hljs]',{timeout:3000});await p.context().close();
+}),
+()=>check('While an answer is written: opening the same chat, older rows, stopping and trying again',async()=>{
+  const {p}=await open(()=>'x');await seed(p,[chat('aaa','Many',0,Array.from({length:120},(_,i)=>'Message number '+i+'\n\nmore '.repeat(6)))]);await p.click('.chat-item[data-id=aaa] .open');
+  await feed(p);await p.fill('#input','go on');await p.click('#sendBtn');await put(p,'First words. ');await p.waitForFunction(()=>/First words/.test(document.querySelector('.writing .md')?.textContent));
+  await p.click('.chat-item[data-id=aaa] .open');await put(p,'Second words. ');await p.waitForFunction(()=>/Second words/.test(document.getElementById('thread').textContent),null,{timeout:2000});
+  // Rows above come in without moving what is being read.
+  await p.mouse.move(700,400);await p.evaluate(()=>{const s=document.getElementById('scroll');s.scrollTop=700;});await p.waitForTimeout(100);const n=await p.locator('.msg').count();
+  const seen=()=>p.evaluate(()=>{const s=document.getElementById('scroll').getBoundingClientRect(),m=[...document.querySelectorAll('.msg')].find(e=>e.getBoundingClientRect().bottom>s.top+5);return [m.dataset.index,Math.round(m.getBoundingClientRect().top)];});
+  const before=await seen();await p.evaluate(()=>{document.getElementById('scroll').scrollTop-=260;});await p.waitForFunction(n=>document.querySelectorAll('.msg').length>n,n);
+  const after=await p.evaluate(i=>Math.round(document.querySelector(`.msg[data-index="${i}"]`).getBoundingClientRect().top),before[0]);assert(Math.abs(after-before[1]-260)<3,before+' '+after);
+  await put(p,'Third words.\n\n<next>Tell me more|Another one');await p.waitForFunction(()=>/Third words/.test(document.querySelector('.writing .md')?.textContent));await p.click('#stopBtn');await idle(p);
+  const text=await p.locator('.msg').last().innerText();assert.match(text,/Third words[\s\S]*Stopped\./);assert.doesNotMatch(text,/next|Another/);
+  await feed(p);await p.locator('[data-act=regen]').last().click();await put(p,'A new answer.');await end(p);await idle(p);
+  assert.equal(await kit(p,'kit=>kit.current().messages.length'),122);assert.match(await p.locator('.msg').last().innerText(),/A new answer/);await p.context().close();
+}),
+()=>check('Editing keeps files, pictures and deep think, and drops what belonged to the old words',async()=>{
+  const {p,calls}=await open((b,n)=>'Reply '+n+' with enough words.');
+  await kit(p,'(kit,a)=>{kit.renderAll();return kit.send("What is in it?",a);}',{files:[{name:'plan.txt',kind:'Text',text:'The secret word is pelican.',size:27}],images:[PIC]});await idle(p);
+  const edit=async text=>{await p.locator('.user [data-act=edit]').last().click();await p.fill('.edit textarea',text);await p.click('.edit .btn-primary');await p.waitForTimeout(150);await idle(p);};
+  await edit('Which word is secret?');assert.match(said(calls.at(-1)),/^Which word[\s\S]*pelican/);assert(Array.isArray(calls.at(-1).messages.at(-1).content),'the picture is gone');assert.equal(await p.locator('.user .file-chip').count(),1);assert.equal(await p.locator('.user .msg-images img').count(),1);
+  await p.locator('.user [data-act=undo-edit]').click();assert.match(await p.locator('.user .bubble').innerText(),/What is in it/);
+  // The second answer to compare with gets the file and the picture too
+  await p.locator('[data-act=more]').last().click();await choose(p,'compare');await p.waitForSelector('[data-keep="1"]:enabled');assert.match(said(calls.at(-1)),/pelican/);assert(Array.isArray(calls.at(-1).messages.at(-1).content));await p.click('[data-keep="0"]');
+  // Pages of a scanned file are pictures of the file
+  await kit(p,'(kit,a)=>kit.send("Read the scan",a)',{files:[{name:'scan.pdf',kind:'PDF',text:'',images:[PIC],size:27}]});await idle(p);
+  await p.locator('[data-act=more]').last().click();await choose(p,'compare');await p.waitForSelector('[data-keep="1"]:enabled');assert(Array.isArray(calls.at(-1).messages.at(-1).content),'compare: the scan is gone');await p.click('[data-keep="0"]');
+  // A pending Deep think belongs to the draft, not to a button that sends something else
+  await kit(p,'async kit=>{const {choose}=await import("./think.js");choose("think");}');await p.locator('[data-act=more]').last().click();await choose(p,'shorter');await p.waitForTimeout(150);await idle(p);assert.equal(await p.locator('#wayTag').count(),1,'the tag was used up');
+  await p.fill('#input','Is it a good idea?');await p.click('#sendBtn');await p.waitForTimeout(150);await idle(p);assert.equal(await kit(p,'kit=>kit.current().messages.at(-2).way'),'think');
+  await edit('Is it really a good idea?');assert.equal(await kit(p,'kit=>kit.current().messages.at(-2).way'),'think');
+  await kit(p,'kit=>{const m=kit.current().messages.at(-2);delete m.way;m.copy=["https://example.com/"];m.build=m.code=true;}');await edit('Thanks, never mind');assert.deepEqual(await kit(p,'kit=>{const m=kit.current().messages.at(-2);return [m.copy??0,m.build??0,!!m.code];}'),[0,0,false]);
+  // Long text can still be changed
+  await kit(p,'kit=>kit.send("word ".repeat(12000))');await idle(p);await p.locator('.user [data-act=edit]').last().click();await p.locator('.edit textarea').press('End');await p.keyboard.type('END');assert.match(await p.inputValue('.edit textarea'),/END$/);
+  await p.context().close();
+}),
+()=>check('Closing the app in the middle of a saved answer shows it as stopped',async()=>{
+  const {p}=await open(()=>'x');await feed(p);await p.fill('#input','tell me');await p.click('#sendBtn');await put(p,'Half an answer');await p.waitForFunction(()=>/Half/.test(document.querySelector('.writing .md')?.textContent));
+  await kit(p,'kit=>kit.persist()');await p.reload();await p.waitForSelector('#authForm:visible, #app:visible');
+  if(await p.locator('#access:visible').count()){await p.fill('#username','Studio');await p.fill('#password',PASS);await p.click('#enterBtn');await p.waitForSelector('#app:visible');}
+  assert.match(await p.locator('.msg').last().innerText(),/Half an answer\s+Stopped\./);assert.equal(await p.locator('[data-act=regen]').count(),1);await p.context().close();
+}),
+()=>check('A picture that is stopped leaves no empty frame, and a retry gets a plain name',async()=>{
+  const {p}=await open(()=>'x');await feed(p);await p.fill('#input','draw a red fox');await p.click('#sendBtn');await p.waitForSelector('.painting');await p.click('#stopBtn');await idle(p);
+  assert.equal(await p.locator('.painting').count(),0);assert.match(await p.locator('.msg').last().innerText(),/Stopped/);
+  await seed(p,[chat('aaa','Retry · Retry · Trip',0,['a','b','c','d'],{pinned:true})]);await p.click('.chat-item[data-id=aaa] .open');await feed(p);await p.locator('[data-act=regen]').first().click();await put(p,'New.');await end(p);await idle(p);
+  assert.deepEqual(await kit(p,'kit=>[kit.current().title,!!kit.current().pinned]'),['Retry · Trip',false]);await p.context().close();
 }),
 ()=>check('On an iPhone everything can be reached by touch and fits',async()=>{
   const {p,calls}=await open(()=>'**Yes.** Here you are.\n\n| Name | Where it is | What it costs | When |\n|---|---|---|---|\n| One | Some far away place | 12 euros and more | Monday morning |\n\n<next>Tell me more about it|What does it cost in summer?|Show me a map</next>',PHONE);
