@@ -185,3 +185,6 @@
   dialog .x-timer{padding-block:0;min-height:40px}dialog .x-timer small,dialog .x-timer [data-do=hold],dialog .x-timer [data-do=more],dialog .x-timer:not(.done) [data-do=stop]{display:none}dialog .x-timer:not(.done){padding-inline:14px 6px}
 }
 @media(max-height:860px) and (max-width:600px){:root[data-text=huge] #homeExtras .x-tip{display:none}}
+/* A short phone with a chat to go on with has no room for a tip as well. */
+@media(max-height:740px) and (max-width:600px){.home:has(.continue:not([hidden])) #homeExtras .x-tip{display:none}}
+@media(max-height:640px) and (max-width:600px){.home:has(.continue:not([hidden])) .welcome{padding-top:7vh}}

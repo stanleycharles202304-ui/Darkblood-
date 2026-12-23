@@ -268,8 +268,12 @@ async function check(name,run){
   ()=>check('The message box stays on a small screen with everything on, long names wrap, a timer covers nothing, boards are not mirrored',async()=>{
     const {p}=await open(()=>sse('Hi'),{viewport:{width:375,height:667},hasTouch:true,isMobile:true});
     await p.evaluate(async()=>{const {kit,hooks}=await import('./kit.js');kit.data('mytools',[]).push({id:'a',name:'Short',icon:'star',instructions:'x'},{id:'b',name:'W'.repeat(40),icon:'star',instructions:'W'.repeat(300)});kit.data('family',{}).on=true;(await import('./explore/reminders.js')).addReminder('W'.repeat(90),Date.now()+6e5);await kit.persist();document.documentElement.dir='rtl';});
-    await signIn(p);await send(p,'an earlier chat');await signIn(p);await shot(p,'home-full');await p.evaluate(async()=>{const {hooks}=await import('./kit.js');hooks.open('my-a');});assert.equal(await p.locator('#homeExtras .chip').count(),4);
-    assert.ok(await p.evaluate(()=>document.getElementById('sendBtn').getBoundingClientRect().bottom<=innerHeight));
+    await signIn(p);await send(p,'an earlier chat');await signIn(p);await p.evaluate(async()=>{const {hooks}=await import('./kit.js');hooks.open('my-a');});await shot(p,'home-full');assert.equal(await p.locator('#homeExtras .chip').count(),4);
+    for(const [width,height] of [[320,568],[360,640],[390,844],[375,667]]){
+      await p.setViewportSize({width,height});await p.waitForTimeout(100);
+      const [box,title]=await p.evaluate(()=>[innerHeight-document.getElementById('sendBtn').getBoundingClientRect().bottom,document.querySelector('.welcome h1').getBoundingClientRect().top-document.querySelector('.topbar,header').getBoundingClientRect().bottom]);
+      assert.ok(box>=0&&title>=-4,width+'x'+height+': '+box+', '+title);
+    }
     await go(p,'tools');assert.equal(await p.evaluate(()=>{const d=document.getElementById('tools');return d.scrollWidth-d.clientWidth;}),0);await shut(p,'tools');
     await p.evaluate(async()=>{document.documentElement.dir='rtl';(await import('./explore/timer.js')).startTimer(300,'Tea');});await p.evaluate(async()=>(await import('./explore.js')).runFeature('chess'));await p.waitForSelector('#chess .x-timers');await p.waitForTimeout(400);
     const at=await p.evaluate(()=>{const r=n=>document.querySelector(`.x-board [aria-label^="${n}"]`).getBoundingClientRect(),t=document.querySelector('#chess .x-timers').getBoundingClientRect();return [r('a1').left<r('h1').left,t.bottom<=r('a8').top+1];});assert.deepEqual(at,[true,true]);
