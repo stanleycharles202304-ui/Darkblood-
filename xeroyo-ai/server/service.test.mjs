@@ -73,6 +73,17 @@ await test('A large body is refused before it is read unless the sender is signe
  assert.equal(await send('x'.repeat(43)),401);assert.equal(await send(a.token),200);
  assert.equal((await fetch(url+'/login',{method:'POST',body,headers:{'content-type':'application/json'}}).catch(()=>({status:413}))).status,413);
 });
+await test('One account can not take all places for big uploads',async()=>{
+ const {request}=await import('node:http'),open=[];
+ // Each upload says that it is big and then stays open.
+ const begin=()=>new Promise(done=>{
+  const r=request(url+'/push',{method:'POST',headers:{Origin:'app://xeroyo',Authorization:'Bearer '+a.token,'content-type':'application/json','content-length':5e6}},x=>{x.resume();done(x.statusCode);});
+  r.on('error',()=>done(0));r.write('{');open.push(r);setTimeout(()=>done('open'),300);
+ });
+ assert.deepEqual([await begin(),await begin(),await begin(),await begin()],['open','open','open',503]);
+ open.forEach(r=>r.destroy());await new Promise(r=>setTimeout(r,200));
+ assert.equal(await begin(),'open');open.at(-1).destroy();await new Promise(r=>setTimeout(r,100));
+});
 await test('Codes follow the standard, and networks are grouped',()=>{
  // Test values of RFC 6238, last six digits.
  for(const [t,code] of [[59,'287082'],[1111111109,'081804'],[20000000000,'353130']])assert.equal(totp(Buffer.from('12345678901234567890'),Math.floor(t/30)),code);
