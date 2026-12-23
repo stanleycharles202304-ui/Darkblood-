@@ -139,12 +139,13 @@ export async function* askSmart(messages,{signal,code=false,fast=false,vision=fa
   const specs=tools.map(({name,description,parameters})=>({type:"function",function:{name,description,parameters}}));
   const problems=[],talk=[...messages],failed=new Set();
   const patience=code||vision||think?FIRST_CODE_MS:FIRST_MS,thought=think||vision&&code?THINK_LONG_MS:code?THINK_CODE_MS:THINK_MS;
-  let part="",any=false,more=0,halves=0,rounds=0,mine=null,again=0,looked=0;
+  let part="",any=false,more=0,halves=0,rounds=0,mine=null,again=0,looked=0,gave=0;
   const canLook=()=>rounds<ROUNDS&&(!looked||Date.now()-looked<TOOLS_MS);
 
   // Starts with the first service that shows life. Returns {service,reply,first,end} or null when none is left.
   async function open(request){
     const offered=canLook()?specs:[];
+    gave=offered.length;
     if(rounds&&!offered.length&&!part)request=[...request,{role:"user",content:ENOUGH}];
     const size=weigh(request)+6000;
     const queue=[...(mine&&!failed.has(mine)?[mine]:[]),...all.filter(s=>s!==mine&&!failed.has(s))].filter(s=>{
@@ -248,6 +249,11 @@ export async function* askSmart(messages,{signal,code=false,fast=false,vision=fa
     }finally{run.end();}
     avoid?.add(service.model);
     const calls=out.calls.filter(c=>c?.function?.name);
+    if(calls.length&&!gave){
+      // It asks for a tool although none is offered: take its words if there are any, else let another one answer.
+      if(part.trim())return;
+      failed.add(service);mine=null;problems.push("empty reply");continue;
+    }
     if(calls.length){
       rounds++;mine=service;looked||=Date.now();
       talk.push({role:"assistant",content:part||null,tool_calls:calls});
