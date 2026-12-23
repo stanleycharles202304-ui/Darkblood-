@@ -5,6 +5,7 @@ const SHELL = [
   "./",
   "app.js",
   "brain.js","remember.js","device.js","project.js","calculator.js","clip.js","cpu.js","accounts.js","sync.js","connection.js",
+  "call.js","call.css","call-mic.js",
   "icons/apple-touch-icon.png",
   "icons/aurora.jpg",
   "icons/car.jpg",
