@@ -3,8 +3,7 @@ const VERSION = "xeroyo-v3.2.0";
 const SHELL = [
   "./",
   "app.js",
-  "brain.js","tools.js","pictures.js","work.js","guide.js","merge.js","remember.js","device.js","project.js","calculator.js","clip.js","accounts.js","sync.js","connection.js",
-  "vendor/katex.js","kit.js","features.js","explore.js","attachments.js","zip.js","files.js","tray.js","links.js","media.js","picture-edit.js","screen.js","meeting.js","files.css","vendor/pdf.js","vendor/pdf.worker.js","preview.js","preview-frame.html","theme.js","look.js","sounds.js","gallery.js","gallery.css",
+  "brain.js","tools.js","pictures.js","work.js","guide.js","merge.js","remember.js","device.js","project.js","calculator.js","clip.js","accounts.js","sync.js","connection.js","vendor/katex.js","kit.js","features.js","explore.js","attachments.js","zip.js","files.js","tray.js","links.js","media.js","picture-edit.js","screen.js","meeting.js","files.css","vendor/pdf.js","vendor/pdf.worker.js","preview.js","preview-frame.html","theme.js","look.js","sounds.js","gallery.js","gallery.css","care.js","memory.js","think.js","deep.js","brain.css",
   "call.js","call.css","call-mic.js",
   "icons/apple-touch-icon.png",
   "icons/favicon-32.png",

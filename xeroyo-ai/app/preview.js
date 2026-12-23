@@ -60,7 +60,7 @@ export function combine(blocks,index){
 
 // Hands a page to the frame file each time that it starts, and listens to that frame alone.
 // Returns a function that ends the connection.
-function connect(frame,{page,kept=()=>"",started=()=>{},heard}){
+function connect(frame,{page,test=false,kept=()=>"",started=()=>{},heard}){
   let port=null;
   const drop=()=>{port?.close();port=null;};
   function hello(e){
@@ -70,22 +70,23 @@ function connect(frame,{page,kept=()=>"",started=()=>{},heard}){
     port=channel.port1;port.onmessage=e=>heard(e.data||{});
     const html=/^\s*(<!--[\s\S]*?-->\s*)*<!doctype/i.test(page)?page:"<!DOCTYPE html>"+page;
     // An isolated frame has no origin to name here. The app's frame-src policy keeps other sites out of it.
-    e.source.postMessage({html,kept:kept()},"*",[channel.port2]);
+    e.source.postMessage({html,kept:kept(),test},"*",[channel.port2]);
     started();
   }
   // The page we started answers on its port. Another page in its place does not.
   const loaded=()=>port?.postMessage("ping");
   addEventListener("message",hello);frame.addEventListener("load",loaded);
-  return {active:()=>!!port,ping:loaded,end(){removeEventListener("message",hello);frame.removeEventListener("load",loaded);drop();}};
+  return {active:()=>!!port,ping:loaded,play:()=>port?.postMessage("play"),end(){removeEventListener("message",hello);frame.removeEventListener("load",loaded);drop();}};
 }
 
 // Runs a page out of sight and resolves with {ok, loaded, errors}. errors holds plain text from untrusted
 // code: show it with textContent only. It never rejects. Pass the result of combine() for split code blocks.
-// loaded is false when the page did not start, navigated away or got stuck.
-export function testPage(html,ms=1500){
+// loaded is false when the page did not start, navigated away or got stuck. play: also press Start, buttons and
+// keys, and look for errors after that.
+export function testPage(html,ms=1500,{play=false}={}){
   return new Promise(resolve=>{
     const frame=$("previewFrame").cloneNode(false),errors=[];
-    let link,timer,here=false;
+    let link,timer,here=false,pressed=false,asked=false;
     frame.removeAttribute("id");frame.title="Page check";frame.tabIndex=-1;
     // inert keeps the page from taking the keyboard. It stays inside the window because browsers pause
     // animation in frames that are off screen or not displayed.
@@ -101,14 +102,26 @@ export function testPage(html,ms=1500){
       // Ask once more at the end: an endless loop or a page that went away gives no answer.
       here=false;link.ping();timer=setTimeout(done,1500);link.last=true;
     };
-    link=connect(frame,{page:String(html),
+    // Pressing things takes a few seconds. A page that hangs while it is played is found by finish().
+    const next=()=>{
+      if(!play||errors.length)return finish();
+      // Only a page that still answers is worth playing.
+      play=false;here=false;asked=true;link.ping();timer=setTimeout(done,1500);
+    };
+    link=connect(frame,{page:String(html),test:play,
       started(){
         if(link.begun)return;
-        link.begun=true;clearTimeout(timer);timer=setTimeout(finish,ms);
+        link.begun=true;clearTimeout(timer);timer=setTimeout(next,ms);
       },
       heard(data){
-        if(data.here){here=true;if(link.last)done();}
-        else if(typeof data.issue==="string"&&errors.length<20)errors.push(data.issue.slice(0,300));
+        if(data.here){
+          here=true;
+          if(link.last)done();
+          else if(asked){asked=false;pressed=true;clearTimeout(timer);link.play();timer=setTimeout(finish,6000);}
+        }
+        else if(data.played){if(!link.last){clearTimeout(timer);finish();}}
+        // Trying every button also finds links and downloads, which do nothing wrong.
+        else if(typeof data.issue==="string"&&errors.length<20&&!(pressed&&/^(?:Links to other pages|The preview is offline)/.test(data.issue)))errors.push(data.issue.slice(0,300));
       }});
     timer=setTimeout(done,8000);
     frame.src=FRAME;document.body.append(frame);

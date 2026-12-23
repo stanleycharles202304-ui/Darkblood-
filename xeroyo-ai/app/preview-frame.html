@@ -115,10 +115,67 @@
     e.preventDefault();report("Links to other pages do not open in the preview.");
   }
 
+  // The page check plays a little: it presses Start, tries the buttons and keys, and notices a game that is lost
+  // before anyone could do something. All of it happens inside this isolated page.
+  const wait=ms=>new Promise(done=>later(done,ms)),drawn=new Map();
+  const OVER=/\b(?:game over|you (?:lose|lost|died|crashed)|try again\?|has perdido|perdiste|fin del juego|perdu|fim de jogo|verloren)\b/i;
+  const START=/^\W*(?:start|play|begin|new game|let'?s (?:go|play)|go|tap to (?:start|play)|press (?:start|play)|jugar|empezar|iniciar|comenzar|jouer|commencer|jogar|começar|spielen|starten|los|speel)\b/i;
+  function recordText(){
+    const pen=CanvasRenderingContext2D.prototype,write=pen.fillText;
+    pen.fillText=function(text,...rest){try{drawn.set(String(text).slice(0,80),performance.now());}catch{}return write.call(this,text,...rest);};
+  }
+  const shown=el=>{
+    const box=el.getBoundingClientRect(),style=getComputedStyle(el);
+    return box.width>3&&box.height>3&&style.visibility!=="hidden"&&style.display!=="none"&&+style.opacity>.05&&!el.disabled;
+  };
+  const controls=()=>[...document.querySelectorAll("button,[role=button],[onclick],input[type=button],input[type=submit],.btn,.button")].filter(shown);
+  const isOver=()=>[...drawn].some(([text,at])=>performance.now()-at<400&&OVER.test(text))||
+    [...document.querySelectorAll("h1,h2,h3,h4,p,div,span,b,strong")].some(el=>el.childElementCount<4&&el.textContent.length<120&&OVER.test(el.textContent)&&shown(el)&&!START.test(el.textContent)&&visibleUp(el));
+  function visibleUp(el){for(let n=el;n&&n!==document.documentElement;n=n.parentElement)if(+getComputedStyle(n).opacity<.05)return false;return true;}
+  function press(el){
+    const box=el.getBoundingClientRect(),at={bubbles:true,cancelable:true,composed:true,view:window,clientX:box.left+box.width/2,clientY:box.top+box.height/2,button:0,pointerId:1,isPrimary:true};
+    for(const [Kind,type] of [[window.PointerEvent,"pointerdown"],[MouseEvent,"mousedown"],[window.PointerEvent,"pointerup"],[MouseEvent,"mouseup"]])if(Kind)el.dispatchEvent(new Kind(type,at));
+    el.click?.();
+  }
+  const CODES={" ":["Space",32],Enter:["Enter",13],ArrowUp:["ArrowUp",38],ArrowRight:["ArrowRight",39],ArrowDown:["ArrowDown",40],ArrowLeft:["ArrowLeft",37]};
+  async function key(name){
+    const [code,keyCode]=CODES[name],target=document.activeElement||document.body||document;
+    for(const type of ["keydown","keyup"]){
+      const e=new KeyboardEvent(type,{key:name,code,bubbles:true,cancelable:true});
+      Object.defineProperty(e,"keyCode",{value:keyCode});Object.defineProperty(e,"which",{value:keyCode});
+      target.dispatchEvent(e);if(type==="keydown")await wait(40);
+    }
+  }
+  async function play(){
+    const canvas=document.querySelector("canvas"),label=el=>(el.value||el.textContent||el.getAttribute("aria-label")||"").trim();
+    const wasOver=isOver(),start=controls().find(el=>START.test(label(el)));
+    if(start||canvas){
+      if(start)press(start);else await key("Enter");
+      // Nobody steers for a moment. A fair game does not end in that time.
+      for(let i=0;i<8;i++){
+        await wait(200);
+        if(!wasOver&&isOver()){report("The game was already over "+((i+1)*.2).toFixed(1)+" seconds after it started, before the player could do anything. Give the player a safe start: a few seconds without danger, or wait for the first key press.");return;}
+      }
+      for(const name of ["ArrowUp","ArrowRight","ArrowDown","ArrowLeft"," "]){await key(name);await wait(60);}
+      await wait(200);
+      if(canvas)return;
+    }
+    // An app or tool: fill in the fields, then try its first buttons.
+    for(const field of [...document.querySelectorAll("input,textarea,select")].filter(shown).slice(0,6)){
+      const type=field.type;
+      if(field.localName==="select"||/^(?:checkbox|radio|file|button|submit|range|color|hidden|reset)$/.test(type)||field.value)continue;
+      field.value={number:"5",date:"2026-05-05",time:"10:00",email:"sam@example.com"}[type]||"Test 5";
+      for(const name of ["input","change"])field.dispatchEvent(new Event(name,{bubbles:true}));
+    }
+    for(const el of controls().filter(el=>el!==start).slice(0,14)){if(el.isConnected&&shown(el)){press(el);await wait(30);}}
+    await wait(200);
+  }
+
   addEventListener("message",e=>{
     if(e.source!==app||port||!e.ports[0]||typeof e.data?.html!=="string")return;
     port=e.ports[0];send=port.postMessage.bind(port);
-    port.onmessage=()=>send({here:true});
+    port.onmessage=e=>e.data==="play"?play().catch(()=>{}).then(()=>send({played:true})):send({here:true});
+    if(e.data.test)recordText();
     try{const saved=JSON.parse(e.data.kept);for(const kind in stores)for(const [k,v] of saved[kind])stores[kind].set(k,v);}catch{}
     guard(document);
     // open() clears the listeners on this window but keeps the policy above and the stand-ins.

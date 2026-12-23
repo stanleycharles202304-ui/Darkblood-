@@ -7,3 +7,6 @@ import "./screen.js";
 import "./meeting.js";
 import "./look.js";
 import "./gallery.js";
+import "./care.js";
+import "./memory.js";
+import "./think.js";

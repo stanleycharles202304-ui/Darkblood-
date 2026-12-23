@@ -133,7 +133,7 @@ async function check(name,run){
     assert.equal(await p.locator('#ask[open]').count(),0);assert.equal(await p.locator('.assistant .gen img').count(),1);
     const painted=outside.filter(u=>/pollinations/.test(u)).map(decodeURIComponent);
     assert.equal(painted.length,2);assert.match(painted[0],/golden dog and a red car/);assert.match(painted[1],/most important thing.+a golden dog/);
-    assert.equal(checks,2);assert(calls.filter(c=>JSON.stringify(c.messages).includes('image_url')).every(c=>/particle|omni|^Qwen3/.test(c.model)));
+    assert.equal(checks,2);assert(calls.filter(c=>JSON.stringify(c.messages).includes('image_url')).every(c=>/particle|omni|super-vl|openrouter|^Qwen3/.test(c.model)));
     assert.match((await p.locator('.work-steps li').allTextContents()).join('|'),/Missing: a golden dog\|Painted it again/);await p.context().close();
   }),
   ()=>check('A busy picture maker is waited for, with a countdown',async()=>{
@@ -149,7 +149,7 @@ async function check(name,run){
     const {p,calls}=await open((m,b,n)=>n===1?429:sse('A small logo'));
     await p.setInputFiles('#fileInput','app/icons/favicon-32.png');await p.waitForSelector('.thumb');
     assert.match(await send(p,'What is this'),/logo/);await send(p,'what colour is it');
-    assert(calls.every(c=>/particle|omni|^Qwen3/.test(c.model)&&JSON.stringify(c.messages).includes('image_url')));await p.context().close();
+    assert(calls.every(c=>/particle|omni|super-vl|openrouter|^Qwen3/.test(c.model)&&JSON.stringify(c.messages).includes('image_url')));await p.context().close();
   }),
   ()=>check('It knows where things are and opens them',async()=>{
     const {p,calls}=await open((m,b,n)=>use('open_screen',{screen:'password'},'Open Account from your name at the bottom of the sidebar, then “Change password”. Type your current password, then the new one twice, and press “Update password”.'));
