@@ -128,11 +128,11 @@ app.whenReady().then(() => {
   if (!FIRST) return;
   serveApp();
   session.defaultSession.setDisplayMediaRequestHandler(handOut);
-  // Only the microphone (voice typing, calls, meeting notes), the picked screen and the clipboard may be requested.
+  // Only the microphone (voice typing, calls, meeting notes), the picked screen, the clipboard and notifications (reminders) may be requested.
   session.defaultSession.setPermissionRequestHandler((wc, permission, cb, details) => {
     // The preview frame has an app:// address too, but runs generated code. It gets no permissions.
     const trusted=details.isMainFrame!==false && fromApp(details.requestingUrl || wc?.getURL());
-    cb(trusted && (permission==="clipboard-sanitized-write" || (permission==="display-capture" && !!picked.id) || (permission==="media" && details.mediaTypes?.length>0 && details.mediaTypes.every(t=>t==="audio"))));
+    cb(trusted && (permission==="clipboard-sanitized-write" || permission==="notifications" || (permission==="display-capture" && !!picked.id) || (permission==="media" && details.mediaTypes?.length>0 && details.mediaTypes.every(t=>t==="audio"))));
   });
   // Checks that happen without a question follow the same rule. By default Electron says yes to all of them.
   session.defaultSession.setPermissionCheckHandler((wc, permission, origin, details) =>

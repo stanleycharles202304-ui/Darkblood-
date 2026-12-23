@@ -11,6 +11,7 @@ export const hooks={
   acts:{},         // name: (m,{button,el,chat,index}) => {}: a click on <button data-act="name"> in a message
   files:[],        // {match(file),read(file,{progress,signal}) => {text,images?,kind,detail,note,code}}: more kinds of attachments
   direct:[],       // async ({chat,userMsg,reply,step,signal}) => true: answers without the AI, by filling in reply
+  picture:[],      // (text) => reason why this picture is not made, or ""
   sending:[],      // async (userMsg,chat) => {}: runs before a message is saved and answered
   finishing:[],    // (reply,{chat,userMsg}) => {}: runs when an answer has ended, before it is drawn for the last time and saved
   answered:[],     // (reply,{chat,userMsg}) => {}: runs when an answer is complete (not when it failed)

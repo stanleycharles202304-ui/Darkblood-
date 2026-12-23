@@ -144,7 +144,7 @@ function clearDraft(){
 function newChat(preserveDraft=false) {
   if(controller)return toast("Stop the response before starting a new chat.");
   if(preserveDraft!==true)clearDraft();
-  if (current() && current().messages.length === 0) { hooks.fresh.forEach(f=>f(current()));renderAll(); return; }
+  if (current() && current().messages.length === 0) { delete current().helper;hooks.fresh.forEach(f=>f(current()));renderAll(); return; }
   const c = { id: uid(), title: "New chat", messages: [], updated: Date.now() };
   chats.unshift(c); currentId = c.id; hooks.fresh.forEach(f=>f(c));saveChats(); renderAll();
 }
@@ -463,6 +463,8 @@ async function respond(chat) {
   const show=piece=>{signal.throwIfAborted();reply.content+=piece;spoken?.(piece);live.soon();};
   const step=text=>{const done=work.step(text);scrollToBottom();return done;};
   const picture=async(request,prompt)=>{
+    const no=hooks.picture.map(f=>f(request+"\n"+(prompt||""))).find(Boolean);
+    if(no)throw new Error(no);
     const last=earlier.findLast(m=>m.image)?.image,previous=last?.plan||(last?.edited?"":last?.prompt);
     const [w,h]=settings.imageSize.split("x");
     painting=`<div class="gen"><div class="gen-frame painting" style="--ratio:${w}/${h}" role="img" aria-label="Painting the picture"><span class="logo think"></span></div></div>`;draw();scrollToBottom(true);
