@@ -117,6 +117,8 @@ let toastTimer;
 // action: {label,run}, a button in the toast such as Undo.
 function toast(text, ms = 3200, action) {
   const t = $("toast");
+  // Over an open window it would lie behind the dimmed page. iOS 16 can't lift it.
+  if(t.showPopover){t.removeAttribute("popover");if(document.querySelector("dialog[open]")){t.setAttribute("popover","manual");t.showPopover();}}
   t.textContent = text; t.classList.add("show");t.classList.toggle("with-action",!!action);
   if(action){
     const b=document.createElement("button");b.type="button";b.textContent=action.label;

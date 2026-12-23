@@ -51,7 +51,7 @@ function helpers(){
   function controls(){
     const list=[],count=new Map(),covered=[];W().els=[];
     for(const raw of document.querySelectorAll(SELECT)){
-      if(raw.closest('[inert],iframe')||raw.type==='hidden'||getComputedStyle(raw).pointerEvents==='none'&&raw.type!=='checkbox'&&raw.type!=='radio')continue;
+      if(raw.closest('[inert],iframe,[role=img]')||raw.type==='hidden'||getComputedStyle(raw).pointerEvents==='none'&&raw.type!=='checkbox'&&raw.type!=='radio')continue;
       const el=target(raw);if(!shown(el))continue;
       let r=el.getBoundingClientRect();
       const mid=()=>{r=el.getBoundingClientRect();return [Math.min(innerWidth-1,Math.max(0,r.left+r.width/2)),Math.min(innerHeight-1,Math.max(0,r.top+r.height/2))];};
@@ -73,7 +73,7 @@ function helpers(){
   }
   function audit(touch){
     const out=[],add=(kind,what)=>out.push([kind,what]),say=el=>'“'+words(el.innerText||el.textContent||name(el)).slice(0,50)+'” in '+boxName(el),top=[...document.querySelectorAll('dialog[open]')].pop();
-    const inside=el=>(!top||top.contains(el))&&!el.closest('iframe,.katex,math,svg,[aria-hidden=true]');
+    const inside=el=>(!top||top.contains(el))&&!el.closest('iframe,[role=img],.katex,math,svg,[aria-hidden=true]');
     if(document.documentElement.scrollWidth>innerWidth+1)add('wider than the screen','the page is '+document.documentElement.scrollWidth+' wide, the screen '+innerWidth);
     const texts=[];
     for(const el of document.querySelectorAll('body *')){
@@ -340,7 +340,7 @@ async function visitor(size){
     if(!id)report('not found','Delete all chats',where,size);
     else{
       await p.waitForSelector('#ask[open]');await p.click('#yes');await p.waitForFunction(async()=>!(await import('/kit.js')).kit.chats().some(c=>c.messages.length),null,{timeout:4000}).catch(()=>{});
-      const left=await p.evaluate(async()=>(await import('/kit.js')).kit.chats().filter(c=>c.messages.length).length);if(left)report('deletion failed',left+' chats left',where,size);
+      const left=await p.evaluate(async()=>(await import('/kit.js')).kit.chats().filter(c=>c.messages.length).length);if(left)report('deletion failed',left+' chats left; on the screen: '+await p.evaluate(()=>[...document.querySelectorAll('dialog[open],.toast.show')].map(d=>(d.id||'toast')+' '+d.innerText.replace(/\s+/g,' ').slice(0,120)).join(' | ')),where,size);
       await p.evaluate(()=>document.querySelectorAll('dialog[open]').forEach(d=>d.close()));await p.fill('#input','hello');await p.keyboard.press('Escape');await p.click('#sendBtn');await settle(500);
       if(!/short answer/.test(await p.innerText('#thread')))report('deletion failed','no answer after deleting all chats',where,size);
     }

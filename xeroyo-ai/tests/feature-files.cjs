@@ -59,6 +59,13 @@ const shot=(p,name)=>SHOTS?p.screenshot({path:path.join(SHOTS,name+'.png')}):nul
   const lastImage=p=>p.evaluate(async()=>{const m=(await import('/kit.js')).kit.current().messages.at(-1);if(!m.image)throw Error('no picture: '+m.content);return m.image;});
 
   const list=[
+  ()=>check('A short message shows above an open window',async()=>{
+    const {p}=await open(()=>sse('ok'));
+    await p.click('#exploreBtn');await p.click('[data-feature=study]');await p.locator('#study button',{hasText:'Make my deck'}).click();await p.waitForTimeout(500);
+    assert(await p.evaluate(()=>{const t=document.getElementById('toast'),r=t.getBoundingClientRect();return t.matches(':popover-open')&&r.top>50&&r.top<90&&Math.abs(r.left+r.width/2-innerWidth/2)<2;}));
+    await p.keyboard.press('Escape');await p.waitForTimeout(400);await p.evaluate(async()=>(await import('/kit.js')).kit.toast('Plain',3000,{label:'Undo',run(){window.undone=1;}}));await p.waitForTimeout(400);await p.locator('#toast button').click();assert(await p.evaluate(()=>window.undone));
+    await p.context().close();
+  }),
   ()=>check('Odd file names, a draft that stays, and signing out forgets the sound consent',async()=>{
     const {p,calls}=await open(()=>sse('ok'),{other:()=>plain('Title: X\n\n'+'Hello page. '.repeat(40))});
     const put=(name,text)=>p.evaluate(async([n,t])=>{(await import('/kit.js')).kit.tray.add([new File([t],n)]);},[name,text]);
