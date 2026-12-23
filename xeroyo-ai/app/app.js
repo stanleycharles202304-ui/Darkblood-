@@ -577,8 +577,9 @@ function refreshHome(){
   $("shortcuts").hidden=!home||imageMode||codeMode;
   $("codeIdeas").hidden=!home||!codeMode;
   $("inspiration").hidden=!home||!imageMode;
-  $("hello").textContent=imageMode?"Image studio":codeMode?"Code":"Hi, "+(profile?.state.name||"there");
-  $("homeTitle").textContent=imageMode?"What do you picture?":codeMode?"What are we building?":"What can I help with?";
+  const hour=new Date().getHours(),part=hour<5||hour>=18?"evening":hour<12?"morning":"afternoon";
+  $("hello").textContent=imageMode?"Pictures":codeMode?"Code":"Good "+part+", "+(profile?.state.name||"there");
+  $("homeTitle").textContent=imageMode?"What should I make?":codeMode?"What are we building?":"What can I help with?";
   $("app").classList.toggle("studio",imageMode&&home);
   $("app").classList.toggle("coding",codeMode&&home);
 }
