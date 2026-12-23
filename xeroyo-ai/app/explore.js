@@ -1,6 +1,26 @@
 // Explore: one screen with everything Xeroyo can do. People never need it, asking in the chat works too.
 import {kit,hooks} from "./kit.js";
 let view;
+// The groups of Explore and what stands in them, in order. A feature that is not named here keeps its own group, before the last one.
+const PLACES=[
+  ["Write and learn","writing","study","translator"],
+  ["Files and links","summarise","meeting","screen"],
+  ["Pictures","pictures","edit-picture","remove-background"],
+  ["Every day","briefing","reminders","kitchen","gym"],
+  ["Games","chess","trivia","bricks"],
+  ["My tools"],
+  ["Yours","tools","projects","personality","family","usage","tour"]
+];
+function grouped(){
+  const groups=new Map(PLACES.map(([name])=>[name,[]])),last=PLACES.at(-1)[0],end=groups.get(last);groups.delete(last);
+  for(const f of hooks.features){
+    const name=PLACES.find(([,...ids])=>ids.includes(f.id))?.[0]||f.group;
+    if(name===last)end.push(f);else groups.set(name,[...(groups.get(name)||[]),f]);
+  }
+  groups.set(last,end);
+  for(const [name,...ids] of PLACES){const at=f=>(ids.indexOf(f.id)+1)||99;groups.get(name).sort((a,b)=>at(a)-at(b));}
+  return [...groups].filter(([,list])=>list.length);
+}
 // Extra tools (optional:true) can be switched off in Tools. They then disappear here and for the AI.
 const off=()=>kit.data("toolsOff",[]);
 let all=[];
@@ -19,8 +39,7 @@ hooks.start.push(()=>{all=[...hooks.features];apply();});
 hooks.open=id=>runFeature(id);
 export function openExplore(){
   view||=kit.dialog({id:"explore",title:"Explore",icon:"sparkles",wide:true});
-  const groups=Map.groupBy?Map.groupBy(hooks.features,f=>f.group):hooks.features.reduce((m,f)=>m.set(f.group,[...(m.get(f.group)||[]),f]),new Map());
-  view.body.innerHTML=[...groups].map(([name,list])=>`<h3 class="section-title">${kit.escape(name)}</h3><div class="tiles">`+
+  view.body.innerHTML=grouped().map(([name,list])=>`<h3 class="section-title">${kit.escape(name)}</h3><div class="tiles">`+
     list.map(f=>`<button class="tile" type="button" data-feature="${kit.escape(f.id)}">${kit.icon(f.icon)}<span><b>${kit.escape(f.title)}</b><small>${kit.escape(f.text)}</small></span></button>`).join("")+"</div>").join("");
   view.body.onclick=e=>{const id=e.target.closest("[data-feature]")?.dataset.feature;if(id){view.close();runFeature(id);}};
   view.open();

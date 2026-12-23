@@ -130,7 +130,7 @@ async function fill(target,progress=()=>{}){
   const missing=[...new Set([...(await table()).keys,...texts])].filter(s=>!words.has(s));
   if(!missing.length||navigator.onLine===false)return;
   const batches=[];let size=1e9;
-  for(const s of missing){if(size>2600||batches.at(-1).length>=60){batches.push([]);size=0;}batches.at(-1).push(s);size+=s.length;}
+  for(const s of missing){if(size>3400||batches.at(-1).length>=80){batches.push([]);size=0;}batches.at(-1).push(s);size+=s.length;}
   const total=batches.length;let done=0;progress(0);
   await Promise.all([0,1,2].map(async()=>{
     while(batches.length&&!mine.signal.aborted){
