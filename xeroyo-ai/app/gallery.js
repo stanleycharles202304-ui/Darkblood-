@@ -59,7 +59,7 @@ function again(p){
   if(kit.busy())return kit.toast("Finish or stop the response first.");
   view.close();gallery?.close();
   if(p.chat!==kit.current()?.id)kit.newChat();
-  if(p.made&&p.text)kit.send("Make another picture of "+p.text.replace(/^(?:an?|the|another)?\s*(?:picture|image|photo)\s+of\s+/i,""));
+  if(p.made&&p.text)kit.send("Make another picture of "+p.text.replace(/^(?:an?|the|another)?\s*(?:picture|image|photo)\s+of\s+/i,""),{aside:true});
   else kit.send("Make a new picture like this one, with the same style and subject.",{images:[p.src]});
 }
 

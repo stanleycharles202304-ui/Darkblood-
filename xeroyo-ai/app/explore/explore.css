@@ -1,6 +1,7 @@
 /* Explore: helpers, study, games, reminders and the home screen's extras. Uses the variables of styles.css. */
 .x-fields{display:flex;flex-wrap:wrap;gap:12px 14px;margin:14px 0 4px;align-items:flex-end}
 .x-fields>label:not(.x-check){flex:1 1 150px;display:grid;gap:6px;font-size:.8438rem;font-weight:560;color:var(--secondary)}
+#reminders .x-fields>label:first-child{flex-grow:1.7}
 .x-check{display:flex;align-items:center;gap:10px;min-height:44px;font-size:.9062rem;cursor:pointer}
 .x-fields>.x-check{flex:1 1 210px}
 .modal-body :is(#writeText,#studyText,#cookHave,#perText,#toolText){min-height:0}
@@ -79,7 +80,7 @@
 .x-board .goal:after{content:"";width:28%;height:28%;border-radius:50%;background:#2a1a1470}
 .x-board .take:after{content:"";position:absolute;inset:4%;border-radius:50%;border:4px solid #2a1a1470}
 .x-board button:focus-visible{outline:3px solid #1f5f9c;outline-offset:-3px;z-index:1}
-.x-board i{position:absolute;font:600 .625rem/1 Inter,sans-serif;color:#4b2f26;opacity:.85}.x-board .dark i{color:#fdf3ea}
+.x-board i{position:absolute;font:600 .625rem/1 Inter,sans-serif;color:#33201a}
 .x-board .rank{top:4px;left:4px}.x-board .file{bottom:4px;right:5px}
 .man{width:92%;height:92%;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round;position:relative;z-index:1;pointer-events:none}
 .man.white{fill:#fffaf3;stroke:#3a2a24}.man.black{fill:#2c2f36;stroke:#0d0f12}.man.black path+path,.man.black path+path+path{stroke:#0d0f12}
@@ -121,7 +122,7 @@
 .x-tip>span{display:flex;gap:10px;align-items:center;flex:1;min-width:0}.x-tip>span .icon{color:var(--accent);width:17px;height:17px}.x-tip .text-btn{flex:none;min-height:44px;padding:0 8px;font-size:.875rem}.x-tip .icon-btn{color:var(--muted)}.x-tip .icon-btn .icon{width:16px;height:16px}
 .x-date{font-size:.9375rem;color:var(--secondary)}
 .x-now{display:flex;gap:16px;align-items:center}.x-now strong{font:600 2.75rem/1 Manrope,Inter,sans-serif;letter-spacing:-.04em}.x-now span{line-height:1.5}
-.x-days{list-style:none;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0 6px;padding:0}.x-days li{border:1px solid var(--line);background:var(--field);border-radius:var(--r);padding:10px 12px}.x-days b,.x-days span,.x-days small{display:block;font-size:.875rem}.x-days small{font-size:.7812rem;color:var(--muted)}
+.x-days{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:14px 0 6px;padding:0}.x-days li{border:1px solid var(--line);background:var(--field);border-radius:var(--r);padding:10px 12px}.x-days b,.x-days span,.x-days small{display:block;font-size:.875rem}.x-days small{font-size:.7812rem;color:var(--muted)}
 .x-plain{list-style:none;margin:0;padding:0;line-height:1.8}
 .x-story{padding:12px 0;border-top:1px solid var(--line)}.x-story:first-child{border:0;padding-top:0}.x-story b{font-weight:620;font-size:1rem}.x-story p{color:var(--secondary);margin:4px 0;line-height:1.55}.x-story a{font-size:.8438rem}
 
@@ -162,7 +163,7 @@
   .x-options{grid-template-columns:1fr}.x-question.md{font-size:1.125rem}
   .x-row{flex-wrap:wrap}.x-row>div:not(.x-buttons){flex:1 1 60%}
   .x-row .x-buttons:has(.btn){flex:1 1 100%}
-  .x-days{grid-template-columns:1fr 1fr}
+  .x-days{grid-template-columns:repeat(auto-fit,minmax(88px,1fr))}
   .tiles{grid-template-columns:1fr 1fr}.tile{flex-direction:column;gap:8px;padding:12px}
   #personality .tiles{grid-template-columns:1fr}#personality .tile{flex-direction:row}
   #homeExtras{margin-top:12px;gap:4px}
@@ -172,4 +173,15 @@
 @media(max-height:700px) and (max-width:600px){#homeExtras .x-tip:not(.x-invite){display:none}}
 @media(max-height:640px) and (max-width:600px){.home>.cards{min-height:112px}#homeExtras .x-tip{display:none}}
 @media(max-height:510px){#homeExtras{display:none}}
+/* Phones on their side: the wall fills the height, the score and buttons stand beside it */
+@media(max-height:510px) and (min-width:601px){
+  #bricks .modal-head{min-height:0;padding-block:8px 0}
+  .x-bricks{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:16px;align-items:center}
+  .x-hud{flex-direction:column;gap:8px;margin:0;font-size:1rem}
+  .x-play-area{max-width:none}
+  .x-play-area canvas{width:auto;height:calc(var(--viewport) - 118px)}
+  .x-bricks .x-buttons{flex-direction:column;align-items:stretch;margin:0}
+  .x-cover{padding:12px;gap:6px}.x-cover h3{font-size:1.125rem}.x-cover p{font-size:.8125rem;line-height:1.35;margin-bottom:2px}
+}
 .keyboard #homeExtras{display:none}
+@media(pointer:coarse){#briefing a[href]{display:inline-block;padding:14px 0;margin:-10px 0}}

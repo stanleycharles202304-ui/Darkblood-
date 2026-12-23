@@ -112,5 +112,5 @@ export function openTranslator(){
   labels();tools();view.open();
   if(!matchMedia("(pointer: coarse)").matches)parts.Text.focus();
 }
-hooks.features.push({id:"translator",group:"Everyday",icon:"globe",title:"Translator",text:"Text and speech in any two languages.",run:openTranslator});
+hooks.features.push({id:"translator",group:"Every day",icon:"globe",title:"Translator",text:"Text and speech in any two languages.",run:openTranslator});
 hooks.stop.push(()=>{if(view){view.close();parts.Text.value=parts.Result.textContent="";did="";}});
