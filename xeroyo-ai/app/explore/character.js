@@ -103,8 +103,9 @@ function drawFamily(){
   if(forgot)forgot.onsubmit=async e=>{
     e.preventDefault();const b=forgot.querySelector("button"),password=kit.$("famPassword").value,name=kit.state().name;b.disabled=true;problem(forgot,"");
     try{
-      if(kit.shared()){const {token}=await api("/login",{login:name,password});if(!token)throw Error();api("/logout",{},token).catch(()=>{});}
-      else await signIn(name,password);
+      // With two-step sign-in the server asks for a code only after the right password. That is enough here.
+      if(kit.shared()){const {token}=await api("/login",{login:name,password}).catch(e=>{if(e.need!=="code")throw e;return {};});if(token)api("/logout",{},token).catch(()=>{});}
+      else (await signIn(name,password)).leave();
       off();
     }catch(err){problem(forgot,/reach|server/i.test(err.message||"")?err.message:"That password is not right.");b.disabled=false;}
   };

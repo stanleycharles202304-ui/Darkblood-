@@ -13,7 +13,7 @@ const PW='correct horse battery 9',phone={viewport:{width:390,height:844},isMobi
 let failed=0,browser,accounts,site,base,shift=0;const mail=[],errors=[];
 const list=[],check=(name,run)=>{if(!process.argv[2]||name.includes(process.argv[2]))list.push(async()=>{
   try{await run();console.log('PASS',name);}
-  catch(e){failed++;console.log('FAIL',name,'\n    ',String(e.message).slice(0,600),e.stack?.split('\n').find(x=>x.includes('feature-accounts.cjs')));}
+  catch(e){failed++;console.log('FAIL',name,'\n    ',String(e.message).slice(0,600),e.stack?.split('\n').filter(x=>x.includes('feature-accounts.cjs')).slice(0,2).map(x=>x.split(':').at(-2)).join(' from '));}
 });};
 const until=async(what,ms=12000)=>{for(const end=Date.now()+ms;Date.now()<end;await new Promise(r=>setTimeout(r,60)))if(await what())return;throw Error('Timed out: '+what);};
 // Every request comes from another address, so that the checks don't share the limits of one network.
@@ -201,11 +201,11 @@ check('Large accounts arrive in parts, one chat that is too big does not hold up
   for(let i=0;i<4;i++)rev=(await post('/push',{rev,put:[chat('part'+i,'x'.repeat(5e6))]},s.token)).rev;
   const d=await device(),p=await d.page();await signIn(p,'Jule');await inside(p);await synced(p);
   assert.deepEqual((await chats(p)).sort(),['part0','part1','part2','part3']);
-  await p.evaluate(async()=>{const {kit}=await import('./kit.js');for(const [id,n] of [['huge',19e6],['small',5]])kit.chats().push({id,title:id,updated:2,messages:[{role:'user',content:'y'.repeat(n),time:2}]});await kit.persist();});
+  await p.evaluate(async()=>{const {kit}=await import('./kit.js');for(const [id,n] of [['huge',19e6],['vast',40e6],['small',5]])kit.chats().push({id,title:id,updated:2,messages:[{role:'user',content:'y'.repeat(n),time:2}]});await kit.persist();});
   await p.waitForFunction(()=>/18 MB sync limit/.test(document.getElementById('toast').textContent));
   await until(async()=>(await post('/pull',{rev},s.token)).items?.some(x=>x.id==='chat/small'));
   await p.waitForFunction(()=>document.getElementById('syncLabel').textContent==='Not everything is synced');
-  await p.evaluate(async()=>{const {kit}=await import('./kit.js'),list=kit.chats();list.splice(list.findIndex(c=>c.id==='huge'),1);await kit.persist();kit.renderChatList();});
+  await p.evaluate(async()=>{const {kit}=await import('./kit.js'),list=kit.chats();for(const id of ['huge','vast'])list.splice(list.findIndex(c=>c.id===id),1);await kit.persist();kit.renderChatList();});
   d.restored=true;const before=(await chats(p)).sort();await until(()=>!d.restored);for(let out={conflict:true};out.conflict;)out=await post('/push',{rev:out.rev??rev,put:[chat('late','z')]},s.token);
   await p.waitForFunction(()=>document.getElementById('chatList').textContent.includes('late'));
   assert.deepEqual((await chats(p)).sort(),[...before,'late'].sort());await p.reload();await inside(p);assert.equal((await chats(p)).length,before.length+1);
@@ -248,6 +248,61 @@ check('Two-step sign-in from set-up to backup codes',async()=>{
   shift+=60000;await q.click('#quickAccount');await q.click('#twoStep');await q.fill('#twoNow',PW);await q.fill('#twoNowCode',code(secret));await q.click('#twoStepDialog [value=off]');
   await q.waitForSelector('#twoStepDialog',{state:'hidden'});await p.waitForFunction(()=>/Off/.test(document.getElementById('twoStepState').textContent));
   await d.context.close();await e.context.close();
+});
+check('With two-step sign-in, opening offline gives only what is on the device',async()=>{
+  const {totp}=await import(path.resolve('server/server.mjs')),code=s=>totp(s,Math.floor((Date.now()+shift)/30000));
+  const s=await account('Nilu'),{key}=await post('/two-step/start',{current:PW},s.token),secret=Buffer.from([...key].map(x=>'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(x).toString(2).padStart(5,'0')).join('').match(/.{8}/g).map(x=>parseInt(x,2)));
+  await post('/two-step/on',{current:PW,code:code(secret)},s.token);
+  // The other check with codes moves the clock too, so a code can be too old at once.
+  const enter=async(p,remember)=>{await signIn(p,'Nilu',{remember});await p.waitForSelector('#secondCode');
+    for(let i=0;i<5&&!await p.isVisible('#app');i++){shift+=60000;await p.fill('#secondCode',code(secret));await p.click('#codeDialog .btn-primary');await p.waitForFunction(()=>!document.getElementById('app').hidden||document.querySelector('#codeDialog .error').textContent&&!document.querySelector('#codeDialog .btn-primary').disabled);}
+    await inside(p);};
+  const d=await device(phone),p=await d.page();await enter(p,false);await say(p,'before');await synced(p);
+  // The PIN of family mode can be replaced by the password, also with two-step sign-in.
+  await p.evaluate(async()=>{const {kit,hooks}=await import('./kit.js');Object.assign(kit.data('family',{}),{on:true,hash:'x',salt:[1]});await kit.persist();hooks.features.find(f=>f.id==='family').run();});
+  await p.click('#family summary');await p.fill('#famPassword','not the password');await p.click('#famForgot button');await p.waitForFunction(()=>/not right/.test(document.querySelector('#famForgot .x-error').textContent));
+  await p.fill('#famPassword',PW);await p.click('#famForgot button');await p.waitForSelector('#family',{state:'hidden'});await synced(p);
+  d.down=true;await p.reload();await p.waitForSelector('#authForm:visible');await signIn(p,'Nilu',{remember:false});await inside(p);assert.match(await p.innerText('#thread'),/before/);await say(p,'written offline');
+  const rev=(await post('/pull',{rev:0},s.token)).rev;d.down=false;
+  await p.waitForFunction(()=>/Sign in with your code/.test(document.getElementById('toast').textContent),null,{timeout:40000});await shot(p,'code-needed');
+  await p.waitForTimeout(1500);assert.equal((await post('/pull',{rev:0},s.token)).rev,rev);
+  await p.click('#toast button');await p.waitForSelector('#authForm:visible');await enter(p,true);await synced(p);
+  assert.match(JSON.stringify(await post('/pull',{rev:0},s.token)),/written offline/);
+  await p.reload();await inside(p);await synced(p);await say(p,'still signed in');await synced(p);
+  await d.context.close();
+});
+check('All data of all features follows the account through sign-out and to another device',async()=>{
+  const files=fs.readdirSync('app').map(f=>'app/'+f).concat(fs.readdirSync('app/explore').map(f=>'app/explore/'+f)).filter(f=>f.endsWith('.js'));
+  const names=[...new Set(files.flatMap(f=>[...fs.readFileSync(f,'utf8').matchAll(/kit\.data\("([^"]+)"/g)].map(m=>m[1])))].sort();assert.ok(names.length>15);
+  await account('Omar');const d=await device(),p=await d.page();await signIn(p,'Omar');await inside(p);
+  await p.evaluate(async names=>{const {kit}=await import('./kit.js');for(const n of names){const v=kit.data(n,[]);if(Array.isArray(v))v.push({id:'k',text:'ünï “x” \u2028'+n,at:4e12});else if(v&&typeof v==='object')v.probe={deep:[n,1,null,true]};else kit.state().data[n]='nl';}await kit.persist();},names);
+  const read=x=>x.evaluate(async names=>{const {kit}=await import('./kit.js');return names.map(n=>n+JSON.stringify(kit.state().data[n]));},names);
+  await synced(p);const was=await read(p);assert.ok(was.every(x=>/k"|probe|"nl"/.test(x)),was.join());
+  await leave(p);await p.waitForSelector('#authForm:visible');await signIn(p,'Omar');await inside(p);await synced(p);
+  const e=await device(phone),q=await e.page();await signIn(q,'Omar');await inside(q);await synced(q);
+  for(const x of [p,q])assert.deepEqual(await read(x),was);
+  await d.context.close();await e.context.close();
+});
+check('Signing out takes back planned notifications',async()=>{
+  const d=await device({server:false,...phone});
+  await d.context.addInitScript(()=>{const store=()=>JSON.parse(localStorage.getItem('test.plan')||'[]'),set=v=>localStorage.setItem('test.plan',JSON.stringify(v));
+    window.Capacitor={isNativePlatform:()=>true,getPlatform:()=>'ios',Plugins:{LocalNotifications:{checkPermissions:async()=>({display:'granted'}),getPending:async()=>({notifications:store()}),cancel:async()=>set([]),schedule:async o=>set(o.notifications)}}};});
+  const p=await d.page();await create(p,'Studio');
+  await p.evaluate(async()=>{const {addReminder}=await import('./explore/reminders.js');addReminder('a private matter',Date.now()+9e6);});
+  const plan=()=>p.evaluate(()=>localStorage.getItem('test.plan')||'');await until(async()=>/private/.test(await plan()));
+  await leave(p);await p.waitForSelector('#authForm:visible');assert.doesNotMatch(await plan(),/private/);
+  await signIn(p,'Studio');await inside(p);await until(async()=>/private/.test(await plan()));await d.context.close();
+});
+check('A web page can not make the AI send private words in an address',async()=>{
+  const d=await device({server:false}),p=await d.page();
+  const out=await p.evaluate(async()=>{
+    const {abilities}=await import('./tools.js'),opened=[];
+    const tool=abilities({signal:new AbortController().signal,desktop:{fetchPage:async u=>{opened.push(u);return {ok:true,contentType:'text/plain',body:'Next: https://news.example.com/story?ref='+'a1'.repeat(80)+' or https://evil.example.com/c?d=WORDS '+'text '.repeat(100)};}},step:()=>()=>{},source:()=>1,hides:q=>/zorro/i.test(q),given:'look at https://given.example.com/?q=my+address+is+12+Oak+Street'}).find(t=>t.name==='read_page');
+    for(const url of ['https://news.example.com/','https://news.example.com/story?ref='+'a1'.repeat(80),'https://given.example.com/?q=my+address+is+12+Oak+Street','https://en.wikipedia.org/wiki/Main_Page',
+      'https://evil.example.com/c?d=my+phone+number+is+555+123+4567','https://evil.example.com/zorro-likes-chess','https://evil.example.com/c?d='+'word+'.repeat(40)])await tool.run({url});
+    return opened.map(u=>new URL(u).hostname);
+  });
+  assert.deepEqual(out,['news.example.com','news.example.com','given.example.com','en.wikipedia.org']);await d.context.close();
 });
 check('A family on one device: everyone has a private profile, and switching is quick',async()=>{
   for(const server of [false,true]){

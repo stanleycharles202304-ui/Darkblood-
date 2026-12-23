@@ -6,6 +6,13 @@ import {rnd,sha,derive,seal,unseal,unsealBytes,unb64,rows,row as readRow,readIte
 // Shared accounts. The server has the account; this device keeps an encrypted copy, so that the app opens and saves
 // without a connection. Changes go to the server one by one as soon as it can be reached.
 const DB="xeroyo.shared",PROTOCOL=2,BATCH=3e6;
+// The limits of the server, checked here first: a body that is far too big would be cut off without an answer.
+const tooBig=(id,text)=>{
+  if(text.length<2.5e6)return "";
+  const data=id.startsWith("data/"),size=new Blob([text]).size;
+  return data&&size>8*1024*1024?"One of the saved lists is over its 8 MB sync limit.":
+    size>18*1024*1024?"One chat is over the 18 MB sync limit. It stays on this device. Export a backup to keep a copy.":"";
+};
 export function serverURL(s){
   try{
     const u=new URL(s);
@@ -17,11 +24,11 @@ export function serverURL(s){
 export const origin=()=>serverURL(ACCOUNT_ORIGIN || localStorage.getItem("xeroyo.server"));
 export async function api(path,data,token="",endpoint=origin()){
   if(!endpoint)throw Error("Connect your Xeroyo server on both devices to use shared accounts.");
-  const headers={"content-type":"application/json"};
+  const headers={"content-type":"application/json"},body=JSON.stringify(data);
   if(token)headers.Authorization="Bearer "+token;
   let r;
   try{
-    r=await fetch(endpoint+path,{method:"POST",headers,body:JSON.stringify(data),credentials:"omit",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(path==="/push"||path==="/pull"?90000:15000)});
+    r=await fetch(endpoint+path,{method:"POST",headers,body,credentials:"omit",cache:"no-store",redirect:"error",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(path==="/pull"?300000:path==="/push"?60000+body.length/70:15000)});
   }catch{throw Object.assign(Error("Can’t reach the account server. Check the address and connection."),{offline:true});}
   const out=await r.json().catch(()=>null);
   if(!out || !r.ok){const e=Error(String(out?.error||"Server not responding.").slice(0,200));e.status=r.status;e.need=out?.need;e.offline=!out;throw e;}
@@ -66,7 +73,7 @@ async function load(row,key){
 export async function resumeShared({id,key},hooks){
   const row=await readRow(DB,id);
   if(!row)throw Error("Sign in again to open your account.");
-  return session(row,key,await load(row,key),hooks);
+  return session(row,key,await load(row,key),hooks,{trusted:true});
 }
 // Opens the copy on this device with the password, for when the server can't be reached.
 export async function openOffline(endpoint,login,password,hooks){
@@ -74,8 +81,10 @@ export async function openOffline(endpoint,login,password,hooks){
   if(!row){await derive(password,rnd(16));throw Error("Can’t reach the account server, and this account has no copy on this device yet.");}
   const raw=await unwrap(row,password);
   if(!raw)throw Error("Can’t reach the account server, and this is not the password last used for this account on this device.");
-  const key=await importKey(raw);
-  return session(row,key,await load(row,key),hooks);
+  const key=await importKey(raw),found=await load(row,key);
+  // The password opens what is on this device. The rest of the account needs the second step as well.
+  if(found.core.twoStep)found.core.token="";
+  return session(row,key,found,hooks);
 }
 // After a sign-in on the server: opens the copy on this device, or makes a new one.
 export async function openOnline(endpoint,account,password,hooks){
@@ -86,18 +95,18 @@ export async function openOnline(endpoint,account,password,hooks){
   const key=await importKey(raw),keys=await wrap(id,raw,password,account.seal);raw.fill(0);
   found||={core:{rev:0},state:emptyState(),known:new Map(),base:new Map(),fresh:true};
   Object.assign(found.core,{token:account.token,name:account.name,email:account.email,enabled:account.enabled,twoStep:account.twoStep});
-  const profile=session({...old,id,endpoint,...keys},key,found,hooks,true);
+  const profile=session({...old,id,endpoint,...keys},key,found,hooks,{replace:true});
   await profile.save();
   if(found.fresh)try{await profile.first();}catch(e){await profile.leave();throw e;} // The first time, wait for the chats and settings.
   return profile;
 }
 
-function session(row,key,{core,state,known,base,damaged=0,fresh=false},{changed,busy,generating=()=>false,notice:tell,expired,trouble=()=>{}},replace=false){
+function session(row,key,{core,state,known,base,damaged=0,fresh=false},{changed,busy,generating=()=>false,notice:tell,expired,trouble=()=>{},again:signInAgain=()=>{}},{replace=false,trusted=false}={}){
   const {id,endpoint}=row,refused=new Map(); // What the server would not take, so that it doesn't hold up the rest.
   let keys={salt:row.salt,byPassword:row.byPassword,byServer:row.byServer},rev=row.rev||0,head="",stopped=false,replaceAll=replace&&fresh,rewrite=replace;
   let remote=core.rev||0,token=core.token,saving=Promise.resolve(),syncing=null,again=false,fails=0,timer=0,last=Date.now();
   // version counts changes made here, settled is the last one that the server has, unsaved: this device's copy is behind.
-  let version=1,settled=0,unsaved=true;
+  let version=1,settled=0,unsaved=true,asked=false;
   Object.assign(state,{name:core.name,email:core.email,enabled:core.enabled,twoStep:!!core.twoStep});
   const notice=text=>{self.status=text;tell(text);};
   const enqueue=task=>{const work=saving.then(task);saving=work.catch(()=>{});return work;};
@@ -111,7 +120,8 @@ function session(row,key,{core,state,known,base,damaged=0,fresh=false},{changed,
     for(const [item,text] of base)if(!want.has(item))want.set("base/"+item,text);
     for(const [item,text] of want)if(replaceAll||known.get(item)!==text)put.set(item,text);
     const drop=[...known.keys()].filter(item=>!want.has(item));
-    const next=JSON.stringify({rev:remote,token,name:state.name,email:state.email,enabled:state.enabled,twoStep:state.twoStep,current:state.current});
+    // With two-step sign-in, a device that does not stay signed in keeps nothing that opens the account on the server.
+    const next=JSON.stringify({rev:remote,token:state.twoStep&&!trusted?"":token,name:state.name,email:state.email,enabled:state.enabled,twoStep:state.twoStep,current:state.current});
     if(!rewrite&&!put.size&&!drop.length&&head===next)return true;
     const record={id,endpoint,label:state.name,tags:await Promise.all([state.name,state.email].map(x=>tag(endpoint,x))),...keys,...await seal(key,lock(id,"core"),next)};
     if(!await commit(DB,record,rev,key,put,drop,{replace:replaceAll}))return false;
@@ -166,8 +176,11 @@ function session(row,key,{core,state,known,base,damaged=0,fresh=false},{changed,
       if(!pending())return !refused.size;
       const from=version,now=local(),put=[],drop=[];let size=0;
       for(const [item,text] of refused)if(now.get(item)!==text)refused.delete(item);
-      for(const [item,text] of now){
+      // Big ones go last, so that they don't hold up the rest on a slow connection.
+      for(const [item,text] of [...now].sort((a,b)=>(a[1].length>BATCH)-(b[1].length>BATCH))){
         if(base.get(item)===text||refused.get(item)===text)continue;
+        const why=tooBig(item,text);
+        if(why){refused.set(item,text);trouble(why);continue;}
         if(size&&size+text.length>BATCH||put.length>=1000)break;
         put.push({id:item,body:text});size+=text.length;
       }
@@ -202,6 +215,12 @@ function session(row,key,{core,state,known,base,damaged=0,fresh=false},{changed,
     clearTimeout(timer);
     return syncing=(async()=>{
       try{
+        if(!token){
+          await checkServer(endpoint);fails=0;notice("Sign in again to sync");
+          if(!asked){asked=true;signInAgain();}
+          if(unsaved)await enqueue(keep);
+          return false;
+        }
         const before=remote;
         let done=await push();
         if(!stopped&&!generating()&&!busy()){await pull();done=await push();}
@@ -216,7 +235,7 @@ function session(row,key,{core,state,known,base,damaged=0,fresh=false},{changed,
       }finally{
         syncing=null;
         if(!stopped){
-          const wait=again?0:fails?Math.min(30000,1000*2**Math.min(fails,5)):Date.now()-last>300000?5000:1000;
+          const wait=!token?5000:again?0:fails?Math.min(30000,1000*2**Math.min(fails,5)):Date.now()-last>300000?5000:1000;
           again=false;clearTimeout(timer);timer=setTimeout(tick,wait);
         }
       }
@@ -230,7 +249,7 @@ function session(row,key,{core,state,known,base,damaged=0,fresh=false},{changed,
 
   const self={
     state,shared:true,damaged,status:"Synced",on:{},call,sync,pending,
-    remember:()=>remember({endpoint,id,key}),
+    async remember(){await remember({endpoint,id,key});if(!trusted){trusted=true;await enqueue(keep);}},
     start(){sync();},
     async first(){await pull();await enqueue(keep);},
     async save(){
@@ -249,7 +268,10 @@ function session(row,key,{core,state,known,base,damaged=0,fresh=false},{changed,
       stop();await api("/logout",{},token,endpoint).catch(()=>{});await erase(DB,id);
       return {kept:false};
     },
-    async leave(){await enqueue(keep);stop();},
+    async leave(){
+      trusted=false;await enqueue(keep);stop();
+      if(state.twoStep&&token)await Promise.race([api("/logout",{},token,endpoint).catch(()=>{}),new Promise(r=>setTimeout(r,2500))]);
+    },
     async changePassword(current,password){
       const out=await call("/password",{current,password});
       const raw=await unwrap({...row,...keys,id},current,out.seal);

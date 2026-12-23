@@ -24,7 +24,7 @@ export async function notify(title,body,tag){
 let line=Promise.resolve();
 export function plan(items){
   const p=plugin();if(!p)return;
-  line=line.then(async()=>{
+  return line=line.then(async()=>{
     const old=(await p.getPending()).notifications;
     if(old.length)await p.cancel({notifications:old.map(n=>({id:n.id}))});
     if(items.length)await p.schedule({notifications:items.slice(0,60).map((n,i)=>({id:i+1,title:n.title,body:n.body,foreground:false,schedule:n.at?{at:new Date(n.at)}:{on:n.on}}))});

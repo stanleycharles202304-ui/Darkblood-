@@ -528,7 +528,8 @@ async function respond(chat) {
     reply.sources=sources;
     // Known kinds of programs are written straight away. Code only looks things up when it needs something current.
     const web=settings.webSearch&&(!userMsg.code||/\b(?:search|look up|online|latest|newest|current|today|news|docs|documentation|version|official|real|20[2-9]\d)\b|https?:/i.test(userMsg.content));
-    const tools=[...abilities({signal,desktop:DESKTOP,step,source,web,hides:query=>reveals(query,userMsg.content)||privateNames(userMsg.content).some(n=>query.toLowerCase().includes(n.toLowerCase())),picture:userMsg.code?null:async prompt=>{
+    const given=chat.messages.map(m=>m.role==="user"?m.content:(m.sources||[]).map(s=>s.url).join("\n")).join("\n");
+    const tools=[...abilities({signal,desktop:DESKTOP,step,source,web,given,hides:query=>reveals(query,userMsg.content)||privateNames(userMsg.content).some(n=>query.toLowerCase().includes(n.toLowerCase())),picture:userMsg.code?null:async prompt=>{
       // Some models paint a mock-up when a program was asked for.
       if(!PICTURE_WORD.test(userMsg.content)&&/\b(?:app|application|interface|mock-?up|screenshot|web ?site|web ?page|ui|game|dashboard|program|widget)\b/i.test(prompt))
         return "No picture was made, because they asked for the working thing itself. Write it now. "+CODING;
@@ -554,7 +555,7 @@ async function respond(chat) {
     let found="";
     if(userMsg.copy?.length)found=(await Promise.all(userMsg.copy.map(url=>studyPage(url,{signal,desktop:DESKTOP,step,source})))).join("\n\n");
     else if(plan?.links){
-      const read=tools.find(t=>t.name==="read_page")||abilities({signal,desktop:DESKTOP,step,source})[1];
+      const read=tools.find(t=>t.name==="read_page")||abilities({signal,desktop:DESKTOP,step,source,given})[1];
       found=(await Promise.all(plan.query.split(" ").slice(0,3).map(async url=>url+"\n"+await read.run({url})))).join("\n\n");
     }else if(plan&&web)messages[0].content+="\n\nThis message needs current information: call web_search before you answer.";
     if(found){
@@ -891,6 +892,8 @@ async function exportProfile(transfer){
 };
 $("logout").onclick=()=>leave(false);
 $("switchPerson").onclick=()=>leave(true);
+// Also takes back planned notifications: the next person must not see these reminders.
+const stopAll=()=>Promise.race([Promise.allSettled(hooks.stop.map(async f=>f())),new Promise(r=>setTimeout(r,2500))]);
 // Switching keeps a shared account on this device, encrypted and locked with its password, so coming back is quick.
 async function leave(switching){
   if(controller){$("accountError").textContent="Finish or stop the response before signing out.";return;}
@@ -903,6 +906,7 @@ async function leave(switching){
     if(profile.leave)await profile.leave();
     await forget();
     if(switching)try{sessionStorage.setItem("xeroyo.switching","1");}catch{}
+    await stopAll();
   }catch(err){$("accountError").textContent=err.message;return;}
   finally{$("logout").disabled=$("switchPerson").disabled=false;}
   call.end();recog?.abort();stopReading();
@@ -1011,7 +1015,8 @@ const accountUI=accounts({
     generating:()=>!!controller,
     busy:()=>!!controller||!!saving||$("settings").open,
     notice:text=>{$("syncLabel").textContent=text;},
-    expired:async()=>{call.end();controller?.abort();try{sessionStorage.setItem("xeroyo.signedOut","1");}catch{}await forget().catch(()=>{});location.reload();}
+    expired:async()=>{call.end();controller?.abort();try{sessionStorage.setItem("xeroyo.signedOut","1");}catch{}await forget().catch(()=>{});await stopAll();location.reload();},
+    again:()=>toast("The account server is back. Sign in with your code to sync.",20000,{label:"Sign in",run:()=>leave(true)})
   },
   importChats:async items=>{
     if(controller||saving)throw Error("Wait for the current chat to finish.");

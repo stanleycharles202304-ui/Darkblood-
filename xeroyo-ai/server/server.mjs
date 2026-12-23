@@ -381,12 +381,12 @@ export function createService({database,secret,deliver,base,extraOrigins=[],now=
    fail(404,"Unknown request.");
  }
  const origins=new Set(["app://xeroyo","capacitor://localhost",base,...extraOrigins]);
- let large=0;
+ const large=[]; // Who is sending something big right now.
  const server=createServer({maxHeaderSize:8192},async(req,res)=>{
    res.setHeader("Cache-Control","no-store");res.setHeader("X-Content-Type-Options","nosniff");res.setHeader("Referrer-Policy","no-referrer");
    res.setHeader("Strict-Transport-Security","max-age=31536000");res.setHeader("X-Frame-Options","DENY");
    res.setHeader("Content-Security-Policy","default-src 'none'; frame-ancestors 'none'; form-action 'self'; style-src 'unsafe-inline'");
-   let counted=false;
+   let counted="",slow=0;
    const respond=(code,data)=>{res.writeHead(code,{"Content-Type":"application/json"});res.end(JSON.stringify(data));};
    try{
      const o=req.headers.origin;
@@ -409,10 +409,13 @@ export function createService({database,secret,deliver,base,extraOrigins=[],now=
      if(req.method!=="POST"||!req.headers["content-type"]?.startsWith("application/json"))fail(400,"Use JSON requests.");
      const big=req.url==="/push",max=big?BODY:16384;
      // Only someone who is signed in may send a lot, and only a few at once, so strangers can't fill the memory.
-     if(big){auth(req);if(large>=6)fail(503,"The account server is busy. Retry in a moment.");large++;counted=true;}
+     if(big){const {id}=auth(req).u;if(large.length>=6||large.filter(x=>x===id).length>=3)fail(503,"The account server is busy. Retry in a moment.");large.push(counted=id);}
      if(+req.headers["content-length"]>max)fail(413,"Request too large.");
+     // A big chat may take minutes on a slow connection. Everything else is small.
+     slow=setTimeout(()=>req.destroy(),big?600000:20000);
      let size=0;const chunks=[];
      for await(const part of req){size+=part.length;if(size>max)fail(413,"Request too large.");chunks.push(part);}
+     clearTimeout(slow);
      let data;
      try{data=JSON.parse(Buffer.concat(chunks).toString("utf8"));}catch{fail(400,"Invalid request.");}
      if(!data||Array.isArray(data)||typeof data!=="object")fail(400,"Invalid request.");
@@ -423,10 +426,10 @@ export function createService({database,secret,deliver,base,extraOrigins=[],now=
      if(res.headersSent)return res.destroy();
      if(!req.complete){res.setHeader("Connection","close");} // The rest of a refused body is not read.
      respond(e.status||500,{error:e.status?e.message:"Account service unavailable.",...(e.need?{need:e.need}:{})});
-   }finally{if(counted)large--;}
+   }finally{clearTimeout(slow);if(counted)large.splice(large.indexOf(counted),1);}
  });
  server.on("close",()=>db.close());
- server.requestTimeout=95000;server.headersTimeout=15000;server.maxConnections=2000;
+ server.requestTimeout=620000;server.headersTimeout=15000;server.maxConnections=2000;
  // For the owner of the server: someone lost both the authenticator and the backup codes.
  server.twoStepOff=login=>{
    const u=one("SELECT * FROM users WHERE name=? OR email=?",mail(login),mail(login));

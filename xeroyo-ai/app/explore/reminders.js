@@ -70,6 +70,7 @@ function check(){
 }
 (hooks.synced||=[]).push(()=>{check();replan();if(view?.el.open)draw();});
 hooks.start.push(()=>{clearInterval(watching);watching=setInterval(check,5000);check();replan();});
+hooks.stop.push(()=>{clearInterval(watching);watching=0;return plan([]);});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&watching)check();});
 
 // ---------------------------------------------------------------- the list
