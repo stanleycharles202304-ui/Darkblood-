@@ -435,7 +435,7 @@ export function calls({ask,stop=()=>{},toast,icon}){
     c.line=c.line.then(async()=>{
       if(era!==c.era||call!==c)return;
       let text;
-      try{text=await transcribe(clip,signal,c.lang);}
+      try{text=await transcribe(clip,signal,{tag:c.lang});}
       catch(e){
         if(call===c&&era===c.era){c.reading--;fail(c,e.message+" Tap the light to try again.",()=>{c.problem="";recognize(c,clip);});}
         return;

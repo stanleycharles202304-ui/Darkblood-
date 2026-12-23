@@ -9,6 +9,11 @@ function fromApp(value){
   try{const u=new URL(value);return u.protocol==="app:" && u.host==="xeroyo" && !u.username && !u.password;}catch{return false;}
 }
 
+// Only plain web links leave the app. A name or password in front of the host can disguise where a link goes.
+function forBrowser(value){
+  try{const u=new URL(value);return value.length<8192 && u.protocol==="https:" && !u.username && !u.password;}catch{return false;}
+}
+
 const APP_DIR = path.join(__dirname, "app");
 const ORIGIN = "app://xeroyo";
 
@@ -98,7 +103,7 @@ function createWindow() {
   });
   // Links open in the normal browser; the app window never navigates away.
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https:\/\//i.test(url)) shell.openExternal(url).catch(()=>{});
+    if (forBrowser(url)) shell.openExternal(url).catch(()=>{});
     return { action: "deny" };
   });
   win.webContents.on("will-navigate", (e, url) => { if (!fromApp(url)) e.preventDefault(); });
@@ -129,11 +134,16 @@ app.whenReady().then(() => {
     const trusted=details.isMainFrame!==false && fromApp(details.requestingUrl || wc?.getURL());
     cb(trusted && (permission==="clipboard-sanitized-write" || (permission==="display-capture" && !!picked.id) || (permission==="media" && details.mediaTypes?.length>0 && details.mediaTypes.every(t=>t==="audio"))));
   });
+  // Checks that happen without a question follow the same rule. By default Electron says yes to all of them.
+  session.defaultSession.setPermissionCheckHandler((wc, permission, origin, details) =>
+    details.isMainFrame!==false && fromApp(details.requestingUrl || origin+"/") && (permission==="clipboard-sanitized-write" || (permission==="media" && details.mediaType!=="video")));
+  session.defaultSession.setDevicePermissionHandler(() => false);
   if (process.platform === "darwin") {
     Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: "appMenu" }, { role: "editMenu" }, { role: "viewMenu" }, { role: "windowMenu" }]));
   } else Menu.setApplicationMenu(null);
   createWindow();
   app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
+app.on("web-contents-created", (_e, contents) => { contents.on("will-attach-webview", e => e.preventDefault()); });
 app.on("second-instance", () => { const w = BrowserWindow.getAllWindows()[0]; if (w) { if (w.isMinimized()) w.restore(); w.focus(); } });
 app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });

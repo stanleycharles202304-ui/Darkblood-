@@ -39,7 +39,7 @@ function online(lang,onText,onLevel,finish,over){
     const sound=wav(pieces,rate);
     line=line.then(async()=>{
       if(over())return;
-      const words=await transcribe(sound,halt.signal,lang);
+      const words=await transcribe(sound,halt.signal,{tag:lang});
       if(words)onText(said=(said+" "+words).trim());
     }).catch(e=>{if(!over())kit.toast(e.message);});
   };

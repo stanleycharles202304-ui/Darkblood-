@@ -60,6 +60,13 @@
     "portable": {
       "artifactName": "Xeroyo-AI-${version}-portable.${ext}"
     },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "onlyLoadAppFromAsar": true,
+      "grantFileProtocolExtraPrivileges": false
+    },
     "publish": null
   },
   "repository": {

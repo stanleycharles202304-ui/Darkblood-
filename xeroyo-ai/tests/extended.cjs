@@ -32,7 +32,8 @@ function check(value, label) {
   if (value) ok(label);
   else { bugs.push(label); console.error('FAIL', label); }
 }
-const shared = {name:'Tester',email:'qa@example.org',enabled:true,rev:0,state:{chats:[],settings:{}}};
+const shared = {name:'Tester',email:'qa@example.org',enabled:true,rev:0},items=new Map(); // id: {rev,body}
+const sharedChats=()=>[...items].filter(([id,x])=>id.startsWith('chat/')&&x.body).map(([,x])=>JSON.parse(x.body));
 async function intercept(route) {
   const req = route.request(), url = new URL(req.url());
   if (url.origin === local) return route.continue();
@@ -44,14 +45,16 @@ async function intercept(route) {
     case 'accounts.example.org': {
       const data = req.postDataJSON();
       switch(url.pathname) {
-        case '/health':return reply({service:'xeroyo', version:1, mail:true});
+        case '/health':return reply({service:'xeroyo', version:2, mail:true});
         case '/start':case '/forgot':case '/logout':return reply({ok:true});
-        case '/signup':case '/login':return reply({...shared,token:'test-fixture'});
-        case '/poll':return reply(data.rev===shared.rev?{rev:shared.rev}:shared);
-        case '/sync':
-          if (shared.rev!==data.rev) { conflicts++; return reply({...shared,conflict:true}); }
-          shared.state = data.state;
-          return reply({rev:++shared.rev});
+        case '/signup':case '/login':return reply({...shared,token:'test-fixture',id:'fixture',seal:'A'.repeat(43)+'='});
+        case '/pull':return reply(data.rev===shared.rev?{rev:shared.rev}:{...shared,items:[...items].filter(([,x])=>x.rev>data.rev).map(([id,x])=>({id,body:x.body}))});
+        case '/push':
+          if (shared.rev!==data.rev) { conflicts++; return reply({rev:shared.rev,conflict:true}); }
+          shared.rev++;
+          for(const x of data.put)items.set(x.id,{rev:shared.rev,body:x.body});
+          for(const id of data.drop)items.set(id,{rev:shared.rev,body:null});
+          return reply({rev:shared.rev});
       }
       break;
     }
@@ -222,10 +225,10 @@ async function run(){
   check(lastModelBody.includes('fixtureValue=123'),'Attachment retained on first send after remote deletion');
   await desktop.locator('.chat-item').filter({hasText:'Review this'}).waitFor();
   await desktop.locator('.chat-item').filter({hasText:'Review this'}).click();
-  await desktop.waitForResponse(r=>r.url().endsWith('/poll'));
+  await desktop.waitForResponse(r=>r.url().endsWith('/pull'));
   await send(phone,'31 * 12');await send(desktop,'32 * 12');
-  await phone.waitForFunction(()=>document.querySelectorAll('.chat-item').length>=2);
-  const histories=shared.state.chats.map(c=>JSON.stringify(c.messages));
+  for(const p of [phone,desktop])await p.waitForFunction(()=>/372/.test(document.querySelector('#thread').innerText)&&/384/.test(document.querySelector('#thread').innerText));
+  const histories=sharedChats().map(c=>JSON.stringify(c.messages));
   check(histories.some(t=>t.includes('31 * 12')&&t.includes('372')) &&
     histories.some(t=>t.includes('32 * 12')&&t.includes('384')),'Concurrent replies to one chat preserve both histories');
   await phone.tap('#topNew');await desktop.click('#topNew');
@@ -243,7 +246,7 @@ async function run(){
   assert.equal(await phone.inputValue('#input'),'');
   ok('Confirmed backup import restores conversation on synced phone');
   // Align just after a poll so two independent saves start from the same revision.
-  await desktop.waitForResponse(r=>r.url().endsWith('/poll'));
+  await desktop.waitForResponse(r=>r.url().endsWith('/pull'));
   const startConflicts=conflicts;
   await send(phone,'700 + 47');await send(desktop,'800 + 49');
   await desktop.click('#quickAccount');await desktop.click('#logout');
@@ -254,7 +257,7 @@ async function run(){
     await desktop.click('#logout');
   }
   await desktop.waitForSelector('#access:visible');
-  const persisted=JSON.stringify(shared.state.chats);
+  const persisted=JSON.stringify(sharedChats());
   check(persisted.includes('700 + 47')&&persisted.includes('800 + 49'),
     'Concurrent saves survive immediate logout on second device');
   await desktop.waitForSelector('#forgot:visible');

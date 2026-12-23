@@ -59,6 +59,15 @@ with verified(sys.argv[1],'995589212d0daceb6e37e828dcc565765c343aba9bf2b7acbc4f9
         if part.filename!='resources/default_app.asar':win.extract(part,runtime)
 (runtime/'electron.exe').rename(runtime/'Xeroyo AI.exe')
 brand(runtime/'Xeroyo AI.exe',here/'program.ico')
+def lock_fuses(exe):
+    """Switch off the ways to start the program as plain Node.js: RunAsNode, NODE_OPTIONS and --inspect (Electron fuses 0, 2 and 3)."""
+    data=bytearray(exe.read_bytes());mark=b'dL7pKGdnNz796PbbjQWNKmHXBZaB9tsX'
+    at=data.find(mark)+len(mark)
+    if at<len(mark) or data.find(mark,at)>=0 or data[at]!=1 or data[at+1]<4:raise SystemExit('Unexpected Electron fuses')
+    for fuse in (0,2,3):
+        if data[at+2+fuse] in b'01':data[at+2+fuse]=ord('0')
+    exe.write_bytes(data)
+lock_fuses(runtime/'Xeroyo AI.exe')
 # A new file name, because Windows keeps showing the old picture for a name it has seen before.
 shutil.copy(here/'xeroyo.ico',runtime/'xeroyo-x.ico')
 for f in ['xeroyo.ico','setup-side.bmp','setup-header.bmp']:shutil.copy(here/f,stage)

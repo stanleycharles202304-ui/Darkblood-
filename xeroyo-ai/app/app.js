@@ -3,8 +3,9 @@ import {calculate} from "./calculator.js";
 import {clips} from "./clip.js";
 import {accounts} from "./accounts.js";
 import {deviceTools} from "./device.js";
-import {ticket,forget,readToken} from "./remember.js";
-import {origin,api} from "./sync.js";
+import {ticket,forget} from "./remember.js";
+import {origin} from "./sync.js";
+import {clean} from "./merge.js";
 import {resumeDevice,profileCount,signIn,backupName} from "./profile.js";
 import ICONS from "./vendor/icons.js";
 import {publicURL,planSearch,isCoding,isCodingFollowUp,privateNames} from "./research.js";
@@ -73,21 +74,32 @@ const $ = (id) => document.getElementById(id);
 let profile=null, dirty=false, saving=0;
 async function persist(){
   if(!profile)return false;
-  // Shared accounts sync the instructions and picture shape. The other choices belong to this device.
-  if(profile.shared)try{localStorage.setItem("xeroyo.device",JSON.stringify(settings));}catch{}
-  Object.assign(profile.state,{settings:{...settings},chats,current:currentId});
+  // Settings that only another version of the app knows are kept.
+  Object.assign(profile.state,{settings:{...profile.state.settings,...settings},chats,current:currentId});
   saving++;
   try {
-    const merged=await profile.save();dirty=false;
-    // Another window of this profile had added something.
-    if(merged===true){
-      if(!current())currentId=chats[0]?.id||null;
-      renderChatList();if(!controller)renderThread();
-    }
+    await profile.save();dirty=false;
     return true;
   }
   catch(e){dirty=true;toast(e.message,8000);return false;}
   finally{saving--;}
+}
+let stale=false; // The open chat changed elsewhere while an answer was being written.
+function adoptSettings(own){
+  for(const key of Object.keys(settings))if(typeof own[key]===typeof settings[key])settings[key]=own[key];
+  for(const key of Object.keys(CHOICES))if(!CHOICES[key].includes(settings[key]))settings[key]=CHOICES[key][0];
+}
+// Another window or another device of this account changed something. The profile has combined it with what is here.
+function combined(state,ids){
+  if(profile?.state!==state)return;
+  chats=state.chats;
+  const open=currentId;
+  if(!current())currentId=chats[0]?.id||null;
+  adoptSettings(state.settings);
+  accountUI.display();refreshHome();renderChatList();
+  if(!chats.length)newChat();
+  else if(open!==currentId||ids.includes("chat/"+currentId)){if(controller)stale=true;else renderThread();}
+  hooks.synced.forEach(f=>f(ids));
 }
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 function icon(name) {
@@ -467,6 +479,7 @@ let controller = null;
 function setBusy(b) {
   $("topNew").disabled=$("exploreBtn").disabled=b; $("newChatBtn").disabled=b; $("sendBtn").hidden = b; $("stopBtn").hidden = !b;
   updateSendBtn();
+  if(!b&&stale){stale=false;renderThread();}
 }
 function updateSendBtn() {
   $("sendBtn").disabled = !$("input").value.trim() && tray.empty;
@@ -733,11 +746,14 @@ $("callBtn").onclick=()=>{
 
 // ---------------------------------------------------------------- settings dialog
 const fillVoices=()=>fillVoiceSelect($("voice"));
+let shownSettings={}; // What the fields showed at first. Only what someone changed is saved on closing.
 function fillSettings(){
   for(const key of ["style","imageSize","persona"])$(key).value=settings[key];
   $("webSearch").checked=settings.webSearch;
-  fillVoices();kit.fills.forEach(f=>f());
+  fillVoices();kit.fills.forEach(f=>f());shownSettings=readSettings();
 }
+
+const readSettings=()=>({style:$("style").value,imageSize:$("imageSize").value,voice:$("voice").value,persona:$("persona").value.trim(),webSearch:$("webSearch").checked});
 
 // ---------------------------------------------------------------- install (PWA)
 let installEvent = null;
@@ -803,8 +819,7 @@ $("closeNav").onclick=()=>{
 // Every way of closing Settings keeps the choices, so nothing is lost.
 $("settings").addEventListener("close",async()=>{
   const before=JSON.stringify(settings);
-  for(const key of ["style","imageSize","voice"])settings[key]=$(key).value;
-  settings.persona=$("persona").value.trim();settings.webSearch=$("webSearch").checked;
+  for(const [key,value] of Object.entries(readSettings()))if(value!==shownSettings[key])settings[key]=value;
   if(!profile||before===JSON.stringify(settings))return;
   if(await persist())toast("Settings saved.");
 });
@@ -961,15 +976,28 @@ async function exportProfile(transfer){
     if(transfer||IS_IOS)device.ready(blob,name);else await saveBlob(blob,name);
   }catch(err){$("accountError").textContent=err.message;}
 };
-$("logout").onclick=async()=>{
-  if(controller || saving){$("accountError").textContent="Finish or stop the response and let it save before signing out.";return;}
-  if(dirty && !await persist()){$("accountError").textContent="Unsaved changes. Check your connection or export a backup first.";return;}
-  try{await profile.logout?.();await forget();}catch(err){$("accountError").textContent=err.message;return;}
+$("logout").onclick=()=>leave(false);
+$("switchPerson").onclick=()=>leave(true);
+// Switching keeps a shared account on this device, encrypted and locked with its password, so coming back is quick.
+async function leave(switching){
+  if(controller){$("accountError").textContent="Finish or stop the response before signing out.";return;}
+  while(saving)await new Promise(r=>setTimeout(r,50));
+  if(dirty && !await persist()){$("accountError").textContent="Unsaved changes. Free some storage or export a backup first.";return;}
+  $("accountError").textContent="";$("logout").disabled=$("switchPerson").disabled=true;
+  try{
+    const left=switching?null:await profile.logout?.();
+    if(left?.kept&&!await ask("Sign out before everything is synced?","The server can’t be reached. What isn’t synced stays encrypted on this device and is sent the next time you sign in here.","Sign out"))return;
+    if(profile.leave)await profile.leave();
+    await forget();
+    if(switching)try{sessionStorage.setItem("xeroyo.switching","1");}catch{}
+  }catch(err){$("accountError").textContent=err.message;return;}
+  finally{$("logout").disabled=$("switchPerson").disabled=false;}
   call.end();recog?.abort();window.speechSynthesis?.cancel();
   $("app").hidden=true;$("account").close();$("thread").replaceChildren();$("chatList").replaceChildren();
   $("settingsForm").reset();
   location.reload();
 };
+const VERSION=[3,2,0]; // Also shown in Account.
 const repoURL="https://github.com/stanleycharles202304-ui/Darkblood-";
 $("checkUpdates").onclick=async()=>{
   const info=$("updateInfo");info.textContent="Checking GitHub releases…";$("checkUpdates").disabled=true;
@@ -980,7 +1008,7 @@ $("checkUpdates").onclick=async()=>{
     const j=await r.json();
     const v=/^v?(\d+)\.(\d+)\.(\d+)$/i.exec(j.tag_name);
     if(!v)throw new Error();
-    const newer=+v[1]>3 || (+v[1]===3 && (+v[2]>1 || (+v[2]===1 && +v[3]>2)));
+    const parts=v.slice(1).map(Number),at=parts.findIndex((n,i)=>n!==VERSION[i]),newer=at>=0&&parts[at]>VERSION[at];
     info.textContent=newer?"Version "+j.tag_name+" is available. ":"No newer public release found.";
     if(newer){
       const a=document.createElement("a");a.href=repoURL+"/releases/latest";a.target="_blank";a.rel="noopener noreferrer";a.textContent="View release";info.append(a);
@@ -1015,14 +1043,12 @@ async function enter(value){
 }
 let created=false; // This sign-in is the first one of a new account.
 function startSession(){
-  const data=profile.state;
+  const data=clean(profile.state);
   chats=data.chats;currentId=data.current;
-  let own=data.settings||{};
-  if(profile.shared){
-    try{own={...JSON.parse(localStorage.getItem("xeroyo.device")),...own};}catch{}
-  }
-  for(const key of Object.keys(settings))if(typeof own[key]===typeof settings[key])settings[key]=own[key];
-  for(const key of Object.keys(CHOICES))if(!CHOICES[key].includes(settings[key]))settings[key]=CHOICES[key][0];
+  Object.assign(profile.on,{changed:combined,busy:()=>!!controller||!!saving||$("settings").open});
+  // Version 3.2.0 kept the settings of shared accounts here, readable for the next person.
+  try{localStorage.removeItem("xeroyo.device");}catch{}
+  adoptSettings(data.settings);
   if(settings.persona===OLD_PERSONA)settings.persona="";
   // The notice was on the screen where this account was just created.
   if(created)settings.noticeSeen=true;
@@ -1038,6 +1064,8 @@ function startSession(){
   if(!$("legacy").hidden)toast("Data from version 2 found. Open Account to import them.",7000);
   if (!chats.length)newChat();
   else {if(!current())currentId=chats[0].id;renderAll();}
+  if(profile.damaged)toast(profile.damaged+" saved "+(profile.damaged===1?"item":"items")+" could not be read. Everything else is here.",8000);
+  profile.start?.();navigator.storage?.persist?.().catch(()=>{}); // Asks the browser not to clear the chats when space runs low.
   refreshHome();updateSendBtn();hooks.start.forEach(f=>f());
   if(!matchMedia("(pointer: coarse)").matches)$("input").focus({preventScroll:true});
 }
@@ -1066,13 +1094,7 @@ const accountUI=accounts({
     document.querySelectorAll(".initial").forEach(n=>n.textContent=name[0].toUpperCase());
   },
   hooks:{
-    changed:state=>{
-      const before=JSON.stringify(current());
-      chats=state.chats;currentId=state.current;
-      for(const k of ["persona","imageSize"])if(typeof state.settings[k]==="string")settings[k]=state.settings[k];
-      accountUI.display();refreshHome();renderChatList();
-      if(before!==JSON.stringify(current()))renderThread();
-    },
+    changed:combined,trouble:text=>toast(text,9000),
     generating:()=>!!controller,
     busy:()=>!!controller||!!saving||$("settings").open,
     notice:text=>{$("syncLabel").textContent=text;},
@@ -1102,24 +1124,19 @@ $("remember").defaultChecked=!!(DESKTOP || NATIVE || STANDALONE);
   $("authForm").inert=true;
   try{
     const saved=await ticket();
-    if(saved?.id)profile=await resumeDevice(saved);
-    else if(saved?.endpoint && saved.endpoint===origin()){
-      $("opening").textContent="Restoring your sign-in…";
-      const token=await readToken(saved);
-      const row=await api("/poll",{},token,saved.endpoint);
-      if(saved.endpoint===origin())profile=accountUI.restore({...row,token});
-    }
+    if(saved?.id&&!saved.endpoint)profile=await resumeDevice(saved);
+    else if(saved?.id&&saved.endpoint===origin())profile=await accountUI.resume(saved);
     if(profile){startSession();return;}
     const count=await profileCount();
     if(!$("password").value && !$("username").value && !restoring)changeScreen(!accountUI.cloud()&&count===0);
   }catch(e){
-    if(e.status===401)await forget().catch(()=>{});
     changeScreen(false);
-    $("authError").textContent=e.status===401?"Your session expired. Sign in again.":e.message;
+    $("authError").textContent=e.message;
   }finally{$("opening").hidden=true;$("authForm").hidden=false;$("authForm").inert=false;
     if(!profile)try{
       if(sessionStorage.getItem("xeroyo.signedOut"))$("authError").textContent="You were signed out because your session ended or your password was changed. Sign in again.";
-      sessionStorage.removeItem("xeroyo.signedOut");
+      else if(sessionStorage.getItem("xeroyo.switching"))changeScreen(false);
+      sessionStorage.removeItem("xeroyo.signedOut");sessionStorage.removeItem("xeroyo.switching");
     }catch{}
   }
 })();

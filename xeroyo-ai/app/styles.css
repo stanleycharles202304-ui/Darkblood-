@@ -579,7 +579,7 @@ pre code{color:var(--code-text);font-size:.8125rem;line-height:1.7}
 #profileForm .btn,#changeBtn{margin-top:18px}
 .update{justify-content:space-between;color:var(--secondary);padding:4px 0;font-size:.875rem;margin-top:20px;border-top:1px solid var(--line)}
 .update .text-btn{min-height:44px;font-size:.875rem}
-#logout{margin-top:12px;color:var(--bad);background:none}
+#logout{color:var(--bad);background:none}
 #logout:hover{background:var(--bad-tint)}
 #account .notice{margin-top:18px}
 
