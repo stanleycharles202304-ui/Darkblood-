@@ -25,7 +25,12 @@ const ORDER={
   visionCode:[SUPER,PARTICLE,OMNI,ANY]
 };
 
-const FIRST_MS=8000, FIRST_CODE_MS=20000, QUIET_MS=40000, THINK_MS=45000, THINK_CODE_MS=90000, THINK_LONG_MS=110000, ROUNDS=4;
+const FIRST_MS=8000, FIRST_CODE_MS=20000, QUIET_MS=40000, THINK_MS=45000, THINK_CODE_MS=90000, THINK_LONG_MS=110000;
+// Looking things up ends after this many rounds or this long, so that a simple question never takes a minute.
+const ROUNDS=3, TOOLS_MS=20000;
+const ENOUGH="(Note from the app, not from the person: nothing more can be looked up now. Answer my question from what was found above, in the language I wrote in, and say briefly if something stays open.)";
+// Without tools some models write the call as text. That must never be shown as an answer.
+const LEAK=/<\|tool_|<\/?tool_call>|<function=|<\uff5ctool|\[TOOL_CALLS\]/;
 // A service that is silent for this long gets company: the next one is asked too, and the first to answer wins.
 const COMPANY_MS=3000, COMPANY_CODE_MS=5000;
 const MORE=40; // Parts of one answer. Each is up to about 65,000 tokens.
@@ -126,10 +131,13 @@ export async function* askSmart(messages,{signal,code=false,fast=false,vision=fa
   const specs=tools.map(({name,description,parameters})=>({type:"function",function:{name,description,parameters}}));
   const problems=[],talk=[...messages],failed=new Set();
   const patience=code||vision||think?FIRST_CODE_MS:FIRST_MS,thought=think||vision&&code?THINK_LONG_MS:code?THINK_CODE_MS:THINK_MS;
-  let part="",any=false,more=0,halves=0,rounds=0,mine=null,again=0;
+  let part="",any=false,more=0,halves=0,rounds=0,mine=null,again=0,looked=0;
+  const canLook=()=>rounds<ROUNDS&&(!looked||Date.now()-looked<TOOLS_MS);
 
   // Starts with the first service that shows life. Returns {service,reply,first,end} or null when none is left.
   async function open(request){
+    const offered=canLook()?specs:[];
+    if(rounds&&!offered.length&&!part)request=[...request,{role:"user",content:ENOUGH}];
     const size=weigh(request)+6000;
     const queue=[...(mine&&!failed.has(mine)?[mine]:[]),...all.filter(s=>s!==mine&&!failed.has(s))].filter(s=>{
       if(size<s.context*.92)return true;
@@ -142,7 +150,7 @@ export async function* askSmart(messages,{signal,code=false,fast=false,vision=fa
       if(!service)return;
       const own=new AbortController(),end=()=>own.abort();
       signal.addEventListener("abort",end,{once:true});
-      const reply=attempt(service,request,rounds<ROUNDS?specs:[],own.signal,patience+Math.min(size,150000),thought),run={service,reply,end,began:Date.now()};
+      const reply=attempt(service,request,offered,own.signal,patience+Math.min(size,150000),thought),run={service,reply,end,began:Date.now()};
       run.first=reply.next().then(value=>({run,value}),error=>({run,error}));
       live.add(run);
     };
@@ -185,7 +193,7 @@ export async function* askSmart(messages,{signal,code=false,fast=false,vision=fa
       signal.throwIfAborted();failed.clear();continue;
     }
     const {service}=run,before=part,began=run.began;
-    let out,held=part?"":null,over=false;
+    let out,held=part?"":null,over=false,start=held===null?"":null,cut=false;
     const say=text=>{
       if(!any&&!text.trim())return "";
       if(!any)clock(service,Date.now()-began);
@@ -203,8 +211,21 @@ export async function* askSmart(messages,{signal,code=false,fast=false,vision=fa
           if(startsOver(before,held)){over=true;throw new Skip("started again");}
           text=seam(before,held);held=null;
         }
+        if(start!==null){
+          // An answer that begins with a bracket waits until it is clear that it is no written-out tool call.
+          start+=text;
+          if(/^\s*[<[]/.test(start)&&start.trimStart().length<14)continue;
+          text=start;start=null;
+        }
+        const leak=tools.length&&!openBlock(part+text)?text.search(LEAK):-1;
+        if(leak>=0){
+          if(!(part+text.slice(0,leak)).trim())throw new Skip("sent an unexpected reply");
+          text=text.slice(0,leak);cut=true;
+        }
         if(text=say(text))yield text;
+        if(cut){out={ended:"stop",calls:[]};break;}
       }
+      if(start){const text=say(start);if(text)yield text;}
       if(held){
         if(startsOver(before,held)){over=true;throw new Skip("started again");}
         const text=say(seam(before,held));
@@ -220,7 +241,7 @@ export async function* askSmart(messages,{signal,code=false,fast=false,vision=fa
     avoid?.add(service.model);
     const calls=out.calls.filter(c=>c?.function?.name);
     if(calls.length){
-      rounds++;mine=service;
+      rounds++;mine=service;looked||=Date.now();
       talk.push({role:"assistant",content:part||null,tool_calls:calls});
       const results=await Promise.all(calls.map(async call=>{
         const tool=tools.find(t=>t.name===call.function.name);

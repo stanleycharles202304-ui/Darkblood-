@@ -44,11 +44,11 @@ function openKitchen(){
       async cook(_,b){
         const have=kit.$("cookHave").value.trim();if(!have)return kit.$("cookHave").focus(),kit.toast("Write what you have at home first.");
         const portions=Math.max(1,Math.min(20,+kit.$("cookPortions").value||2)),time=+kit.$("cookTime").value,diet=kit.$("cookDiet").value.trim();
-        b.disabled=true;job=working(kit.$("cookBusy"),"Thinking up a dish");
+        b.disabled=true;const busy=kit.$("cookBusy");job=working(busy,"Thinking up a dish");
         try{
           const r=await askJSON("Think of one tasty, realistic dish from the food in the material, in the language of the material. Not everything has to be used. Only salt, pepper, oil and water may be added; anything else that is missing goes in the tip as optional. "+COOKING+" Make it for "+portions+" portions"+(time?" and at most "+time+" minutes in total":"")+". Format: "+FORMAT,
             have+(diet?"\nEating rules that must be followed: "+diet:""),recipe,{signal:job.signal});
-          job.done();const row=keep(r);if(kitchen.el.open)kitchenRecipe(row);
+          job.done();const row=keep(r);if(kitchen.el.open&&busy.isConnected)kitchenRecipe(row);
         }catch(e){job.fail(e);b.disabled=false;}
       }});
   }
@@ -122,10 +122,10 @@ function openGym(){
       async build(_,b){
         const goal=kit.$("gymGoal").value,minutes=+kit.$("gymTime").value,level=+kit.$("gymLevel").value,wish=kit.$("gymWish").value.trim(),needs=[...gym.el.querySelectorAll("[name=needs]:checked")].map(c=>c.value);
         if(!wish)return overview(workout(goal,minutes,level,needs));
-        b.disabled=true;job=working(kit.$("gymBusy"),"Making your workout");
+        b.disabled=true;const busy=kit.$("gymBusy");job=working(busy,"Making your workout");
         try{
           const made=await askJSON(`Make a safe home workout of about ${minutes} minutes in total, goal ${GOALS[goal][0].toLowerCase()}, level ${["","beginner","average","trained"][level]}, equipment: ${needs.join(", ")||"none"}. Follow the wishes in the material, and be careful with any complaint they mention: leave out moves that load that place. No medical claims. Start with a warm-up. Repeat moves as separate rows. Format: {"title":"short title","moves":[{"name":"Squats","seconds":40,"rest":20,"how":"one sentence on how to do it"}]}`,wish,plan,{signal:job.signal});
-          job.done();if(gym.el.open)overview(made);
+          job.done();if(gym.el.open&&busy.isConnected)overview(made);
         }catch(e){job.fail(e);b.disabled=false;}
       }});
   }
@@ -140,7 +140,7 @@ function gymHome(){
     <div class="x-buttons">${button("build","Make my workout",{main:true,icon:"dumbbell"})}</div><div id="gymBusy" hidden></div><p class="help">${CARE}</p>`;
 }
 const moveRows=w=>{const rows=[];for(const m of w.moves){const same=rows.find(r=>r.name===m.name&&r.seconds===m.seconds);if(same)same.times++;else rows.push({...m,times:1});}
-  return `<ul class="x-moves-list">${rows.map(m=>`<li><b>${esc(m.name)}</b><small>${m.times>1?m.times+" × ":""}${m.seconds>=60&&m.seconds%60===0?m.seconds/60+" min":m.seconds+" s"}${m.how?" · "+esc(m.how):""}</small></li>`).join("")}</ul>`;};
+  return `<ul class="x-moves-list">${rows.map(m=>`<li><b>${esc(m.name)}</b><small>${m.times>1?m.times+" × ":""}${m.seconds>=60&&m.seconds%60===0?m.seconds/60+" min":m.seconds+" s"}${m.how?` · <span>${esc(m.how)}</span>`:""}</small></li>`).join("")}</ul>`;};
 function overview(w){
   gym.plan=w;
   gym.body.firstElementChild.innerHTML=`<div class="x-card"><div class="x-card-head">${kit.icon("dumbbell")}<div><b>${esc(w.title)}</b><small>About ${long(w)} minutes</small></div></div>${moveRows(w)}</div><div class="x-buttons">${button("begin","Start",{main:true,icon:"play"})}${button("home","Back")}</div><p class="help">${CARE}</p>`;

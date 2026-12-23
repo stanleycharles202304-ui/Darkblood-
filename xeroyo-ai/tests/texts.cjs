@@ -1,4 +1,4 @@
-// Finds every text of the interface in app/index.html and app/*.js, so that it can be translated.
+// Finds every text of the interface in app/index.html, app/*.js and app/explore/*.js, so that it can be translated.
 // Run from xeroyo-ai with: node tests/texts.cjs          checks the translations and lists what is missing
 //                          node tests/texts.cjs --write  also renews app/i18n-texts.js (run it after adding texts)
 const fs=require('node:fs'),{spawnSync}=require('node:child_process'),{pathToFileURL}=require('node:url'),path=require('node:path');
@@ -10,7 +10,7 @@ const acorn=require('internal/deps/acorn/acorn/dist/acorn');
 // These files hold prompts, data or generated code. Their texts are not on the screen.
 const SKIP=/^(?:brain|research|kit|features|sw|call-mic|i18n.*|languages|calculator|streams|merge|remember|connection|care|memory|think|deep|project)\.js$/;
 // Greetings are put together in app.js, and these two are for the AI or for developers.
-const DROP=/^(?:Xeroyo(?: AI.*)?$|Ctrl \w$|\S+@\S+$|Good \{1\}, |\{1\} photos? selected$|[A-Z][a-z]+[A-Z]\w*Error$|[A-Z][a-z]+Error$|(?:.* )?Transcribe this|The user asked for this picture|One paragraph in English|This message needs current information|It opens as soon|Open a part of the Xeroyo|The picture is on the user|There is no such|No results\. Try other words|Current weather and|Make a picture and show|The user already has the answer)/;
+const DROP=/^(?:Be (?:playful|businesslike|relaxed|a patient)|Use safe cooking times|Xeroyo(?: AI.*)?$|Ctrl \w$|\S+@\S+$|Good \{1\}, |\{1\} photos? selected$|[A-Z][a-z]+[A-Z]\w*Error$|[A-Z][a-z]+Error$|(?:.* )?Transcribe this|The user asked for this picture|One paragraph in English|This message needs current information|It opens as soon|Open a part of the Xeroyo|The picture is on the user|There is no such|No results\. Try other words|Current weather and|Make a picture and show|The user already has the answer)/;
 const found=new Map(); // text -> file
 const names={amp:'&',lt:'<',gt:'>',quot:'"','#39':"'",nbsp:' '};
 function add(text,file){
@@ -47,10 +47,15 @@ function walk(n,file,dead){
   const take=(e,loose)=>says(e).forEach(s=>{if(/<[a-z/]/i.test(s))fromHtml('>'+s,file);else if(loose||/^[A-Z“\d{].*[a-z]/.test(s.trim()))add(s,file);});
   if((n.type==='CallExpression'||n.type==='NewExpression')){
     const name=n.callee.name||n.callee.property?.name;
+    // What Explore tells the AI is not on the screen.
+    if(file.startsWith('explore/')&&(/^ask(?:AI|JSON)$/.test(name)||name==='push'&&/^(?:tools|instructions)$/.test(n.callee.object?.property?.name)))return;
     if(/^(?:setAttribute)$/.test(name)&&/^(?:aria-label|title|placeholder)$/.test(n.arguments[0]?.value))take(n.arguments[1]);
-    else if(CALLS.test(name))n.arguments.forEach(a=>take(a));
+    else if(CALLS.test(name)||file.startsWith('explore/')&&/^(?:button|tile|working)$/.test(name))n.arguments.forEach(a=>take(a,name==='t'));
   }else if(n.type==='AssignmentExpression'&&SETS.test(n.left.property?.name||n.left.name||''))take(n.right);
   else if(n.type==='AssignmentExpression'&&/^(?:innerHTML|outerHTML)$/.test(n.left.property?.name||''))take(n.right,true);
+  // Lists of choices, and the exercises: one per line, with | between the parts.
+  else if(n.type==='ArrayExpression'&&file.startsWith('explore/'))n.elements.forEach(e=>{if(e?.type==='Literal')take(e);});
+  else if(n.type==='TemplateLiteral'&&file.startsWith('explore/')&&!n.expressions.length&&/^[^|\n]+(?:\|[^|\n]*){4}\n/.test(n.quasis[0].value.cooked))n.quasis[0].value.cooked.split('\n').forEach(l=>{const v=l.split('|');[v[0],v[4]].forEach(s=>add(s,file));});
   else if(n.type==='Property'&&!dead&&PROPS.test(n.key.name||n.key.value||''))take(n.value);
   else if((n.type==='TemplateLiteral'||n.type==='BinaryExpression'||n.type==='Literal'&&typeof n.value==='string')){
     const all=says(n);
@@ -62,7 +67,7 @@ function walk(n,file,dead){
 }
 (async()=>{
   fromHtml(fs.readFileSync('app/index.html','utf8').replace(/[\s\S]*<body>/,''),'index.html');
-  for(const file of fs.readdirSync('app').filter(f=>/\.js$/.test(f)&&!SKIP.test(f)).sort()){
+  for(const file of [...fs.readdirSync('app'),...fs.readdirSync('app/explore').map(f=>'explore/'+f)].filter(f=>/\.js$/.test(f)&&!SKIP.test(f)&&!/^explore\/(?:icons|chess|chess-worker|trivia-set)\.js$/.test(f)).sort()){
     // tools.js describes its tools to the AI. Those texts are not on the screen.
     walk(acorn.parse(fs.readFileSync('app/'+file,'utf8'),{ecmaVersion:'latest',sourceType:'module'}),file,file==='tools.js');
   }

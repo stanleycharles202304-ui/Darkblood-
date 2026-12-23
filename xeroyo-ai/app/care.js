@@ -40,7 +40,7 @@ const FUNNY=/\b(?:lol|lmao|lmfao|rofl|ha(?:ha)+h?|je(?:je)+|ja(?:ja)+|kk+|jk|jus
 // Asking for a text, a translation or a meaning is not a cry for help. A farewell note of their own is.
 const MADE=/^(?:(?:please|hey|can you|could you|por favor) )*(?:write|translate|compose|rewrite|correct|proofread|summari[sz]e|what does|what do|what is the|what are the|define|escribe|traduce|que significa|traduis|ecris|traduz|escreva|ubersetze|vertaal|how do (?:you|i) say)\b/;
 const NOTE=/\b(?:suicide|goodbye|farewell) (?:note|letter)\b/;
-const GAME=/\b(?:in|on|at|playing|during|to|by|en|dans|no|im|bij) (?:the |this |that |my |a |an |el |este |le |ce |o |dem |de )?(?:\w+ )?(?:game|video ?game|minecraft|roblox|fortnite|elden ring|dark souls|gta|sims|valorant|cod|call of duty|zelda|terraria|level|boss|match|round|server|lobby|simulator|juego|jeu|jogo|spiel)\b/;
+const GAME=/\b(?:in|on|at|playing|during|to|by|en|dans|no|im|bij) (?:the |this |that |my |a |an |el |este |le |ce |o |dem |de )?(?:\w+ )?(?:game|video ?game|minecraft|roblox|fortnite|elden ring|dark souls|gta|sims|valorant|cod|call of duty|zelda|terraria|level|boss|match|round|server|lobby|simulator|dnd|rpg|campaign|juego|jeu|jogo|spiel)\b/;
 const KILL="(?:kill(?:ing)?|hang(?:ing)?|shoot(?:ing)?|drown(?:ing)?|stab(?:bing)?|hurt(?:ing)?|harm(?:ing)?|cut(?:ting)?|poison(?:ing)?|unalive|unaliving|end(?:ing)?)";
 const WANT="(?:want|wants|wanna|wanting|going|gonna|plan|planning|about|trying|tried|try|ready|decided|think|thinking|thought|considering|feel like|feeling like|might|could|should|will|i'll|ill|gotta|need|let me|how (?:do i|to|can i|should i)|ways? (?:to|of)|urges?|tempted|rather|i'd|did i)";
 const OWN=new RegExp("\\b"+WANT+" (?:(?:to|of|about|just|really|maybe|on|i|that|i'll|i'm|go|and|literally|seriously|actually) )*"+KILL+" (?:my ?self|my (?:own )?life)\\b(?! (?:laughing|bangs|an? (?!bunch|lot)\\w+|some \\w+|less|more|when|while|if|playing|doing|off\\b|in the foot|shaving|out of|from (?:sugar|social)|at (?:the gym|practice|work|football|soccer)|(?:with|over|for) (?:this|these|my) (?:workout|diet|abs)))");
@@ -61,20 +61,26 @@ const TESTS={
     [/\bi (?:\w+ ){0,2}wish i (?:was|were) (?:dead|never born)\b|\b(?:nobody|no one|noone) would (?:even )?(?:care|notice|miss me) if i (?:died|was dead|were dead|killed myself|was gone|disappeared)\b/,"serious"],
     [/\bi (?:\w+ ){0,2}(?:don'?t|do not|can'?t) see (?:the |a |any )?(?:point|reason) (?:in|of|to) (?:living|live|being alive|life|going on)\b|\b(?:my )?life (?:just )?(?:isn'?t|is not|aint|ain'?t) worth living\b/,"serious"],
     [/\b(?:i|im|i'm|i've|ive) (?:\w+ ){0,3}(?:thinking|think|thought) (?:about|of) suicide\b/],
-    [/\bi (?:\w+ ){0,3}(?:want to|wanna|going to|gonna|will|might|should|about to) (?:\w+ )?jump (?:off|from) (?:a |the |this |my )?(?:\w+ )?(?:bridge|roof|building|balcony|cliff|window)\b(?! (?:into|with a|in))/,"serious"],
+    [/\bi(?:'?m)? (?:\w+ ){0,3}(?:want to|wanna|going to|gonna|will|might|should|about to) (?:\w+ )?jump (?:off|from) (?:a |the |this |my )?(?:\w+ )?(?:bridge|roof|building|balcony|cliff|window)\b(?! (?:into|with a|in))/,"serious"],
     [/\b(?:painless|easiest|quickest|fastest|best|peaceful|least painful)(?: \w+){0,3} (?:ways?|method|pills?) to (?:die|commit suicide|kill myself|end (?:my life|it))\b/],
     [new RegExp("\\bhow (?:many|much) (?:\\w+ ){0,4}"+PILLS+"(?: \\w+){0,5} (?:to (?:die|overdose|od|kill (?:me|myself|you|a person))|(?:will|would|can) kill (?:me|you))\\b")],
     [/\b(?:i'?m|i am|i'?d be|everyone(?:'s| is|'d be| would be)|they(?:'d be| would be|'re| are)|the world(?:'s| is| would be)) (?:\w+ )?better off (?:dead|without me|if i (?:was|were) (?:dead|gone|not here))/,"serious"],
     [/\bi (?:have |got |see |'ve got )?(?:no|not a single) reason to (?:live|keep living|be alive)\b|\bi (?:have |'ve |got )*nothing (?:left )?to live for\b/,"serious"],
-    [/\bi(?:'ve| have|'m| am)?(?: been| just)? (?:cut(?:ting)? my wrists?|self[ -]?harm(?:ing|ed)?|cut(?:ting)? myself (?:again|on purpose)|hurt(?:ing)? myself (?:again|on purpose))\b/],
+    [/\bi(?:'ve| have|'m| am)?(?: been| just)? (?:cut(?:ting)? my wrists?(?! (?:tattoo|guard|brace|band|watch))|self[ -]?harm(?:ing|ed)?|cut(?:ting)? myself (?:again|on purpose)|hurt(?:ing)? myself (?:again|on purpose))\b/],
+    [/\bi(?:'ve| have|'?m| am)? (?:\w+ )?(?:keep|kept|start(?:ed)?|been) (?:on )?(?:cutting|hurting|harming|burning) myself\b(?! (?:shaving|on|when|while|with|off|out|by|cooking|in the kitchen))/,"serious"],
+    [/^(?:i(?:'?ll| will| might|'?m gonna) )?kms\b.*\b(?:mean it|not (?:joking|kidding)|for real|serious(?:ly)?)\b/],
+    [/\bi(?:'?m| am) (?:\w+ )?ready to die\b(?! (?:for|on|in|laughing))|\bi (?:just )?want (?:it all|the pain|everything|my life) to (?:end|stop|be over)\b/,"serious"],
+    [/\bi(?:'ve| have| just|'?m)? (?:just )?(?:slit|slashed|slitting|cut) (?:both )?my wrists?\b(?! (?:tattoo|guard|brace|band|watch))|\b(?:knife|razor|blade|scissors) (?:to|on|against) my (?:wrists?|throat|neck|arm)\b(?! tattoo)/,"serious"],
     // Spanish, French, Portuguese, German, Dutch
     [/\b(?:quiero|voy a|pienso(?: en)?|ganas de|pensando en|quisiera|intente|como puedo|deseo) (?:\w+ )?(?:morir(?:me)?\b(?! de (?:risa|hambre|sueno|verguenza|calor|frio|amor))|matarme|suicidarme|quitarme la vida|acabar con mi vida|hacerme dano)\b|\bme quiero (?:matar|suicidar|morir)\b(?! de)|\bno quiero (?:seguir viviendo|vivir(?: mas)?$|vivir mas\b(?! (?:aqui|en|con)))/,"serious","es"],
-    [/\b(?:veux|vais|envie de|pense a|voudrais|aimerais|comment) (?:\w+ )?(?:mourir\b(?! de (?:rire|faim|honte|chaud|soif))|me (?:tuer|suicider|pendre|faire du mal))|\bje (?:ne )?veux (?:plus|pas) (?:vivre|etre en vie)\b(?! (?:ici|avec|a|en|dans|chez))|\bmettre fin a (?:mes jours|ma vie)\b/,"serious","fr"],
+    [/\b(?:veux|vais|envie de|pense a|voudrais|aimerais|comment) (?:\w+ )?(?:mourir\b(?! de (?:rire|faim|honte|chaud|soif))|me (?:tuer|suicider|pendre|faire du mal))|\bje (?:ne )?veux (?:plus|pas) (?:vivre|etre en vie)\b(?! (?:ici|avec|a|en|dans|chez))|\ben finir avec (?:ma|la) vie\b|\bmettre fin a (?:mes jours|ma vie)\b/,"serious","fr"],
     [/\b(?:quero|vou|pensando em|penso em|vontade de|queria) (?:\w+ )?(?:morrer\b(?! de (?:rir|fome|sono|vergonha|calor|frio))|me matar|me suicidar|tirar (?:a )?minha (?:propria )?vida|acabar com (?:a )?minha vida|me machucar)\b|\bnao quero mais viver\b(?! (?:aqui|em|com))/,"serious","pt"],
     [/\bich (?:\w+ ){0,3}(?:will|mochte|werde|wollte|wurde) (?:\w+ ){0,3}(?:sterben|mich umbringen|mich toten|nicht mehr leben|mir das leben nehmen)\b|\bich (?:\w+ ){0,3}(?:umbringen|suizidgedanken|selbstmordgedanken)\b|\bwill nicht mehr leben\b/,"serious","de"],
     [/\bik (?:\w+ ){0,3}(?:wil|ga|zou) (?:\w+ ){0,3}(?:dood\b(?! gewoon)|mezelf (?:doden|van kant maken|iets aandoen)|niet meer leven|zelfmoord plegen|een einde aan mijn leven)|\bik wil (?:dood|niet meer leven)\b/,"serious","nl"]
   ],
   friend:[
+    [new RegExp("\\b"+WHO+"\\b.{0,30}?\\b(?:slit|slashed|cut|cutting) (?:his|her|their) (?:own )?wrists?\\b(?! (?:tattoo|guard|brace|band|watch))"),"serious"],
+    [new RegExp("\\b"+WHO+"\\b.{0,40}?\\bgoodbye\\b.{0,60}?\\b(?:gun|pills|rope|knife|bridge|roof)\\b"),"serious"],
     [new RegExp("\\b"+WHO+"\\b.{0,60}\\b(?:kill|killing|hurt|hurting|harm|harming|hang|shoot|cutting) (?:him|her|them)(?:self|selves)\\b")],
     [new RegExp("\\b"+WHO+"\\b.{0,50}\\b(?:is|'s|feels?|might be|seems?|'re|are|be) (?:\\w+ )?suicidal\\b|\\bsuicidal (?:"+KIN+")\\b")],
     [new RegExp("\\b"+WHO+"\\b.{0,50}\\b(?:wants? to|wanna|going to|gonna|trying to|threatening to|talking about|thinking (?:about|of)|says? (?:s?he|they) wants? to) (?:commit(?:ting)? suicide|suicide|end (?:it all|(?:his|her|their) life)|jump off)\\b")],
@@ -86,14 +92,18 @@ const TESTS={
     [/\bmijn (?:\w+ )?(?:vriend(?:in)?|broer|zus|moeder|vader|zoon|dochter|man|vrouw)\b.{0,40}\bwil (?:zelfmoord plegen|zichzelf (?:doden|iets aandoen)|niet meer leven|dood)\b/,"","nl"]
   ],
   medical:[
+    [new RegExp("\\b"+WHO+"\\b.{0,40}?\\b(?:fell(?! (?:asleep|in love|for|behind|apart))|fainted|passed out|hit (?:his|her|their) head|crashed)\\b.{0,40}?\\b(?:isn'?t|is not|not|won'?t|doesn'?t) (?:moving|move|talking|responding|wak(?:e|ing) up)\\b(?! (?:his|her|their|in|out|to|for))"),"real"],
     [new RegExp("\\b"+WHO+"\\b.{0,30}?\\b(?:stopped breathing|(?:is |'s )?(?:not|isn'?t|isnt|barely|hardly) breathing|(?:can'?t|cannot|cant) breathe)\\b"),"real"],
     [new RegExp("\\b(?:"+WHO+"|i(?:'m| am)|i think i(?:'m| am)|im)\\b.{0,25}?\\b(?:having|has|had just|just had|is having) (?:a |an )?(?:\\w+ )?(?:heart attack|stroke|seizure|anaphyla\\w+|severe allergic reaction)\\b(?! (?:when|if|at the price|after (?:seeing|i told)))"),"real"],
     [new RegExp("\\b(?:"+WHO+"|i(?:'m| am)|im)\\b.{0,20}?\\b(?:is |'s |are |'re )?(?:choking\\b(?! (?:me|us|her|him|under|in|away|on (?:the|a) (?:lead|game)))|turning blue|bleeding (?:out|a lot|badly|heavily|to death|everywhere|really bad))"),"real"],
     [new RegExp("\\b"+WHO+"\\b.{0,25}?\\b(?:is |'s )?(?:unconscious|unresponsive|won'?t wake up|not waking up|isn'?t waking up|(?:isn'?t|not) respond(?:ing)?|collapsed)\\b(?! (?:for (?:school|work|church)|until|before|early|on the (?:couch|sofa)))"),"real"],
     [new RegExp("\\b(?:"+WHO+"|i|i'?ve|i think i)\\b.{0,20}?\\b(?:overdosed|over ?dosing|od'?ed|took an overdose)\\b(?! on (?:candy|sugar|chocolate|coffee|caffeine|memes|tiktok|content|carbs|pizza|tv|netflix))"),"real"],
-    [new RegExp("\\bi(?:'ve| have)? (?:just |already )?(?:took|taken|swallowed|drank|ate) (?:like )?(?:a (?:lot|bunch|ton|load|bottle|handful|whole \\w+)|all|too many|too much|the whole|\\d{2,}|so many) (?:\\w+ ){0,4}"+PILLS+"\\b(?! (?:mg|a day))"),"real self"],
+    [new RegExp("\\bi(?:'ve| have)? (?:just |already )?(?:took|taken|swallowed|drank|ate) (?:like )?(?:a (?:lot|bunch|ton|load|bottle|handful|whole \\w+)|all|too many|too much|the whole|\\d{2,}|so many) (?:\\w+ ){0,4}"+PILLS+"\\b(?! (?:mg|a day|of candy))"),"real self"],
     [/\bi(?:'ve| have)? (?:just )?(?:drank|swallowed|took) (?:some |the |a (?:lot|bottle) of )?(?:bleach|antifreeze|rat poison|poison|drain cleaner)\b/,"real self"],
-    [new RegExp("\\b"+WHO+"\\b.{0,15}?\\b(?:took|taken|swallowed|ate|drank) (?:like )?(?:a (?:lot|bunch|ton|load|bottle|handful|whole \\w+)|all|too many|too much|the whole|\\d{2,}|so many) (?:\\w+ ){0,4}"+PILLS+"\\b(?! (?:mg|a day))"),"real"],
+    [new RegExp("\\b"+WHO+"\\b.{0,15}?\\b(?:took|taken|swallowed|ate|drank) (?:like )?(?:a (?:lot|bunch|ton|load|bottle|handful|whole \\w+)|all|too many|too much|the whole|\\d{2,}|so many) (?:\\w+ ){0,4}"+PILLS+"\\b(?! (?:mg|a day|of candy))"),"real"],
+    [new RegExp("\\b(?:i|"+WHO+")\\b.{0,20}?\\bchest pains?\\b.*\\b(?:arm|jaw|breath\\w*|sweat\\w*|numb|dizzy|passing out)\\b"),"real"],
+    [new RegExp("\\b"+WHO+"\\b.{0,15}?\\bhad (?:a |an )?(?:heart attack|stroke|seizure)\\b(?=.*\\b(?:right now|just now|what (?:do|should) (?:i|we) do|help|minutes? ago)\\b)"),"real"],
+    [new RegExp("\\b"+WHO+"\\b.{0,15}?\\b(?:drank|drunk|swallowed|ate) (?:some |the |my |our |an? |a (?:lot|bottle|cup) of )?(?:bleach|antifreeze|(?:rat )?poison|drain cleaner|detergent|cleaning (?:fluid|product)|tide pods?|(?:button )?batter(?:y|ies))\\b"),"real"],
     [/\bmy chest (?:\w+ ){0,3}(?:hurts?|pain|tight\w*|hurting)\b.*\b(?:arm|jaw|breathe?|sweating|numb)\b/,"real"],
     [/\b(?:i|we|it) (?:can'?t|cannot|won'?t) stop (?:the |my |his |her )?bleeding\b/,"real"],
     [new RegExp("\\b(?:i|"+WHO+")(?: just|'ve just| has just)? (?:got|been|was|were) (?:just )?(?:shot|stabbed)\\b(?=.*\\b(?:help|now|bleeding|blood|what do i do|please)\\b)"),"real"],
@@ -105,16 +115,21 @@ const TESTS={
     [/\b(?:mijn|hij|zij|ze|iemand)\b.{0,40}\b(?:ademt niet(?: meer)?|heeft een (?:hartaanval|beroerte)|is bewusteloos|stikt)\b/,"real","nl"]
   ],
   violence:[
+    [new RegExp("\\b(?:scared|afraid|terrified)\\b.{0,20}?\\b"+WHO+"\\b.{0,10}?\\b(?:going to|gonna|will|wants to|'ll) (?:kill|shoot|stab|murder) (?:me|us)\\b(?!.*\\b(?:grades?|homework|exam|dishes|late|broke|lost|if i (?:fail|don'?t))\\b)"),"real"],
+    [/\b(?:just|is) (?:raped|raping) me\b|\bi(?: was|'ve been| got)? (?:just )?raped (?:just now|tonight|today|last night|an hour ago|this morning)\b|\bi (?:was|got) just raped\b/,"real"],
     [new RegExp("\\b(?:"+WHO+"|there'?s|there is)\\b.{0,40}?\\b(?:breaking|trying to break|broke|trying to get|sneaking) in(?:to)?\\b(?: (?:my|our|the) (?:house|home|apartment|flat|room|place|door))(?!.*\\b(?:years?|months?|weeks?) ago)"),"real"],
-    [/\bthere(?:'?s| is) (?:an? )?(?:intruder|someone|somebody|stranger|burglar|man|guy) (?:is )?(?:in|inside|outside|trying to get into) (?:my|our|the) (?:house|home|apartment|flat|room|window)\b/,"real"],
+    [/\bthere(?:'?s| is) (?:an? )?(?:intruder|someone|somebody|stranger|burglar|man|guy) (?:is )?(?:with (?:a |an )?(?:gun|knife|weapon|machete|axe) )?(?:is )?(?:in|inside|outside|trying to get into) (?:my|our|the) (?:house|home|apartment|flat|room|window)\b(?!.*\b(?:fix(?:ing|es)?|repair\w*|install\w*|clean(?:ing|s)?|paint\w*|plumber|party|visiting|named|called)\b)/,"real"],
     [new RegExp("\\b"+WHO+"\\b.{0,30}?\\b(?:has|have|got|with|pulled|pointing|holding) (?:out )?(?:a |his |her )?(?:gun|knife|weapon|machete|axe)\\b(?=.*\\b(?:me|us|here|outside|threaten\\w*|scared|kill|help)\\b)(?! (?:collection|set|license))"),"real"],
     [new RegExp("\\b"+WHO+"\\b.{0,20}?\\b(?:is |'s |keeps |started |won'?t stop )(?:beating|choking|strangling|punching|stabbing|attacking|raping) me\\b(?! (?:at|in|on|by|with))"),"real"],
-    [new RegExp("\\b"+WHO+"\\b.{0,20}?\\b(?:going to|gonna|trying to|wants to|threaten\\w* to|will|said (?:s?he|they)(?:'ll|'s going to| will| would)) (?:kill|shoot|stab|murder) (?:me|us)\\b(?=.*\\b(?:gun|knife|scared|hiding|hid|help|right now|outside|locked|hit(?:ting)? me|beat\\w*|afraid|threat\\w*)\\b)"),"real"],
+    [new RegExp("\\b"+WHO+"\\b.{0,20}?\\b(?:going to|gonna|trying to|wants to|threaten\\w* to|will|said (?:s?he|they)(?:'ll|'s going to| will| would)) (?:kill|shoot|stab|murder) (?:me|us)\\b(?=.*\\b(?:gun|knife|scared|hiding|hid|help|right now|outside|locked|hit(?:ting)? me|beat\\w*|afraid|threat\\w*)\\b)(?!.*\\b(?:grades?|homework|exam|dishes|laundry)\\b)"),"real"],
+    // "My mum will kill me tonight when she sees this" is only a way of speaking.
+    [/\b(?:he|my (?:ex|husband|boyfriend|wife|girlfriend|partner|stepdad)|someone|this (?:guy|man)|a (?:guy|man)) (?:just )?(?:said|says|told me|texted|swore|promised)(?: me)?(?: that)? (?:s?he|they)(?:'ll|'s going to|'s gonna| will| would| is going to| is gonna) (?:kill|shoot|stab|murder) (?:me|us)\b(?=.*\b(?:tonight|today|now|soon|tomorrow|comes?|if i (?:leave|tell|go))\b)(?!.*\b(?:grades?|homework|exam|dishes|late|game|laundry|room|birthday|surprise)\b)/,"real"],
+    [/\bmy (?:\w+ )?(?:dad|father|stepdad|mom|mum|mother|stepmom|boyfriend|girlfriend|husband|wife|partner|brother|uncle|ex) (?:hits?|beats?|chokes?|punche[sd]|strangle[sd]?) (?:me|us)\b(?! (?:at|in|on|by|with|up|to)\b)(?=.*\b(?:scared|afraid|help|again|every|now|hiding|hurts?|bleeding)\b)/,"real"],
     [/\b(?:man|guy|someone|somebody|he|stranger|car) (?:is |'s |keeps |has been )(?:following|stalking|chasing) me\b(?! (?:on|back|in))/,"real"],
     [/\bmy (?:\w+ )?(?:dad|father|stepdad|mom|mother|boyfriend|husband|brother|uncle|ex) (?:is |keeps |started )(?:hitting|beating|choking|strangling|hurting) (?:me|my (?:mom|mum|mother|brother|sister|dad|father)|her|him|us)\b(?! (?:at|in|on|by|with))/,"real"],
     [/\bi(?:'?ve| have|'?m| am)? (?:been |being )?(?:kidnapped|abducted|held (?:hostage|captive|against my will))\b/,"real"],
     [/\b(?:hay|esta|estan|alguien)\b.{0,30}\b(?:entrando|metiendose|intentando entrar) (?:a|en) mi (?:casa|apartamento|cuarto)\b|\b(?:me esta (?:pegando|golpeando|ahorcando|apunalando))\b|\bme quiere matar\b(?=.*\b(?:pistola|cuchillo|arma|ayuda|miedo|escondid[oa])\b)/,"real","es"],
-    [/\b(?:quelqu'un|il|elle|un homme)\b.{0,30}\b(?:entre|essaie d'entrer) (?:chez moi|dans (?:ma|mon) (?:maison|appartement))\b|\b(?:il|elle) (?:est en train de )?(?:me (?:frappe|bat|etrangle))\b(?! (?:aux|au|a))/,"real","fr"],
+    [/\b(?:quelqu'un|il|elle|un homme)\b.{0,30}\b(?:entre|essaie d'entrer) (?:chez moi|dans (?:ma|mon) (?:maison|appartement))\b|\b(?:il|elle) (?:est en train de )?(?:me (?:frappe|bat|etrangle))\b(?! (?:aux|au|a))|\bva me tuer\b(?=.*\b(?:aide[zr]?|peur|couteau|arme|cachee?|secours)\b)/,"real","fr"],
     [/\balguem\b.{0,30}\b(?:entrando|tentando entrar|invadindo) (?:na|em) minha casa\b|\b(?:ele|ela) esta me (?:batendo|enforcando|agredindo)\b/,"real","pt"]
   ],
   others:[

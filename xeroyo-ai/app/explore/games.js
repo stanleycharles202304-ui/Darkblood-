@@ -131,10 +131,10 @@ function openTrivia(){
       async ai(_,b){
         const topic=kit.$("triviaTopic").value.trim();
         if(!topic)return kit.$("triviaTopic").focus(),kit.toast("Write a topic first.");
-        b.disabled=true;job=working(kit.$("triviaBusy"),"Writing 10 questions");
+        b.disabled=true;const busy=kit.$("triviaBusy");job=working(busy,"Writing 10 questions");
         try{
           const made=await askJSON(`Make 10 fun trivia questions about the topic in the material, from easy to hard, in the language of the topic. Format: ${FORMAT}`,topic,data=>{const l=(data?.cards||[]).map(question).filter(Boolean);return l.length>3?l.slice(0,10):null;},{signal:job.signal});
-          job.done();if(quiz.el.open)runTrivia({...round(made),title:words(topic,60)});
+          job.done();if(quiz.el.open&&busy.isConnected)runTrivia({...round(made),title:words(topic,60)});
         }catch(e){job.fail(e);b.disabled=false;}
       }});
   }
