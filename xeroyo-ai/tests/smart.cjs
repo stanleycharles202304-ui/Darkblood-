@@ -69,7 +69,7 @@ async function check(name,run){
     assert.match(await send(p,'how are you?'),/How about you/);
     assert.equal(calls.length,1);assert.equal(calls[0].stream,true);assert.deepEqual(outside,[]);
     const system=calls[0].messages[0].content;
-    assert.match(system,/talks like a real person/);assert.match(system,/exactly what was asked/);assert.match(system,/ask before you change the plan/);
+    assert.match(system,/talks naturally/);assert.match(system,/exactly what was asked/);assert.match(system,/ask before you change the plan/);
     assert.match(await p.innerText('.work.finished .work-now'),/^Worked for \d+s$/);
     await p.context().close();
   }),
