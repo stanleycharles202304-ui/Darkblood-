@@ -80,7 +80,7 @@
 .x-board .goal:after{content:"";width:28%;height:28%;border-radius:50%;background:#2a1a1470}
 .x-board .take:after{content:"";position:absolute;inset:4%;border-radius:50%;border:4px solid #2a1a1470}
 .x-board button:focus-visible{outline:3px solid #1f5f9c;outline-offset:-3px;z-index:1}
-.x-board i{position:absolute;font:600 .625rem/1 Inter,sans-serif;color:#4b2f26;opacity:.9}.x-board .dark i{color:#2b1711}
+.x-board i{position:absolute;font:600 .625rem/1 Inter,sans-serif;color:#3a211a}.x-board .dark i{color:#26120d}
 .x-board .rank{top:4px;left:4px}.x-board .file{bottom:4px;right:5px}
 .man{width:92%;height:92%;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round;position:relative;z-index:1;pointer-events:none}
 .man.white{fill:#fffaf3;stroke:#3a2a24}.man.black{fill:#2c2f36;stroke:#0d0f12}.man.black path+path,.man.black path+path+path{stroke:#0d0f12}

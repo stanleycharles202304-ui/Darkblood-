@@ -75,7 +75,7 @@ if(can){
     ready=true;const u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u);
   },true);
   hooks.answered.push((reply,{userMsg})=>{
-    if(!kit.settings.readReplies||userMsg.spoken||!reply.content)return;
+    if(!kit.settings.readReplies||userMsg.spoken||!reply.content||kit.listening?.()||document.getElementById("callView")?.open)return;
     readAloud(reply.content,[...document.querySelectorAll('.assistant [data-act="speak"]')].at(-1));
   });
   hooks.sending.push(async()=>stopReading());

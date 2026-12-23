@@ -402,7 +402,7 @@ async function saveBlob(blob, name) {
 async function downloadImage(image) {
   const type=/^data:(image\/(jpeg|png|webp));base64,/.exec(image.url);
   if(!type)return toast("Retry this image to save a local copy.");
-  const name = "xeroyo-" + image.prompt.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40).replace(/-$/, "") + "." + (type[2]==="jpeg"?"jpg":type[2]);
+  const name = "xeroyo-" + image.prompt.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").slice(0, 40).replace(/-$/, "") + "." + (type[2]==="jpeg"?"jpg":type[2]);
   const bytes=Uint8Array.from(atob(image.url.split(",")[1]),c=>c.charCodeAt(0));
   await saveBlob(new Blob([bytes],{type:type[1]}),name);
 }
@@ -425,7 +425,7 @@ async function send(textOverride,extra={}) {
   const text = (textOverride ?? $("input").value).trim();
   if (!text && (aside ? !own : tray.empty)) return;
   if(!aside&&tray.busy)return toast("Still reading "+tray.busy.name+". One moment.");
-  if(text.length>MESSAGE_LIMIT)return toast("Send up to "+MESSAGE_LIMIT.toLocaleString()+" characters at a time.");
+  if(text.length>MESSAGE_LIMIT)return toast("Send up to "+kit.number(MESSAGE_LIMIT)+" characters at a time.");
   if(!settings.noticeSeen){
     if(!await ask("Before you start",$("authNotice").textContent,"I understand"))return;
     settings.noticeSeen=true;persist();
