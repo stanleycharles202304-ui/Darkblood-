@@ -2,7 +2,7 @@
 import {kit,hooks} from "./kit.js";
 import {menu,askText} from "./menu.js";
 import {splitNext} from "./markdown.js";
-import {askSmart} from "./brain.js";
+import {askSmart,condense} from "./brain.js";
 const esc=kit.escape,icon=kit.icon,t=text=>kit.t?.(text)??text; // In the language of the app, for text that is sent or kept.
 const button=(act,name,title,on)=>`<button type="button" class="icon-btn${on?" on":""}" data-act="${act}" title="${title}" aria-label="${title}"${on===undefined?"":` aria-pressed="${!!on}"`}>${icon(name)}</button>`;
 const edits=new WeakMap(); // The conversation as it was before a message was edited, until the app is closed.
@@ -76,7 +76,7 @@ hooks.sending.push(async m=>{if(editing){edits.set(m,editing);editing=null;}});
 hooks.acts.edit=(m,{el,chat,index})=>{
   if(kit.busy())return kit.toast("Stop the response first.");
   const bubble=el.querySelector(".bubble"),actions=el.querySelector(".msg-actions"),form=document.createElement("form");
-  form.className="edit";form.innerHTML='<textarea aria-label="Edit your message" maxlength="30000"></textarea><div><button type="button" class="btn">Cancel</button><button class="btn btn-primary">Send</button></div>';
+  form.className="edit";form.innerHTML='<textarea aria-label="Edit your message" maxlength="1000000"></textarea><div><button type="button" class="btn">Cancel</button><button class="btn btn-primary">Send</button></div>';
   const box=form.firstChild,grow=()=>{box.style.height="auto";box.style.height=Math.min(box.scrollHeight+2,360)+"px";};
   const cancel=()=>{form.replaceWith(bubble);actions.hidden=false;};
   box.value=m.content;box.oninput=grow;bubble.replaceWith(form);actions.hidden=true;grow();box.focus();box.setSelectionRange(box.value.length,box.value.length);
@@ -90,7 +90,7 @@ hooks.acts.edit=(m,{el,chat,index})=>{
     const text=box.value.trim();
     if(!text||text===m.content.trim())return cancel();
     if(kit.busy()||kit.current()!==chat||chat.messages[index]!==m)return cancel();
-    const {role,content,time,code,picture,spoken,about,danger,way,...keep}=m,old={chat:chat.id,title:chat.title,index,tail:chat.messages.splice(index)};
+    const {role,content,time,code,picture,spoken,about,danger,copy,build,change,...keep}=m,old={chat:chat.id,title:chat.title,index,tail:chat.messages.splice(index)};
     editing=old;
     const sent=kit.send(text,{...keep,aside:true});old.sent=sent;
     if(old.tail.length>1)kit.toast("Edited. The answers after it were replaced.",9000,{label:"Undo",run:()=>undo(old)});
@@ -188,7 +188,8 @@ function compare(chat,m,index){
   (async()=>{
     try{
       const talk=kit.prepare(chat,asked,chat.messages.slice(0,index));
-      talk[0].content+="\n\nThe user already has the answer below and wants to compare it with a second one. Write an answer that is just as correct but clearly different: another angle, order, length or style. Don't mention the first one.\n---\n"+m.content.slice(0,4000);
+      talk[0].content+="\n\nThe user already has the answer below and wants to compare it with a second one. Write an answer that is just as correct but clearly different: another angle, order, length or style. Don't mention the first one."+(m.sources?.length?" Its facts were just looked up on the web and are newer than what you know, so rely on them.":"")+"\n---\n"+m.content.slice(0,m.sources?.length?12000:4000);
+      await condense(talk.at(-1),{ask:asked.content,signal:stop.signal,step:()=>()=>{}});
       for await(const piece of askSmart(talk,{signal:stop.signal,code:!!asked.code,vision:talk.some(t=>Array.isArray(t.content)),onRestart(){text="";}})){text+=piece;frame||=setTimeout(draw,text.length>8000?250:60);}
       text=splitNext(text).text;clearTimeout(frame);draw();keep.disabled=!text;
     }catch(e){clearTimeout(frame);if(!stop.signal.aborted)two.textContent=e.message||"That didn’t work. Close this and try again.";}
