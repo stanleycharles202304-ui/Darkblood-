@@ -12,11 +12,18 @@ export const canDictate=()=>!!Recognizer&&!window.xeroyoDesktop||!!navigator.med
 
 // onText(text) gets everything that was said so far. onLevel(0..1) follows the voice. onEnd() comes once, at the end.
 // Returns {stop(),abort()}: stop still delivers the last words, abort does not.
+let running=null; // one at a time: the message box and the translator share the microphone
+kit.listening=()=>!!running; // nothing is read aloud by itself meanwhile
 export function dictate({lang=speechLanguage(),onText,onLevel=()=>{},onEnd=()=>{}}){
-  let over=false;
-  const finish=()=>{if(over)return;over=true;onLevel(0);onEnd();};
+  running?.abort();
+  // The microphone must not type what Xeroyo itself is saying.
+  kit.stopReading?.();window.speechSynthesis?.cancel();
+  let over=false,mine=null;
+  const finish=()=>{if(over)return;over=true;if(running===mine)running=null;onLevel(0);onEnd();};
   const text=s=>{if(!over)onText(s);};
-  return Recognizer&&!window.xeroyoDesktop?system(lang,text,finish,()=>over):online(lang,text,onLevel,finish,()=>over);
+  mine=running=Recognizer&&!window.xeroyoDesktop?system(lang,text,finish,()=>over):online(lang,text,onLevel,finish,()=>over);
+  if(over)running=null;
+  return mine;
 }
 function system(lang,onText,finish,over){
   const rec=new Recognizer();

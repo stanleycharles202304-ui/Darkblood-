@@ -192,6 +192,11 @@ async function check(name,run){
     await p.click('#newChatBtn');await send(p,'how do i change my password');assert.match(system(calls.at(-1)),/Update password/);assert(!calls.at(-1).tools.some(t=>t.function.name==='app_help'));
     await p.click('#newChatBtn');const n=calls.length;assert.equal(n,3);await send(p,'kote mwen ka wè foto mwen yo');assert.equal(calls.length,5);assert.match(calls[4].messages.at(-1).content,/Pictures \(every picture/);await p.context().close();
   }),
+  ()=>check('An AI that never stops calling tools is left alone',async()=>{
+    const {p,calls}=await open(()=>use('weather',{place:'Oslo'}));
+    await send(p,'tell me about oslo').catch(()=>{});await p.waitForFunction(()=>document.getElementById('stopBtn').hidden,null,{timeout:20000});
+    assert(calls.length<40,'asked '+calls.length+' times');await p.context().close();
+  }),
   ()=>check('Looking things up ends in time, and a written-out tool call is never shown',async()=>{
     const {p,calls}=await open((m,b,n)=>b.tools?use('weather',{place:'Oslo '+n}):n===4?sse('<|tool_call:start|>name="web_search" and so on'):sse('It is cold there.<|tool_call:start|>name="x"'));
     const text=await send(p,'tell me about oslo');assert.equal(text.trim(),'It is cold there.');assert.equal(calls.length,5);assert.notEqual(calls[3].model,calls[4].model);

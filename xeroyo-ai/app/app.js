@@ -287,7 +287,8 @@ let follow=true,lastTop=0,held=false;
 function scrollToBottom(force) {
   const s = $("scroll");
   if(force)follow=true;
-  if(follow&&!held)s.scrollTop=s.scrollHeight;
+  // The position is noted here, so that a page that just got shorter is not taken for someone scrolling up.
+  if(follow&&!held){s.scrollTop=s.scrollHeight;lastTop=s.scrollTop;}
 }
 {
   const s=$("scroll"),latest=$("toLatest");
@@ -301,6 +302,8 @@ function scrollToBottom(force) {
   s.addEventListener("wheel",e=>{if(e.deltaY<0&&s.scrollTop>0)follow=false;},{passive:true});
   s.addEventListener("touchstart",()=>held=true,{passive:true});
   for(const name of ["touchend","touchcancel"])s.addEventListener(name,e=>{held=e.touches.length>0;},{passive:true});
+  // A picture only gets its height once it has loaded.
+  $("thread").addEventListener("load",()=>scrollToBottom(),true);
   latest.onclick=()=>{follow=true;s.scrollTo({top:s.scrollHeight,behavior:calm()?"auto":"smooth"});};
 }
 const calm=()=>matchMedia("(prefers-reduced-motion:reduce)").matches;
@@ -397,7 +400,7 @@ async function saveBlob(blob, name) {
 async function downloadImage(image) {
   const type=/^data:(image\/(jpeg|png|webp));base64,/.exec(image.url);
   if(!type)return toast("Retry this image to save a local copy.");
-  const name = "xeroyo-" + image.prompt.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40).replace(/-$/, "") + "." + (type[2]==="jpeg"?"jpg":type[2]);
+  const name = "xeroyo-" + image.prompt.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").slice(0, 40).replace(/-$/, "") + "." + (type[2]==="jpeg"?"jpg":type[2]);
   const bytes=Uint8Array.from(atob(image.url.split(",")[1]),c=>c.charCodeAt(0));
   await saveBlob(new Blob([bytes],{type:type[1]}),name);
 }
@@ -420,7 +423,7 @@ async function send(textOverride,extra={}) {
   const text = (textOverride ?? $("input").value).trim();
   if (!text && (aside ? !own : tray.empty)) return;
   if(!aside&&tray.busy)return toast("Still reading "+tray.busy.name+". One moment.");
-  if(text.length>MESSAGE_LIMIT)return toast("Send up to "+MESSAGE_LIMIT.toLocaleString()+" characters at a time.");
+  if(text.length>MESSAGE_LIMIT)return toast("Send up to "+kit.number(MESSAGE_LIMIT)+" characters at a time.");
   if(!settings.noticeSeen){
     if(!await ask("Before you start",$("authNotice").textContent,"I understand"))return;
     settings.noticeSeen=true;persist();
@@ -522,7 +525,7 @@ async function respond(chat) {
     // Work the device can do by itself, such as turning a photo.
     for(const f of hooks.direct)if(await f({chat,userMsg,reply,step,signal}))return;
     if(userMsg.picture){
-      const missing=await picture(cleanPrompt(userMsg.content));
+      const missing=await picture(userMsg.change?userMsg.content:cleanPrompt(userMsg.content));
       if(missing)reply.content="I painted it twice, but the picture maker still left out: "+missing+". Tap Try again for another version.";
       return;
     }
@@ -603,7 +606,7 @@ async function respond(chat) {
       done.classList.add("still");row.replaceWith(done);
       const s=$("scroll"),moved=done.querySelector(".md").getBoundingClientRect().top-place,going=follow;
       if(moved){s.scrollTop+=moved;lastTop=s.scrollTop;}
-      if(going&&!held){follow=true;s.scrollTo({top:s.scrollHeight,behavior:calm()?"auto":"smooth"});}
+      if(going&&!held){follow=true;lastTop=0;s.scrollTo({top:s.scrollHeight,behavior:calm()?"auto":"smooth"});}
     }else if(current()===chat)stale=true; // The thread was drawn again meanwhile.
     saveChats();renderChatList();setBusy(false);
     if(!reply.failed)hooks.answered.forEach(f=>f(reply,{chat,userMsg}));

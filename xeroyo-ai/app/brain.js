@@ -16,12 +16,13 @@ const ULTRA=kilo("nvidia/nemotron-3-ultra-550b-a55b:free",{context:1e6}), SOLAR=
 export const HOSTS="Kilo Gateway";
 // A text of 90,000 tokens took 75 seconds to the first word in a live test, so waiting time grows with length.
 // The best order for each kind of work, from timed tests: quick to answer, good at code, able to see, good at long thinking.
+// SOLAR answers within a second but got simple word problems wrong that AUTO solved, so it leads only in small talk and calls.
 const ORDER={
-  chat:[ULTRA,SOLAR,PARTICLE,LIGHT,AUTO,OMNI,SUPER,FLINT,QWEN],
+  chat:[ULTRA,AUTO,PARTICLE,SOLAR,LIGHT,OMNI,SUPER,FLINT,QWEN],
   fast:[SOLAR,ULTRA,PARTICLE,LIGHT,AUTO,OMNI,QWEN],
-  code:[ULTRA,SOLAR,LIGHT,AUTO,SUPER,PARTICLE,FLINT,QWEN],
-  think:[ULTRA,PARTICLE,SUPER,AUTO,SOLAR,FLINT,QWEN],
-  vision:[PARTICLE,OMNI,SUPER,ANY,QWEN],
+  code:[ULTRA,AUTO,SOLAR,LIGHT,SUPER,PARTICLE,FLINT,QWEN],
+  think:[ULTRA,AUTO,PARTICLE,SUPER,SOLAR,FLINT,QWEN],
+  vision:[PARTICLE,QWEN,SUPER,ANY,OMNI],
   visionCode:[SUPER,PARTICLE,OMNI,ANY]
 };
 
@@ -46,7 +47,14 @@ const clock=(s,ms)=>pace.set(s.model,(pace.get(s.model)??ms)*.6+ms*.4);
 // Roughly how many tokens a text is. Other scripts than Latin need about one per character.
 export const tokens=text=>{const wide=(text.match(/[^\x00-\u024f]/g)||[]).length;return Math.ceil((text.length-wide)/3.6+wide);};
 const weigh=messages=>messages.reduce((n,m)=>n+(typeof m.content==="string"?tokens(m.content):Array.isArray(m.content)?m.content.reduce((k,c)=>k+(c.type==="text"?tokens(c.text):1600),0):0)+(m.tool_calls?tokens(JSON.stringify(m.tool_calls)):0)+8,0);
-const brief=messages=>[{role:"system",content:"You are Xeroyo, a warm, smart assistant. Answer directly, briefly and in the language of the message. If a life is in danger, urge calling the emergency number first."},messages.at(-1)];
+const shows=m=>Array.isArray(m?.content)&&m.content.some(c=>c.type==="image_url");
+// Only the last message, with the pictures it is about when they came with an earlier one.
+const brief=messages=>{
+  let last=messages.at(-1);
+  const seen=shows(last)?null:messages.findLast(shows);
+  if(seen&&typeof last.content==="string")last={...last,content:[{type:"text",text:last.content},...seen.content.filter(c=>c.type==="image_url")]};
+  return [{role:"system",content:"You are Xeroyo, a warm, smart assistant. Answer directly, briefly and in the language of the message. If a life is in danger, urge calling the emergency number first."},last];
+};
 
 // One request. Yields {text} and {thinking}, returns {ended,calls}.
 async function* attempt(service,messages,tools,signal,patience,thinkLimit){
@@ -60,7 +68,7 @@ async function* attempt(service,messages,tools,signal,patience,thinkLimit){
   try{
     if(service.longest)messages=brief(messages);
     const body=JSON.stringify({model:service.model,messages,stream:true,...(tools.length&&!service.longest?{tools}:{})});
-    if(service.longest&&messages.reduce((n,m)=>n+JSON.stringify(m.content||"").length,0)>service.longest)throw new Skip("message too long");
+    if(service.longest&&messages.reduce((n,m)=>n+(Array.isArray(m.content)?m.content.reduce((k,c)=>k+(c.text||"").length,0):(m.content||"").length),0)>service.longest)throw new Skip("message too long");
     const r=await fetch(service.url,{method:"POST",signal:ctrl.signal,headers:{"Content-Type":"application/json"},credentials:"omit",redirect:"error",referrerPolicy:"no-referrer",body});
     if(!r.ok){r.body?.cancel().catch(()=>{});throw new Skip(why(r.status));}
     if(!/event-stream/i.test(r.headers.get("content-type")||"")){
@@ -131,12 +139,13 @@ export async function* askSmart(messages,{signal,code=false,fast=false,vision=fa
   const specs=tools.map(({name,description,parameters})=>({type:"function",function:{name,description,parameters}}));
   const problems=[],talk=[...messages],failed=new Set();
   const patience=code||vision||think?FIRST_CODE_MS:FIRST_MS,thought=think||vision&&code?THINK_LONG_MS:code?THINK_CODE_MS:THINK_MS;
-  let part="",any=false,more=0,halves=0,rounds=0,mine=null,again=0,looked=0;
+  let part="",any=false,more=0,halves=0,rounds=0,mine=null,again=0,looked=0,gave=0;
   const canLook=()=>rounds<ROUNDS&&(!looked||Date.now()-looked<TOOLS_MS);
 
   // Starts with the first service that shows life. Returns {service,reply,first,end} or null when none is left.
   async function open(request){
     const offered=canLook()?specs:[];
+    gave=offered.length;
     if(rounds&&!offered.length&&!part)request=[...request,{role:"user",content:ENOUGH}];
     const size=weigh(request)+6000;
     const queue=[...(mine&&!failed.has(mine)?[mine]:[]),...all.filter(s=>s!==mine&&!failed.has(s))].filter(s=>{
@@ -240,6 +249,11 @@ export async function* askSmart(messages,{signal,code=false,fast=false,vision=fa
     }finally{run.end();}
     avoid?.add(service.model);
     const calls=out.calls.filter(c=>c?.function?.name);
+    if(calls.length&&!gave){
+      // It asks for a tool although none is offered: take its words if there are any, else let another one answer.
+      if(part.trim())return;
+      failed.add(service);mine=null;problems.push("empty reply");continue;
+    }
     if(calls.length){
       rounds++;mine=service;looked||=Date.now();
       talk.push({role:"assistant",content:part||null,tool_calls:calls});
