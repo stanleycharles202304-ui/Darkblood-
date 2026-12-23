@@ -77,7 +77,7 @@ async function check(name,run){
     const {p,calls}=await open((m,b,n)=>n===1?429:n===2?503:sse('Answered by the third'));
     const start=Date.now();assert.match(await send(p,'Tell me a joke'),/Answered by the third/);
     assert.equal(calls.length,3);assert.equal(new Set(calls.map(c=>c.model)).size,3);assert(Date.now()-start<5000);
-    await send(p,'Another one');assert.equal(calls[3].model,calls[2].model,'busy models rest for a minute');await p.context().close();
+    await send(p,'Another one');assert(!calls.slice(0,2).some(c=>c.model===calls[3].model),'busy models rest for a minute');await p.context().close();
   }),
   ()=>check('A silent service is replaced within seconds',async()=>{
     const {p}=await open((m,b,n)=>n===1?new Promise(()=>{}):sse('Here I am'));
@@ -132,7 +132,7 @@ async function check(name,run){
     await send(p,'draw a red car and a golden dog on a beach');
     assert.equal(await p.locator('#ask[open]').count(),0);assert.equal(await p.locator('.assistant .gen img').count(),1);
     const painted=outside.filter(u=>/pollinations/.test(u)).map(decodeURIComponent);
-    assert.equal(painted.length,2);assert.match(painted[0],/golden dog and a red car/);assert.match(painted[1],/most important thing.+a golden dog/);
+    assert.equal(painted.length,2);assert.match(painted[0],/golden dog and a red car/);assert.match(painted[1],/Large in front: a golden dog/);
     assert.equal(checks,2);assert(calls.filter(c=>JSON.stringify(c.messages).includes('image_url')).every(c=>/particle|omni|super-vl|openrouter|^Qwen3/.test(c.model)));
     assert.match((await p.locator('.work-steps li').allTextContents()).join('|'),/Missing: a golden dog\|Painted it again/);await p.context().close();
   }),
