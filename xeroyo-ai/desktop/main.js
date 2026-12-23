@@ -1,0 +1,96 @@
+// Xeroyo desktop app (Windows, macOS, Linux).
+// Serves the web app from a private app:// scheme and adds one extra power:
+// reading public HTTPS pages directly (no third-party reader needed).
+const { app, BrowserWindow, protocol, ipcMain, shell, session, Menu } = require("electron");
+const path = require("node:path");
+const { readFile } = require("node:fs/promises");
+const { readPage }=require("./reader.js");
+function fromApp(value){
+  try{const u=new URL(value);return u.protocol==="app:" && u.host==="xeroyo" && !u.username && !u.password;}catch{return false;}
+}
+
+const APP_DIR = path.join(__dirname, "app");
+const ORIGIN = "app://xeroyo";
+
+protocol.registerSchemesAsPrivileged([
+  { scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
+]);
+app.setAppUserModelId?.("ai.xeroyo.desktop");
+if (!app.requestSingleInstanceLock()) app.quit();
+
+function serveApp() {
+  const types={".woff2":"font/woff2",".wasm":"application/wasm",".jpg":"image/jpeg",".js":"text/javascript",".mjs":"text/javascript",".css":"text/css",".html":"text/html",".svg":"image/svg+xml",".png":"image/png",".webmanifest":"application/manifest+json",".json":"application/json",".txt":"text/plain",".md":"text/plain"};
+  protocol.handle("app", async req=>{
+    try{
+      if(!fromApp(req.url))throw Error();
+      const pathname=decodeURIComponent(new URL(req.url).pathname);
+      const rel=pathname==="/"? "index.html":pathname.slice(1);
+      if(!/^[a-zA-Z0-9_./-]+$/.test(rel) || rel.split("/").includes(".."))throw Error();
+      const file=path.resolve(APP_DIR,rel),type=types[path.extname(file)];
+      if(!type || !file.startsWith(APP_DIR+path.sep))throw Error();
+      return new Response(await readFile(file),{headers:{"Content-Type":type,"X-Content-Type-Options":"nosniff"}});
+    }catch{return new Response("Not found",{status:404});}
+  });
+}
+ipcMain.handle("xeroyo:fetch-page",async(e,url)=>{
+  if(!e.senderFrame || e.senderFrame!==e.sender.mainFrame || !fromApp(e.senderFrame.url) || typeof url!=="string" || url.length>4096)return {ok:false};
+  const ctl=new AbortController();
+  let timer;
+  try{
+    return await Promise.race([readPage(url,ctl.signal),new Promise(resolve=>{
+      timer=setTimeout(()=>{ctl.abort();resolve({ok:false});},16000);
+    })]);
+  }catch{return {ok:false};}finally{clearTimeout(timer);}
+});
+
+const {webSearch}=require("./search.js");
+let activeSearch=null;
+ipcMain.handle("xeroyo:web-search",async(e,q)=>{
+  if(!e.senderFrame || e.senderFrame!==e.sender.mainFrame || !fromApp(e.senderFrame.url))return [];
+  activeSearch?.abort();
+  const ctl=new AbortController();activeSearch=ctl;
+  const timer=setTimeout(()=>ctl.abort(),8000);
+  try{return await webSearch(q,ctl.signal);}catch{return [];}
+  finally{clearTimeout(timer);if(ctl===activeSearch)activeSearch=null;}
+});
+
+function createWindow() {
+  const win = new BrowserWindow({
+    width: 1320, height: 860, minWidth: 380, minHeight: 560,
+    backgroundColor: "#0d0e13",
+    title: "Xeroyo AI",
+    icon: path.join(APP_DIR, "icons", "icon-512.png"),
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, "preload.js"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webSecurity: true,
+      spellcheck: true,
+    },
+  });
+  // Links open in the normal browser; the app window never navigates away.
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https:\/\//i.test(url)) shell.openExternal(url).catch(()=>{});
+    return { action: "deny" };
+  });
+  win.webContents.on("will-navigate", (e, url) => { if (!fromApp(url)) e.preventDefault(); });
+  win.loadURL(ORIGIN + "/index.html");
+}
+
+app.whenReady().then(() => {
+  serveApp();
+  // Only the microphone (voice typing) and clipboard may be requested.
+  session.defaultSession.setPermissionRequestHandler((wc, permission, cb, details) => {
+    const trusted=fromApp(details.requestingUrl || wc?.getURL());
+    cb(trusted && (permission==="clipboard-sanitized-write" || (permission==="media" && details.mediaTypes?.length>0 && details.mediaTypes.every(t=>t==="audio"))));
+  });
+  if (process.platform === "darwin") {
+    Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: "appMenu" }, { role: "editMenu" }, { role: "viewMenu" }, { role: "windowMenu" }]));
+  } else Menu.setApplicationMenu(null);
+  createWindow();
+  app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
+});
+app.on("second-instance", () => { const w = BrowserWindow.getAllWindows()[0]; if (w) { if (w.isMinimized()) w.restore(); w.focus(); } });
+app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });

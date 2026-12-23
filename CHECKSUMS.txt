@@ -1,0 +1,2 @@
+2e04a7d6965aa91034a3a2db834ed0fe7bdfeae5bb969f59c99733d0619eaa83  Xeroyo-AI-3.1.2-iOS-unsigned.ipa
+7065ec74fbff9e8cc918b60ff07e1f13c4fcbd322029585bc5d0a028564e97f9  Xeroyo-AI-3.1.2-Windows-x64-Setup.exe

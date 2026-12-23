@@ -1,0 +1,74 @@
+name: Xeroyo apps (Windows + iPhone/iPad)
+
+# Builds the downloadable apps:
+#   - Windows: installer (.exe) and a portable .exe
+#   - iPhone/iPad: Xeroyo-AI-iOS.ipa (unsigned; install with Sideloadly or AltStore)
+# Runs on pull requests that change xeroyo-ai/ and when started by hand
+# (Actions -> "Xeroyo apps" -> Run workflow). Download the files from the run page under
+# "Artifacts" (you must be signed in to GitHub). They are kept for 30 days.
+on:
+  pull_request:
+    paths: ["xeroyo-ai/**", ".github/workflows/xeroyo-apps.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: xeroyo-ai/desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: xeroyo-ai/desktop/package-lock.json
+      - run: npm ci
+      - run: npm run dist
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Xeroyo-AI-Windows
+          path: xeroyo-ai/desktop/dist/*.exe
+          if-no-files-found: error
+          retention-days: 30
+
+  ios:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: xeroyo-ai/ios-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: xeroyo-ai/ios-app/package-lock.json
+      - run: npm ci
+      - name: Copy the app into the iOS project
+        run: npm run sync
+      - name: Build (unsigned)
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tail -n 40
+          test -d build/Build/Products/Release-iphoneos/App.app
+      - name: Package .ipa
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -qry Xeroyo-AI-iOS.ipa Payload
+          ls -la Xeroyo-AI-iOS.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Xeroyo-AI-iOS
+          path: xeroyo-ai/ios-app/Xeroyo-AI-iOS.ipa
+          if-no-files-found: error
+          retention-days: 30
