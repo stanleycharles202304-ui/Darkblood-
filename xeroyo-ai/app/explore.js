@@ -37,7 +37,7 @@ export function openPlus(anchor){
   const menu=document.createElement("div");menu.id="plusMenu";menu.className="pop plus-menu";menu.setAttribute("role","menu");
   menu.innerHTML=hooks.plus.map(p=>`<button type="button" role="menuitem" data-plus="${p.id}">${kit.icon(p.icon)}<span>${kit.escape(p.title)}${p.text?`<small>${kit.escape(p.text)}</small>`:""}</span></button>`).join("");
   anchor.parentElement.append(menu);
-  const close=e=>{if(e?.type==="keydown"&&e.key!=="Escape")return;if(e?.type==="pointerdown"&&(menu.contains(e.target)||anchor.contains(e.target)))return;menu.remove();removeEventListener("pointerdown",close,true);removeEventListener("keydown",close,true);};
+  const close=e=>{if(e?.type==="keydown"&&e.key!=="Escape")return;if(e?.type==="pointerdown"&&(menu.contains(e.target)||anchor.contains(e.target)))return;if(menu.contains(document.activeElement))anchor.focus({preventScroll:true});menu.remove();removeEventListener("pointerdown",close,true);removeEventListener("keydown",close,true);};
   addEventListener("pointerdown",close,true);addEventListener("keydown",close,true);
   menu.onclick=e=>{const id=e.target.closest("[data-plus]")?.dataset.plus;if(!id)return;close();hooks.plus.find(p=>p.id===id).run();};
   menu.querySelector("button")?.focus();

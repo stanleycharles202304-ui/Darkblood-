@@ -109,6 +109,7 @@ export function mayListen(){
     return yes;
   });
 }
+hooks.stop.push(()=>{try{localStorage.removeItem(KEY);}catch{}}); // the next person on this device is asked again
 const LONG=75*60;
 export async function readMedia(file,{progress=()=>{},signal}={}){
   const film=file.type.startsWith("video/")||/\.(?:mp4|m4v|mov|mkv|avi|3gp)$/i.test(file.name)&&!file.type.startsWith("audio/");

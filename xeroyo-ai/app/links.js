@@ -186,7 +186,7 @@ function summarise(){
     let link=input.value.trim();if(link&&!/^[a-z]+:/i.test(link))link="https://"+link;
     const url=publicURL(cleanLink(link));
     if(!url)return note.textContent="Enter a public address that starts with https://. Private and sign-in links can’t be opened.";
-    view.close();kit.send("Summarise "+url);
+    view.close();kit.send("Summarise "+url,{aside:true});
   };
   form.onsubmit=e=>{e.preventDefault();go();};view.actions.firstChild.onclick=go;
   view.el.addEventListener("close",()=>view.el.remove());view.open();input.focus();

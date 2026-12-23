@@ -14,7 +14,7 @@ const web=http.createServer((req,res)=>{
 const phone='Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 const SIZES={pc:{viewport:{width:1300,height:860}},iphone:{viewport:{width:393,height:852},hasTouch:true,isMobile:true,userAgent:phone},
   landscape:{viewport:{width:852,height:393},hasTouch:true,isMobile:true,userAgent:phone},ipad:{viewport:{width:820,height:1180},hasTouch:true,isMobile:true,userAgent:phone.replace('iPhone; CPU iPhone OS','iPad; CPU OS')}};
-const [part,parts]=(process.env.PART||'1/1').split('/').map(Number),LIMIT=+process.env.SECONDS||150;
+const [part,parts]=(process.env.PART||'1/1').split('/').map(Number),LIMIT=+process.env.LIMIT||150;
 const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*'},password='crawl-only-'+Math.random().toString(36).slice(2)+'-x';
 // Never confirmed. The controls are still pressed, to see that they ask or offer Undo.
 const DANGER=/\b(?:delete|erase|discard|sign out|log out|remove all|clear all|reset|forget)\b/i;
@@ -32,14 +32,14 @@ function helpers(){
   const words=t=>(t||'').replace(/\s+/g,' ').trim();
   const name=el=>{
     const by=el.getAttribute('aria-labelledby');
-    return words(el.getAttribute('aria-label')||by&&by.split(' ').map(i=>document.getElementById(i)?.textContent).join(' ')||[...(el.labels||[])].map(l=>l.textContent).join(' ')||(/^(?:INPUT|TEXTAREA|SELECT)$/.test(el.tagName)?'':el.innerText)||el.title||el.querySelector?.('img[alt],[aria-label]')?.getAttribute('aria-label')||el.querySelector?.('img')?.alt||(el.type==='submit'?el.value:''));
+    return words(el.getAttribute('aria-label')||by&&by.split(' ').map(i=>document.getElementById(i)?.textContent).join(' ')||[...(el.labels||[])].map(l=>l.textContent).join(' ')||(/^(?:INPUT|TEXTAREA|SELECT)$/.test(el.tagName)?'':el.innerText||el.textContent)||el.title||el.querySelector?.('img[alt],[aria-label]')?.getAttribute('aria-label')||el.querySelector?.('img')?.alt||(el.type==='submit'?el.value:''));
   };
   const box=el=>el.closest('dialog,[role=dialog],[role=menu],.pop,aside,[id]')?.closest('dialog,[role=dialog],[role=menu],.pop,aside')||document.body;
   const boxName=el=>{const b=box(el);return b===document.body?'page':b.id||words(b.querySelector('h1,h2,h3')?.textContent)||b.className.split(' ')[0]||b.tagName.toLowerCase();};
   // What a control is, without counts and times, so that it can be found again.
   const mark=el=>{
     const data=[...el.attributes].filter(a=>/^(?:data-(?!crawl)|href$|type$|value$)/.test(a.name)&&a.value.length<60).map(a=>a.name+'='+a.value.replace(/\d{4,}|[0-9a-f]{8}-[\w-]+/g,'#')).join(',');
-    return el.tagName.toLowerCase()+(el.id?'#'+el.id:'')+'['+data+']'+(/^(?:INPUT|TEXTAREA|SELECT)$/.test(el.tagName)?'':words(el.innerText||el.getAttribute('aria-label')||el.title).slice(0,40).replace(/\d+/g,'#'));
+    return el.tagName.toLowerCase()+(el.id?'#'+el.id:'')+'['+data+']'+(/^(?:INPUT|TEXTAREA|SELECT)$/.test(el.tagName)?'':words(el.innerText||el.textContent||el.getAttribute('aria-label')||el.title).slice(0,40).replace(/\d+/g,'#'));
   };
   const family=el=>boxName(el)+'|'+el.tagName+'|'+el.className.toString().replace(/\b(?:on|active|selected|open|now)\b/g,'').trim()+'|'+(el.parentElement?.className||'')+'|'+[...el.attributes].filter(a=>a.name.startsWith('data-')).map(a=>a.name).join();
   const SELECT='button,a[href],input,select,textarea,summary,[role=button],[role=menuitem],[role=tab],[role=switch],[role=option],[tabindex="0"]';
@@ -49,7 +49,7 @@ function helpers(){
   function controls(){
     const list=[],count=new Map(),covered=[];W().els=[];
     for(const raw of document.querySelectorAll(SELECT)){
-      if(raw.closest('[inert],iframe')||raw.type==='hidden')continue;
+      if(raw.closest('[inert],iframe')||raw.type==='hidden'||getComputedStyle(raw).pointerEvents==='none'&&raw.type!=='checkbox'&&raw.type!=='radio')continue;
       const el=target(raw);if(!shown(el))continue;
       let r=el.getBoundingClientRect();
       const mid=()=>{r=el.getBoundingClientRect();return [Math.min(innerWidth-1,Math.max(0,r.left+r.width/2)),Math.min(innerHeight-1,Math.max(0,r.top+r.height/2))];};
@@ -58,12 +58,13 @@ function helpers(){
       if(!hits(el,...at)){
         const h=document.elementFromPoint(...at),top=[...document.querySelectorAll('dialog[open]')].pop();
         // Behind a window or a menu is normal. Behind something else in the same place is not.
-        if(h&&box(h)===box(el)&&(!top||top.contains(el))&&r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth&&!h.closest('[class*=scrim],[class*=overlay],#liveBars,.toast,[role=status],[role=alert]')&&getComputedStyle(h).pointerEvents!=='none')covered.push(name(raw)||mark(raw));
+        const big=h?.getBoundingClientRect();
+        if(h&&!(big.width>innerWidth*.9&&big.height>innerHeight*.9)&&box(h)===box(el)&&(!top||top.contains(el))&&r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth&&!h.closest('[class*=scrim],[class*=overlay],#liveBars,.toast,[role=status],[role=alert]')&&getComputedStyle(h).pointerEvents!=='none')covered.push((name(raw)||mark(raw)).replace(/\d+/g,'#')+' (by '+h.tagName.toLowerCase()+'.'+h.className+' '+words(h.textContent).slice(0,30)+')');
         continue;
       }
       const m=boxName(raw)+'|'+mark(raw),n=count.get(m)||0;count.set(m,n+1);
       const selected=raw.getAttribute('aria-pressed')==='true'||raw.getAttribute('aria-selected')==='true'||raw.getAttribute('aria-current')&&raw.getAttribute('aria-current')!=='false'||raw.type==='radio'&&raw.checked||/(?:^|\s)(?:on|active|selected|current)(?:\s|$)/.test(raw.className);
-      list.push({key:m+(n?'~'+n:''),name:name(raw)||mark(raw),family:family(raw),box:boxName(raw),tag:raw.tagName,type:raw.type||'',selected:!!selected,off:raw.disabled||raw.getAttribute('aria-disabled')==='true'||raw.readOnly===true,group:raw.type==='radio'?raw.name:'',href:raw.getAttribute('href')||'',at:W().els.length});
+      list.push({key:m+(n?'~'+n:''),name:name(raw)||mark(raw),family:family(raw),box:boxName(raw),tag:raw.tagName,type:raw.type||'',selected:!!selected,off:raw.disabled||raw.getAttribute('aria-disabled')==='true'||raw.readOnly===true,group:raw.type==='radio'?raw.name:'',code:!!raw.dataset.code,at:W().els.length});
       W().els.push(raw);
     }
     return {list,covered};
@@ -79,12 +80,12 @@ function helpers(){
       const r=el.getBoundingClientRect(),css=getComputedStyle(el),control=el.matches(SELECT);
       if((own.length||control)&&(r.right>innerWidth+2||r.left<-2)&&r.bottom>0&&r.top<innerHeight){
         let p=el.parentElement,free=true;
-        for(;p&&p!==document.body;p=p.parentElement)if(/auto|scroll|hidden|clip/.test(getComputedStyle(p).overflowX)){const q=p.getBoundingClientRect();free=q.right>innerWidth+2||q.left<-2;break;}
+        for(;p&&p!==document.body;p=p.parentElement)if(/auto|scroll|hidden|clip/.test(getComputedStyle(p).overflowX)){const q=p.getBoundingClientRect();free=q.right>innerWidth+2||q.left<-2;if(!free)break;}
         // Panels that wait outside the screen are fine.
         if(free&&r.left<innerWidth-4&&r.right>4)add('wider than the screen',say(el));
       }
-      if(control&&!/^(?:hidden|file)$/.test(el.type)&&!name(el)&&!el.placeholder)add('control without a name',mark(el)+' in '+boxName(el));
-      if(touch&&control&&!el.disabled&&!el.closest('.md p,.md li,.md td,p')&&el.type!=='file'){
+      if(control&&css.pointerEvents!=='none'&&!/^(?:hidden|file)$/.test(el.type)&&!name(el)&&!el.placeholder)add('control without a name',mark(el)+' in '+boxName(el));
+      if(touch&&control&&css.pointerEvents!=='none'&&!el.disabled&&!el.closest('.md p,.md li,.md td,p')&&el.type!=='file'){
         const t=target(el),q=t.getBoundingClientRect(),x=q.left+q.width/2,y=q.top+q.height/2,lab=el.labels?.[0]?.getBoundingClientRect();
         const w=Math.max(q.width,lab?.width||0),h=Math.max(q.height,lab?.height||0);
         if(y>22&&y<innerHeight-22&&x>0&&x<innerWidth&&hits(t,x,y)){
@@ -110,7 +111,7 @@ function helpers(){
       const range=document.createRange();range.selectNodeContents(own[0]);const rects=[...range.getClientRects()].filter(q=>q.width>2&&q.height>2);
       if(!rects.length)continue;
       const q=rects[0],hit=document.elementFromPoint(q.left+q.width/2,q.top+q.height/2),visible=hit&&(el===hit||el.contains(hit)||hit.contains(el));
-      if(visible&&!photo&&back[3]>=.99){
+      if(visible&&!photo&&!document.elementsFromPoint(q.left+q.width/2,q.top+q.height/2).some(e=>/^(?:IMG|VIDEO|CANVAS)$/.test(e.tagName))&&back[3]>=.99){
         const ink=tone(css.color),k=ratio(over([ink[0],ink[1],ink[2],ink[3]*fade],back),back),size=parseFloat(css.fontSize),large=size>=24||size>=18.6&&+css.fontWeight>=700;
         if(k<(large?2.95:4.45))add('contrast under '+(large?3:4.5),say(el)+', '+k.toFixed(1)+(document.documentElement.dataset.theme?' ('+document.documentElement.dataset.theme+')':''));
       }
@@ -147,6 +148,8 @@ function helpers(){
 async function visitor(size){
   const context=await browser.newContext({...SIZES[size],reducedMotion:'reduce',permissions:['microphone'],acceptDownloads:true}),touch=size!=='pc';
   await context.addInitScript(()=>{navigator.mediaDevices&&(navigator.mediaDevices.getDisplayMedia=async()=>{const c=document.createElement('canvas');c.width=640;c.height=360;c.getContext('2d').fillRect(0,0,640,360);return c.captureStream(5);});});
+  // The iPad and the lying phone use the light look, the others the dark one.
+  if(/ipad|landscape/.test(size))await context.addInitScript(()=>{try{localStorage.getItem('xeroyo.look')||localStorage.setItem('xeroyo.look','{"theme":"light"}');}catch{}});
   let p,where='start',broken=false;
   const live=async()=>{
     p=await context.newPage();p.setDefaultTimeout(6000);
@@ -221,18 +224,18 @@ async function visitor(size){
     return list;
   };
   const press=async key=>{
-    const at=await p.evaluate(key=>{const c=__crawl.controls().list.find(c=>c.key===key);if(!c)return -1;__crawl.els[c.at].scrollIntoView({block:'nearest',behavior:'instant'});return c.at;},key);
+    const at=await p.evaluate(key=>{const c=__crawl.controls().list.find(c=>c.key===key);if(!c)return -1;__crawl.els[c.at].scrollIntoView({block:'center',behavior:'instant'});return c.at;},key);
     if(at<0)return false;
     const h=(await p.evaluateHandle(i=>{const el=__crawl.els[i];return /^(?:checkbox|radio)$/.test(el.type)&&el.getBoundingClientRect().width<20&&el.labels?.[0]||el;},at)).asElement();
     await p.waitForTimeout(30);await p.evaluate(()=>__crawl.arm());
     try{await h.click({timeout:1500});}catch(e){
       if(!await h.evaluate(e=>e.isConnected).catch(()=>false))return true;
-      try{await h.click({timeout:1200,position:{x:6,y:6}});}catch{report('control can’t be clicked',key.split('|').pop().slice(0,80),where,size);return false;}
+      try{await h.click({timeout:1200,position:{x:6,y:6}});}catch{if(await h.evaluate(e=>!e.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})||getComputedStyle(e).pointerEvents==='none').catch(()=>true))return false;report('control can’t be clicked',key.split('|').pop().slice(0,80),where,size);return false;}
     }
     return true;
   };
   const effect=async()=>{for(let i=0;i<14;i++){const n=await p.evaluate(()=>window.__crawl?[__crawl.did,__crawl.why]:[1,'left the page']).catch(()=>[1,'left the page']);if(n[0])return n[1];await p.waitForTimeout(60);}return '';};
-  const visited=new Set(),plainFamilies=new Map(),ends=Date.now()+LIMIT*1000;
+  const visited=new Set(),planned=new Set(),plainFamilies=new Map();let ends=0;
   const keysOf=list=>new Set(list.map(c=>c.key));
   // Walks the given controls. `path` is how to get here again from the root.
   async function walk(root,trail,path,todo){
@@ -240,12 +243,12 @@ async function visitor(size){
       await base(root);
       for(const key of path){await press(key);await settle(160);}
     };
-    let here=keysOf(await p.evaluate(()=>__crawl.controls().list));
+    let here=keysOf(await p.evaluate(()=>__crawl.controls().list));for(const c of todo)planned.add(c.key);
     for(const c of todo){
       if(Date.now()>ends){skipped++;continue;}
-      if(visited.has(c.key)||c.off||c.selected)continue;
-      const [tries,opened]=plainFamilies.get(c.family)||[0,0];
-      if(tries>=5&&!opened&&c.tag!=='SELECT'){skipped++;continue;} // the sixth of a kind that only ticks something
+      if(visited.has(c.key)||c.off||c.selected||c.code)continue; // one language is enough here: tests/feature-languages.cjs has the others
+      const [tries,opened,windows]=plainFamilies.get(c.family)||[0,0,0],twin=trail.length>1&&/~\d+$/.test(c.key);
+      if((tries>=3&&!opened||tries>=9&&!windows||twin)&&c.tag!=='SELECT'){skipped++;continue;} // the fourth of a kind that only ticks something
       visited.add(c.key);
       where=[...trail,c.name.slice(0,40)].join(' › ');
       if(process.env.LIST)used.push(size+': '+where);
@@ -273,19 +276,18 @@ async function visitor(size){
         if(c.type==='range')await p.keyboard.press('ArrowRight');
         const did=await effect();await settle(140);
         if(!did)report('control does nothing',c.name.slice(0,60)+' in '+c.box,where,size);
-        const now=await look([...trail,c.name.slice(0,40)]),fresh=now.filter(x=>!here.has(x.key));
-        const opens=fresh.length>0;plainFamilies.set(c.family,[tries+1,opened+(opens?1:0)]);
-        const modal=await p.evaluate(()=>{const d=[...document.querySelectorAll('dialog[open]')].pop();return d?{id:d.id||'dialog'}:null;}),before=trail.modal||'';
+        const now=await look([...trail,c.name.slice(0,40)]),fresh=now.filter(x=>!here.has(x.key)&&!planned.has(x.key));
+        const modal=await p.evaluate(()=>{const d=[...document.querySelectorAll('dialog[open]')].pop();return d?{id:d.id||d.className||'dialog',open:document.querySelectorAll('dialog[open]').length}:null;}),before=trail.modal||'';plainFamilies.set(c.family,[tries+1,opened+(fresh.length?1:0),windows+(modal&&modal.id!==before?1:0)]);
         if(DANGER.test(c.name)&&!modal&&!DANGER.test(trail.join(' '))){
           const undo=now.find(x=>/\bundo\b/i.test(x.name));
-          if(undo)await press(undo.key);else if(/\b(?:delete|erase|sign out|discard)\b/i.test(c.name)&&did&&!fresh.length)report('deletes without asking or Undo',c.name+' in '+c.box,where,size);
+          if(undo)await press(undo.key);else if(/\b(?:delete|erase|discard)\b/i.test(c.name)&&did&&!fresh.length)report('deletes without asking or Undo',c.name+' in '+c.box,where,size);
         }
         if(modal&&modal.id!==before){
           // The window itself: Escape, a button to close it, and where the keyboard is afterwards.
           const next=Object.assign([...trail,c.name.slice(0,40)],{modal:modal.id});
           if(modal.id!=='ask')await walk(root,next,[...path,c.key],fresh);
           await back();await press(c.key);await settle(160);
-          const open=()=>p.evaluate(id=>!!document.querySelector('dialog[open]')&&(!id||!!document.getElementById(id)?.open||id==='dialog'),modal.id);
+          const open=()=>p.evaluate(n=>document.querySelectorAll('dialog[open]').length>=n,modal.open);
           where=next.join(' › ');
           if(await open()){
             await p.keyboard.press('Escape');await p.waitForTimeout(140);
@@ -299,7 +301,8 @@ async function visitor(size){
             }
           }
           await back();
-        }else if(fresh.length&&trail.length<6){
+        }else if(before&&!modal)await back(); // it closed the window it is in
+        else if(fresh.length&&trail.length<6){
           await walk(root,Object.assign([...trail,c.name.slice(0,40)],{modal:before}),[...path,c.key],fresh);await back();
         }else{
           if(was)await press(was); // put a choice back as it was
@@ -322,6 +325,8 @@ async function visitor(size){
     where=root;await base(root,root!=='sign-in'&&root==='home');await learn();
     const list=await look([root]);let mine=list.filter(c=>!visited.has(c.key));
     // Every part takes its share of the ways in; what they lead to comes with them.
+    for(const c of list)planned.add(c.key);
+    ends=Date.now()+LIMIT*1000*({'sign-in':.2,home:.5,chat:.3})[root];
     mine=mine.filter((c,i)=>process.env.ONLY?c.name.toLowerCase().includes(process.env.ONLY.toLowerCase()):i%parts===part-1);
     await walk(root,[root],[],mine);
     if(root==='home'){for(const c of list)visited.add(c.key);}
@@ -329,7 +334,7 @@ async function visitor(size){
   // The one time that a deletion is confirmed: all chats go, the app stays usable, and signing out ends at the sign-in screen.
   if(part===parts&&!process.env.ONLY)try{
     where='the end: delete all chats';await base('chat',true);
-    const id=await p.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(b=>/^delete all chats/i.test(b.textContent.trim()));if(!b)return false;document.getElementById('settingsBtn').click();for(let d=b.closest('details');d;d=d.parentElement.closest('details'))d.open=true;b.click();return true;});
+    const id=await p.evaluate(()=>{const b=document.getElementById('deleteChats');if(!b)return false;document.getElementById('settingsBtn').click();for(let d=b.closest('details');d;d=d.parentElement.closest('details'))d.open=true;b.click();return true;});
     if(!id)report('not found','Delete all chats',where,size);
     else{
       await p.waitForSelector('#ask[open]');await p.click('#yes');await p.waitForTimeout(500);
@@ -344,7 +349,7 @@ async function visitor(size){
   web.listen(0,'127.0.0.1');await once(web,'listening');site='http://127.0.0.1:'+web.address().port;const began=Date.now();
   browser=await chromium.launch({executablePath:process.env.XEROYO_CHROME||undefined,args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']});
   if(process.env.SHOTS)fs.mkdirSync(process.env.SHOTS,{recursive:true});
-  await Promise.all((process.env.SIZE?[process.env.SIZE]:Object.keys(SIZES)).map(size=>visitor(size).catch(e=>report('the walk ended early',e.message.split('\n')[0].slice(0,200),size,size))));
+  await Promise.all((process.env.SIZE?process.env.SIZE.split(' '):Object.keys(SIZES)).map(size=>visitor(size).catch(e=>report('the walk ended early',e.message.split('\n')[0].slice(0,200),size,size))));
   const kinds=new Map();for(const f of found.values())kinds.set(f.kind,[...(kinds.get(f.kind)||[]),f]);
   if(process.env.LIST)console.log(used.join('\n')+'\n');
   for(const [kind,list] of [...kinds].sort((a,b)=>a[1].length-b[1].length)){

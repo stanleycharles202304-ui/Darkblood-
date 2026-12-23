@@ -33,7 +33,7 @@ async function begin(){
   const reduce=new Reducer(audio.sampleRate),node=new AudioWorkletNode(audio,"xeroyo-mic"),source=audio.createMediaStreamSource(stream);
   source.connect(node);node.connect(audio.destination);
   r.bar=liveBar("meetingBar",{icon:"mic",label:"Recording"});r.bar.el.classList.add("recording");
-  r.pause=r.bar.button("Pause",()=>{r.paused=!r.paused;stream.getAudioTracks().forEach(t=>t.enabled=!r.paused);if(r.paused)cut(r);r.pause.textContent=r.paused?"Continue":"Pause";r.bar.el.classList.toggle("paused",r.paused);show(r);});
+  r.pause=r.bar.button("Pause",()=>{if(held(r))return audio.resume().catch(()=>{});r.paused=!r.paused;stream.getAudioTracks().forEach(t=>t.enabled=!r.paused);if(r.paused)cut(r);r.bar.el.classList.toggle("paused",r.paused);show(r);});
   r.bar.button("Finish",()=>finish(r),"btn-primary");
   r.bar.button("Discard",async()=>{if(await kit.ask("Discard this recording?","What was written down so far is deleted.","Discard")){end(r);forget();}},"btn-ghost");
   node.port.onmessage=e=>{
@@ -51,11 +51,14 @@ async function begin(){
   document.addEventListener("visibilitychange",r.wake);r.wake();show(r);
 }
 const seconds=r=>r.at+r.length/RATE;
+// The device took the microphone away for a moment, for example for a phone call.
+const held=r=>!r.paused&&!r.finishing&&r.audio.state!=="running";
 function show(r){
   r.bar.title((r.finishing?"Writing it down ":r.paused?"Paused ":"Recording ")+clock(seconds(r)));
   r.bar.el.style.setProperty("--level",Math.min(1,r.level*6).toFixed(2));
-  const last=r.lines.findLast(l=>l.text);
-  r.bar.say(r.failed?"The voice service is busy. Xeroyo keeps trying, nothing is lost.":r.audio.state!=="running"&&!r.paused?"The device paused the microphone. Tap Continue or keep Xeroyo open.":last?"… "+last.text.slice(-90):r.waiting?"Writing down the first part…":"Keep Xeroyo open. The words appear here after a while.");
+  const last=r.lines.findLast(l=>l.text),go=r.paused||held(r)?"Continue":"Pause";
+  if(r.pause.textContent!==go)r.pause.textContent=go;
+  r.bar.say(r.failed?"The voice service is busy. Xeroyo keeps trying, nothing is lost.":held(r)?"The device paused the microphone. Tap Continue or keep Xeroyo open.":last?"… "+last.text.slice(-90):r.waiting?"Writing down the first part…":"Keep Xeroyo open. The words appear here after a while.");
 }
 function cut(r){
   if(!r.length)return;
@@ -63,13 +66,13 @@ function cut(r){
   const line={at:r.at,text:""};
   r.lines.push(line);r.at+=r.length/RATE;r.part=[];r.length=0;r.waiting++;
   r.queue=r.queue.then(async()=>{
-    for(let round=0;;round++){
+    for(let late=0;;){
       try{line.text=await hear(data,r.stop.signal,3);r.failed=0;break;}
       catch(e){
         if(r.stop.signal.aborted)return;
         r.failed++;
         // While the meeting runs there is time to wait. At the end people want their notes.
-        if(r.finishing&&round>=2||round>=10){line.text="[this part could not be turned into text]";break;}
+        if(r.finishing&&late++>=2||r.waiting>60){line.text="[this part could not be turned into text]";break;}
         await new Promise(ok=>setTimeout(ok,r.finishing?4000:15000));
         if(r.stop.signal.aborted)return;
       }
