@@ -59,6 +59,29 @@ const shot=(p,name)=>SHOTS?p.screenshot({path:path.join(SHOTS,name+'.png')}):nul
   const lastImage=p=>p.evaluate(async()=>{const m=(await import('/kit.js')).kit.current().messages.at(-1);if(!m.image)throw Error('no picture: '+m.content);return m.image;});
 
   const list=[
+  ()=>check('Odd file names, a draft that stays, and signing out forgets the sound consent',async()=>{
+    const {p,calls}=await open(()=>sse('ok'),{other:()=>plain('Title: X\n\n'+'Hello page. '.repeat(40))});
+    const put=(name,text)=>p.evaluate(async([n,t])=>{(await import('/kit.js')).kit.tray.add([new File([t],n)]);},[name,text]);
+    await put('<img src=x onerror="window.hit=1">.txt','<script>window.hit=2</script> first');await put('\u202Etxt.exe.md','second');await ready(p);
+    assert.match(await p.locator('.file-chip').nth(1).innerText(),/^txt\.exe\.md/);await p.locator('.file-open').first().click();await p.keyboard.press('Escape');
+    await p.fill('#input','my draft');await p.click('#attachBtn');await p.click('[data-plus=summarise]');await p.fill('#pageLink','example.org/news');await p.keyboard.press('Enter');await done(p);
+    assert.equal(await p.inputValue('#input'),'my draft');assert.equal(await p.locator('#attachments .file-chip').count(),2);assert(!lastText(calls.at(-1)).includes('second'));
+    await p.click('#sendBtn');await p.waitForFunction(()=>document.querySelectorAll('.user').length===2&&document.getElementById('stopBtn').hidden);
+    assert(lastText(calls.at(-1)).includes('second'));assert.equal(await p.evaluate(()=>window.hit),undefined);
+    await p.evaluate(()=>localStorage.setItem('xeroyo.soundOnline','1'));await p.click('#accountBtn');await p.click('#logout');
+    await p.waitForSelector('#authForm:visible');assert.equal(await p.evaluate(()=>localStorage.getItem('xeroyo.soundOnline')),null);
+    await p.context().close();
+  }),
+  ()=>check('A meeting goes on after the device took the microphone, and while the voice service is down',async()=>{
+    let down=true;const {p,calls}=await open(b=>isSound(b)?(down?503:said('Anna buys the seeds.')):sse('notes'));
+    await p.evaluate(()=>{const A=window.AudioContext;window.AudioContext=class extends A{constructor(...a){super(...a);window.ctx=this;}};});
+    await p.click('#attachBtn');await p.click('[data-plus=meeting]');await p.check('#meeting input');await p.click('#meeting [data-go]');
+    const button=text=>p.locator('#meetingBar .btn',{hasText:text});
+    await button('Pause').waitFor();await p.waitForTimeout(1200);await p.evaluate(()=>window.ctx.suspend());await button('Continue').click();
+    await button('Pause').waitFor();assert.equal(await p.evaluate(()=>window.ctx.state),'running');
+    await button('Pause').click();await p.waitForTimeout(1000);down=false;await button('Finish').click();await done(p);
+    assert(lastText(calls.at(-1)).includes('Anna buys the seeds.'));await p.context().close();
+  }),
   ()=>check('Every kind of file is read, and dangerous ones are stopped',async()=>{
     const {p}=await open(()=>sse('ok'));
     const read=(name,bytes)=>p.evaluate(async([n,d])=>{const {readFile}=await import('/files.js');try{return await readFile(new File([Uint8Array.from(atob(d),c=>c.charCodeAt(0))],n));}catch(e){return {error:e.message};}},[name,(bytes||fs.readFileSync(F(name))).toString('base64')]);

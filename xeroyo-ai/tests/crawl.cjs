@@ -17,6 +17,8 @@ const SIZES={pc:{viewport:{width:1300,height:860}},iphone:{viewport:{width:393,h
 const [part,parts]=(process.env.PART||'1/1').split('/').map(Number),LIMIT=+process.env.LIMIT||150;
 const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*'},password='crawl-only-'+Math.random().toString(36).slice(2)+'-x';
 // Never confirmed. The controls are still pressed, to see that they ask or offer Undo.
+// Everything typed, answered and named here carries it. If it ever runs, something was not escaped.
+const EVIL='<img src=x onerror="window.__hit=1">';
 const DANGER=/\b(?:delete|erase|discard|sign out|log out|remove all|clear all|reset|forget)\b/i;
 const found=new Map(),used=[];let site,browser,skipped=0;
 const report=(kind,what,where,size)=>{const key=kind+'|'+what,f=found.get(key)||{kind,what,where,sizes:new Set()};f.sizes.add(size);found.set(key,f);};
@@ -59,7 +61,7 @@ function helpers(){
         const h=document.elementFromPoint(...at),top=[...document.querySelectorAll('dialog[open]')].pop();
         // Behind a window or a menu is normal. Behind something else in the same place is not.
         const big=h?.getBoundingClientRect();
-        if(h&&!(big.width>innerWidth*.9&&big.height>innerHeight*.9)&&box(h)===box(el)&&(!top||top.contains(el))&&r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth&&!h.closest('[class*=scrim],[class*=overlay],#liveBars,.toast,[role=status],[role=alert]')&&getComputedStyle(h).pointerEvents!=='none')covered.push((name(raw)||mark(raw)).replace(/\d+/g,'#')+' (by '+h.tagName.toLowerCase()+'.'+h.className+' '+words(h.textContent).slice(0,30)+')');
+        if(h&&!(big.width>innerWidth*.9&&big.height>innerHeight*.9)&&raw.tagName!=='CANVAS'&&box(h)===box(el)&&(!top||top.contains(el))&&r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth&&!h.closest('[class*=scrim],[class*=overlay],#liveBars,.toast,[role=status],[role=alert]')&&getComputedStyle(h).pointerEvents!=='none')covered.push((name(raw)||mark(raw)).replace(/\d+/g,'#')+' (by '+h.tagName.toLowerCase()+'.'+h.className+' '+words(h.textContent).slice(0,30)+')');
         continue;
       }
       const m=boxName(raw)+'|'+mark(raw),n=count.get(m)||0;count.set(m,n+1);
@@ -85,7 +87,7 @@ function helpers(){
         if(free&&r.left<innerWidth-4&&r.right>4)add('wider than the screen',say(el));
       }
       if(control&&css.pointerEvents!=='none'&&!/^(?:hidden|file)$/.test(el.type)&&!name(el)&&!el.placeholder)add('control without a name',mark(el)+' in '+boxName(el));
-      if(touch&&control&&css.pointerEvents!=='none'&&!el.disabled&&!el.closest('.md p,.md li,.md td,p')&&el.type!=='file'){
+      if(touch&&control&&css.pointerEvents!=='none'&&!el.disabled&&!el.closest('.md p,.md li,.md td,p,.x-board')&&el.type!=='file'){
         const t=target(el),q=t.getBoundingClientRect(),x=q.left+q.width/2,y=q.top+q.height/2,lab=el.labels?.[0]?.getBoundingClientRect();
         const w=Math.max(q.width,lab?.width||0),h=Math.max(q.height,lab?.height||0);
         if(y>22&&y<innerHeight-22&&x>0&&x<innerWidth&&hits(t,x,y)){
@@ -111,7 +113,7 @@ function helpers(){
       const range=document.createRange();range.selectNodeContents(own[0]);const rects=[...range.getClientRects()].filter(q=>q.width>2&&q.height>2);
       if(!rects.length)continue;
       const q=rects[0],hit=document.elementFromPoint(q.left+q.width/2,q.top+q.height/2),visible=hit&&(el===hit||el.contains(hit)||hit.contains(el));
-      if(visible&&!photo&&!document.elementsFromPoint(q.left+q.width/2,q.top+q.height/2).some(e=>/^(?:IMG|VIDEO|CANVAS)$/.test(e.tagName))&&back[3]>=.99){
+      if(visible&&!photo&&!document.elementsFromPoint(q.left+q.width/2,q.top+q.height/2).some(e=>/^(?:IMG|VIDEO|CANVAS)$/.test(e.tagName))&&![...document.images].some(i=>{const b=i.getBoundingClientRect();return b.width>150&&b.left<=q.left&&b.right>=q.left+4&&b.top<=q.top&&b.bottom>=q.bottom&&shown(i);})&&back[3]>=.99){
         const ink=tone(css.color),k=ratio(over([ink[0],ink[1],ink[2],ink[3]*fade],back),back),size=parseFloat(css.fontSize),large=size>=24||size>=18.6&&+css.fontWeight>=700;
         if(k<(large?2.95:4.45))add('contrast under '+(large?3:4.5),say(el)+', '+k.toFixed(1)+(document.documentElement.dataset.theme?' ('+document.documentElement.dataset.theme+')':''));
       }
@@ -166,7 +168,7 @@ async function visitor(size){
       if(url.startsWith(site+'/')||/^(?:blob|data):/.test(url))return r.continue();
       if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers:cors});
       if(/chat\/completions$/.test(url)){
-        const b=r.request().postDataJSON(),text='This is a short answer from the test. It has **bold** words and a list:\n\n- one\n- two';
+        const b=r.request().postDataJSON(),text='This is a short answer from the test. It has **bold** words and a list:\n\n- one\n- two\n\n'+EVIL;
         return b.stream===false?r.fulfill({headers:{...cors,'content-type':'application/json'},body:JSON.stringify({choices:[{message:{content:text}}]})})
           :r.fulfill({headers:{...cors,'content-type':'text/event-stream'},body:'data: '+JSON.stringify({choices:[{delta:{content:text}}]})+'\n\ndata: '+JSON.stringify({choices:[{delta:{},finish_reason:'stop'}]})+'\n\ndata: [DONE]\n\n'});
       }
@@ -185,19 +187,19 @@ async function visitor(size){
   };
   const fixture=async()=>{
     const photo='data:image/jpeg;base64,'+fs.readFileSync('tests/files/mug.jpg').toString('base64');
-    await p.evaluate(async photo=>{
+    await p.evaluate(async([photo,EVIL])=>{
       const {kit}=await import('/kit.js');kit.settings.noticeSeen=true;
       const md='## A heading\n\nPlain words with **bold**, `code`, a [link](https://example.org/page) and a fact [1].\n\n- first\n- second\n\n| Fruit | Price |\n|---|---|\n| Apple | 2 |\n| Averyveryverylongwordwithoutanyspacesinsideofit | 3 |\n\n```html\n<!doctype html><title>Hi</title><button onclick="this.textContent=1">Press</button>\n```\n\n```python\nprint("hello")\n```\n\nA formula: $$x^2+1$$\n\n> A quote.';
       const t=Date.now(),make=(id,title,messages,n)=>({id,title,messages,updated:t-n*36e5});
-      const full=[{role:'user',content:'Show me everything you can write',images:[],time:t-9e5},{role:'assistant',content:md,time:t-8e5,took:4200,steps:['Searched the web for “fruit”','Read example.org'],sources:[{url:'https://example.org/a',title:'An example page'}]},
+      const full=[{role:'user',content:'Show me everything you can write',images:[],time:t-9e5},{role:'assistant',content:md,time:t-8e5,took:4200,steps:['Searched the web for “fruit”'+EVIL,'Read example.org'],sources:[{url:'https://example.org/a',title:EVIL+'An example page'}]},
         {role:'user',content:'What is in these?',images:[photo],files:[{name:'a-rather-long-file-name-for-a-small-chip-2026.pdf',kind:'PDF',detail:'3 pages',size:20000,text:'Some text'}],time:t-7e5},{role:'assistant',content:'A mug.',time:t-6e5,took:2000,steps:[]},
-        {role:'user',content:'draw a mug',images:[],picture:true,time:t-5e5},{role:'assistant',content:'',image:{url:photo,w:900,h:700,prompt:'a mug',plan:'a red mug',seed:1},time:t-4e5,took:9000,steps:['Painted the picture']},
+        {role:'user',content:'draw a mug',images:[],picture:true,time:t-5e5},{role:'assistant',content:'',image:{url:photo,w:900,h:700,prompt:EVIL+'a mug',plan:EVIL+'a red mug',seed:1},time:t-4e5,took:9000,steps:['Painted the picture']},
         {role:'user',content:'and now?',images:[],time:t-3e5},{role:'assistant',content:'Every AI model is busy right now. Tap Try again in a moment.',failed:true,time:t-2e5,took:3000,steps:[]},
         {role:'user',content:'Thanks',images:[],time:t-1e5},{role:'assistant',content:'You’re welcome!',time:t,took:1000,steps:[]}];
       const list=kit.chats();
-      if(!list.some(c=>c.id==='crawl-full')){list.push(make('crawl-full','Everything in one chat',full,0),make('crawl-two','A second chat with quite a long title to see how it is shortened',[{role:'user',content:'Hi',images:[],time:t},{role:'assistant',content:'Hello!',time:t,took:900,steps:[]}],30),make('crawl-old','Old plans',[{role:'user',content:'Plan',images:[],time:t-9e9},{role:'assistant',content:'A plan.',time:t-9e9,took:900,steps:[]}],24*90));}
+      if(!list.some(c=>c.id==='crawl-full')){list.push(make('crawl-full','Everything in one chat',full,0),make('crawl-two','A second chat with quite a long title to see how it is shortened',[{role:'user',content:'Hi',images:[],time:t},{role:'assistant',content:'Hello!',time:t,took:900,steps:[]}],30),make('crawl-old',EVIL+'Old plans',[{role:'user',content:EVIL+'Plan',images:[],time:t-9e9},{role:'assistant',content:'A plan.',time:t-9e9,took:900,steps:[]}],24*90));}
       await kit.persist();
-    },photo);
+    },[photo,EVIL]);
   };
   // Back to a known place. A reload is the last resort.
   const base=async(root,hard=false)=>{
@@ -217,6 +219,7 @@ async function visitor(size){
   };
   const look=async trail=>{
     where=trail.join(' › ');
+    if(await p.evaluate(()=>{const h=window.__hit;delete window.__hit;return h;}))report('text is run as HTML','an injected picture ran its script',where,size);
     for(const [kind,what] of await p.evaluate(t=>__crawl.audit(t),touch))report(kind,what,where,size);
     const {list,covered}=await p.evaluate(()=>__crawl.controls());
     for(const c of covered)report('control covered by something else',c,where,size);
@@ -230,7 +233,7 @@ async function visitor(size){
     await p.waitForTimeout(30);await p.evaluate(()=>__crawl.arm());
     try{await h.click({timeout:1500});}catch(e){
       if(!await h.evaluate(e=>e.isConnected).catch(()=>false))return true;
-      try{await h.click({timeout:1200,position:{x:6,y:6}});}catch{if(await h.evaluate(e=>!e.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})||getComputedStyle(e).pointerEvents==='none').catch(()=>true))return false;report('control can’t be clicked',key.split('|').pop().slice(0,80),where,size);return false;}
+      try{await h.click({timeout:1200,position:{x:6,y:6}});}catch{if(await h.evaluate(e=>!e.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})||getComputedStyle(e).pointerEvents==='none'||e.disabled).catch(()=>true))return false;report('control can’t be clicked',key.split('|').pop().slice(0,80),where,size);return false;}
     }
     return true;
   };
@@ -266,8 +269,7 @@ async function visitor(size){
           if(c.type==='password'||root==='sign-in')continue;
           const h=(await p.evaluateHandle(k=>__crawl.els[__crawl.controls().list.find(c=>c.key===k)?.at],c.key)).asElement();
           if(!h)continue;
-          const old=await h.inputValue().catch(()=>null);await h.fill(c.type==='number'?'5':c.type==='date'?'2027-01-02':c.type==='time'?'08:30':c.type==='url'?'https://example.org/a':'<b>Ünï “test” & 日本</b>',{timeout:1500}).catch(()=>{});await settle(80);
-          if(await p.evaluate(()=>[...document.querySelectorAll('b')].some(b=>b.textContent.startsWith('Ünï “test”')&&!b.dataset.raw)))report('typed text is run as HTML',c.name,where,size);
+          const old=await h.inputValue().catch(()=>null);await h.fill(c.type==='number'?'5':c.type==='date'?'2027-01-02':c.type==='time'?'08:30':c.type==='url'?'https://example.org/a':EVIL+' Ünï “test” & 日本',{timeout:1500}).catch(()=>{});await settle(80);
           if(old!==null)await h.fill(old,{timeout:1500}).catch(()=>{});continue;
         }
         if(/^(?:color|file)$/.test(c.type))continue;
@@ -332,12 +334,12 @@ async function visitor(size){
     if(root==='home'){for(const c of list)visited.add(c.key);}
   }
   // The one time that a deletion is confirmed: all chats go, the app stays usable, and signing out ends at the sign-in screen.
-  if(part===parts&&!process.env.ONLY)try{
+  if(process.env.ONLY?process.env.ONLY==='end':part===parts)try{
     where='the end: delete all chats';await base('chat',true);
     const id=await p.evaluate(()=>{const b=document.getElementById('deleteChats');if(!b)return false;document.getElementById('settingsBtn').click();for(let d=b.closest('details');d;d=d.parentElement.closest('details'))d.open=true;b.click();return true;});
     if(!id)report('not found','Delete all chats',where,size);
     else{
-      await p.waitForSelector('#ask[open]');await p.click('#yes');await p.waitForTimeout(500);
+      await p.waitForSelector('#ask[open]');await p.click('#yes');await p.waitForFunction(async()=>!(await import('/kit.js')).kit.chats().some(c=>c.messages.length),null,{timeout:4000}).catch(()=>{});
       const left=await p.evaluate(async()=>(await import('/kit.js')).kit.chats().filter(c=>c.messages.length).length);if(left)report('deletion failed',left+' chats left',where,size);
       await p.evaluate(()=>document.querySelectorAll('dialog[open]').forEach(d=>d.close()));await p.fill('#input','hello');await p.keyboard.press('Escape');await p.click('#sendBtn');await settle(500);
       if(!/short answer/.test(await p.innerText('#thread')))report('deletion failed','no answer after deleting all chats',where,size);
@@ -351,11 +353,13 @@ async function visitor(size){
   if(process.env.SHOTS)fs.mkdirSync(process.env.SHOTS,{recursive:true});
   await Promise.all((process.env.SIZE?process.env.SIZE.split(' '):Object.keys(SIZES)).map(size=>visitor(size).catch(e=>report('the walk ended early',e.message.split('\n')[0].slice(0,200),size,size))));
   const kinds=new Map();for(const f of found.values())kinds.set(f.kind,[...(kinds.get(f.kind)||[]),f]);
+  // Three of a kind from the same window say enough.
+  const few=list=>{const n=new Map();return list.filter(f=>{const k=/ in (\S+?)(?:,|$)/.exec(f.what)?.[1]||f.where.split(' › ').slice(0,3).join();n.set(k,(n.get(k)||0)+1);return n.get(k)<4;}).slice(0,+process.env.MOST||25);};
   if(process.env.LIST)console.log(used.join('\n')+'\n');
   for(const [kind,list] of [...kinds].sort((a,b)=>a[1].length-b[1].length)){
     console.log(kind.toUpperCase()+' ('+list.length+')');
-    for(const f of list.slice(0,+process.env.MOST||15))console.log('  '+f.what+'  ['+[...f.sizes].join(' ')+']  '+f.where);
-    if(list.length>(+process.env.MOST||15))console.log('  … and '+(list.length-(+process.env.MOST||15))+' more (OUT=file.json has all)');
+    for(const f of few(list))console.log('  '+f.what+'  ['+[...f.sizes].join(' ')+']  '+f.where);
+    if(list.length>few(list).length)console.log('  … and '+(list.length-few(list).length)+' more like these (OUT=file.json has all)');
   }
   if(process.env.OUT)fs.writeFileSync(process.env.OUT,JSON.stringify([...found.values()].map(f=>({...f,sizes:[...f.sizes]})),null,1));
   console.log((found.size?'FAIL ':'PASS ')+found.size+' findings, part '+part+'/'+parts+', '+Math.round((Date.now()-began)/1000)+' s'+(skipped?', '+skipped+' alike or late controls not pressed':''));

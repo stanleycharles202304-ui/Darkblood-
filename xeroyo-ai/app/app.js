@@ -913,7 +913,7 @@ async function leave(switching){
     if(switching)try{sessionStorage.setItem("xeroyo.switching","1");}catch{}
   }catch(err){$("accountError").textContent=err.message;return;}
   finally{$("logout").disabled=$("switchPerson").disabled=false;}
-  call.end();recog?.abort();stopReading();
+  call.end();recog?.abort();stopReading();hooks.stop.forEach(f=>{try{f();}catch{}});
   $("app").hidden=true;$("account").close();$("thread").replaceChildren();$("chatList").replaceChildren();
   $("settingsForm").reset();
   location.reload();
