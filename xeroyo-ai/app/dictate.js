@@ -1,11 +1,13 @@
 // Voice typing for the message box and the translator, in the language set under "I speak". It uses the recognizer of
 // the system. Where there is none, as in the Windows app, short clips go to the same online service as calls.
-import {kit} from "./kit.js";
+import {kit,hooks} from "./kit.js";
 import {Ear,wav,transcribe} from "./call.js";
 import {speechLanguage} from "./voices.js";
 
 const Recognizer=window.SpeechRecognition||window.webkitSpeechRecognition;
 const agreed=()=>{try{return localStorage.getItem("xeroyo.callOnline")==="1";}catch{return false;}};
+// The next person on this device is asked again.
+hooks.stop.push(()=>{try{localStorage.removeItem("xeroyo.callOnline");}catch{}});
 export const canDictate=()=>!!Recognizer&&!window.xeroyoDesktop||!!navigator.mediaDevices?.getUserMedia&&!!window.AudioWorkletNode;
 
 // onText(text) gets everything that was said so far. onLevel(0..1) follows the voice. onEnd() comes once, at the end.
