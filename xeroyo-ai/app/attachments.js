@@ -1,6 +1,7 @@
 // What a message carries besides its words: files, and the pictures that belong to them.
 // Older chats have one file in m.file, newer ones a list in m.files.
-export const filesOf=m=>Array.isArray(m?.files)?m.files:m?.file?[m.file]:[];
+// A damaged entry from an old backup must not keep the whole chat from opening.
+export const filesOf=m=>(Array.isArray(m?.files)?m.files:[m?.file]).filter(f=>f&&typeof f==="object"&&typeof f.name==="string");
 export const imagesOf=m=>[...(m?.images||[]),...filesOf(m).flatMap(f=>f.images||[])];
 export const KEEP=1000000, ROOM=400000; // characters kept of one file, and given to the AI at once
 export const size=n=>n<1000?n+" B":n<1e6?Math.round(n/1000)+" KB":n<1e9?(n/1e6).toFixed(n<1e7?1:0)+" MB":(n/1e9).toFixed(1)+" GB";

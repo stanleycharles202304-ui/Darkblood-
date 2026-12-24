@@ -117,6 +117,8 @@ let toastTimer;
 // action: {label,run}, a button in the toast such as Undo.
 function toast(text, ms = 3200, action) {
   const t = $("toast");
+  // Over an open window it would lie behind the dimmed page. iOS 16 can't lift it.
+  if(t.showPopover){t.removeAttribute("popover");if(document.querySelector("dialog[open]")){t.setAttribute("popover","manual");t.showPopover();}}
   t.textContent = text; t.classList.add("show");t.classList.toggle("with-action",!!action);
   if(action){
     const b=document.createElement("button");b.type="button";b.textContent=action.label;
@@ -746,6 +748,10 @@ function fillPrompt(text){
 $("closeNav").onclick=()=>{
   closeNav();if(!matchMedia("(max-width: 840px)").matches)$("app").classList.add("compact");
 };
+// A window that was opened from a menu has nothing to give the keyboard back to, because the menu is gone. On a phone that would open the keys.
+document.addEventListener("close",()=>setTimeout(()=>{
+  if(document.activeElement===document.body&&!document.querySelector("dialog[open]")&&!$("app").hidden&&matchMedia("(pointer:fine)").matches)$("input").focus({preventScroll:true});
+}),true);
 // Every way of closing Settings keeps the choices, so nothing is lost.
 $("settings").addEventListener("close",async()=>{
   const before=JSON.stringify(settings);
@@ -932,7 +938,7 @@ async function leave(switching){
     await stopAll();
   }catch(err){$("accountError").textContent=err.message;return;}
   finally{$("logout").disabled=$("switchPerson").disabled=false;}
-  call.end();recog?.abort();stopReading();
+  call.end();recog?.abort();stopReading();hooks.stop.forEach(f=>{try{f();}catch{}});
   $("app").hidden=true;$("account").close();$("thread").replaceChildren();$("chatList").replaceChildren();
   $("settingsForm").reset();
   location.reload();

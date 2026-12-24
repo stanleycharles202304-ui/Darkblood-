@@ -4,7 +4,8 @@ import {size} from "./attachments.js";
 import {isPicture} from "./files.js";
 const FILES=12,PICTURES=8;
 const holder=()=>document.getElementById("attachments");
-const cut=name=>name.length>100?name.slice(0,60)+"…"+name.slice(-39):name;
+// Signs that turn the writing direction could make "x.exe" look like "exe.x".
+const cut=full=>{const name=full.replace(/[\u202a-\u202e\u2066-\u2069\u0000-\u001f]/g,"");return name.length>100?name.slice(0,60)+"…"+name.slice(-39):name;};
 export const iconFor=f=>f.icon||(/^(?:Video)$/.test(f.kind)?"film":f.kind==="Sound"?"audio-lines":f.code?"file-code":"file-text");
 export const about=f=>[f.kind,f.detail,f.size?size(f.size):"",f.note].filter(Boolean).join(" · ");
 // What Xeroyo got out of a file, so nobody has to guess whether it was read.
@@ -13,7 +14,7 @@ export function showFile(f){
   view.el.querySelector("h2").dataset.raw="";
   for(const url of f.images||[]){const img=new Image();img.src=url;img.alt="";view.body.querySelector(".file-pictures").append(img);}
   const text=f.text||"";
-  view.body.querySelector("pre").textContent=text.length>200000?text.slice(0,200000)+"\n\n… "+(text.length-200000).toLocaleString("en")+" more characters":text;
+  view.body.querySelector("pre").textContent=text.length>200000?text.slice(0,200000)+"\n\n… "+kit.number(text.length-200000)+" more characters":text;
   view.el.addEventListener("close",()=>view.el.remove());view.open();
 }
 export function fileChip(f,{remove,open=()=>showFile(f)}={}){
