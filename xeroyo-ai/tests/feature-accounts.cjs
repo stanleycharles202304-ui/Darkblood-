@@ -227,10 +227,10 @@ check('Large accounts arrive in parts, one chat that is too big does not hold up
 });
 check('The update check compares versions correctly and links only to the project',async()=>{
   const d=await device({server:false}),p=await d.page();await create(p,'Studio');await openAccount(p);
-  for(const [tag,text] of [['v3.2.0',/No newer/],['v3.1.9',/No newer/],['v3.2.1',/v3\.2\.1 is available/],['v4.0.0',/is available/],['v10.0.0"><img src=x>',/Couldn’t verify/]]){
+  for(const [tag,text] of [['v4.0.0',/No newer/],['v3.1.9',/No newer/],['v4.0.1',/v4\.0\.1 is available/],['v5.0.0',/is available/],['v10.0.0"><img src=x>',/Couldn’t verify/]]){
     d.release=tag;await p.click('#checkUpdates');await p.waitForFunction(()=>!document.getElementById('checkUpdates').disabled);assert.match(await p.innerText('#updateInfo'),text,tag);
   }
-  assert.equal(await p.locator('#updateInfo img').count(),0);assert.equal(await p.locator('.update span').innerText(),'Xeroyo AI · 3.2.0');
+  assert.equal(await p.locator('#updateInfo img').count(),0);assert.equal(await p.locator('.update span').innerText(),'Xeroyo AI · 4.0.0');
   await d.context.close();
 });
 check('Forgot password says when there is no such account',async()=>{

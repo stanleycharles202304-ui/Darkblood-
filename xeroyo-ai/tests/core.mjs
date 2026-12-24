@@ -33,7 +33,7 @@ console.log("The Windows app can serve every file.");
 for(const dir of ['ios-app','desktop']){
  const pkg=JSON.parse(readFileSync(root+dir+'/package.json'));
  const lock=JSON.parse(readFileSync(root+dir+'/package-lock.json'));
- assert.equal(pkg.version,'3.2.0');assert.equal(pkg.version,lock.version);assert.equal(lock.packages[''].version,pkg.version);
+ assert.equal(pkg.version,'4.0.0');assert.equal(pkg.version,lock.version);assert.equal(lock.packages[''].version,pkg.version);
 }
 const html=readFileSync(root+'app/index.html','utf8');
 const names=[...html.matchAll(/\sid="([^"]+)"/g)].map(m=>m[1]);assert.equal(new Set(names).size,names.length);

@@ -76,7 +76,7 @@
 /* Phones: on the photo, clear of the title */
 @media(max-width:760px),(max-height:510px){
   .access-right{position:static;isolation:isolate}
-  #languageBtn{top:calc(var(--top) + 10px);inset-inline-end:12px;color:#f7f3ec;background:#0b0f1080;border-color:#ffffff40;padding-inline:11px}
+  #languageBtn{top:calc(var(--top) + 10px);inset-inline-end:12px;color:#f7f3ec;background:#0b0f10c4;border-color:#ffffff40;padding-inline:11px}
   #languageBtn .icon{color:inherit}
   #languageBtn .icon:last-child{display:none}
 }
