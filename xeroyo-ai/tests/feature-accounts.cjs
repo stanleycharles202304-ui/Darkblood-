@@ -162,6 +162,8 @@ check('Two windows keep each other’s settings, chats and data',async()=>{
   assert.equal(await r.evaluate(async()=>(await import('./kit.js')).kit.data('notes',[]).length),2);
   await r.evaluate(async()=>{const {kit}=await import('./kit.js');kit.removeChat(kit.chats()[0].id);});await r.waitForTimeout(400);await say(p,'fourth');await say(q,'fifth');
   const names=await chats(await d.page().then(async x=>{await inside(x);return x;}));assert.ok(names.length<=2,'copies: '+names);
+  await p.evaluate(()=>document.getElementById('logout').click());
+  for(const x of [p,q,r]){await x.waitForSelector('#authForm:visible');assert(!(await x.innerText('body')).includes('left one'));}
   await d.context.close();
 });
 check('Offline: opens, takes messages, survives closing, and syncs later',async()=>{

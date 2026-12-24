@@ -96,6 +96,7 @@ function session({id,salt,rev=0,recovery},key,{state,known=new Map(),core="",dam
     throw new Error("Another window keeps saving. Try again in a moment.");
   }
   return {
+    id,
     state,on,damaged,
     remember:()=>remember({id,key}),
     save:()=>enqueue(store),

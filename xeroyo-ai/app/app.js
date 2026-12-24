@@ -909,6 +909,14 @@ $("logout").onclick=()=>leave(false);
 $("switchPerson").onclick=()=>leave(true);
 // Also takes back planned notifications: the next person must not see these reminders.
 const stopAll=()=>Promise.race([Promise.allSettled(hooks.stop.map(async f=>f())),new Promise(r=>setTimeout(r,2500))]);
+// Signing out in one window closes the other windows of the same person too.
+const exits=globalThis.BroadcastChannel?new BroadcastChannel("xeroyo:exit"):null;
+if(exits)exits.onmessage=async e=>{
+  if(!profile||e.data!==profile.id)return;
+  $("app").hidden=true;$("thread").replaceChildren();$("chatList").replaceChildren();
+  call.end();recog?.abort();stopReading();controller?.abort();
+  await stopAll();location.reload();
+};
 // Switching keeps a shared account on this device, encrypted and locked with its password, so coming back is quick.
 async function leave(switching){
   if(controller){$("accountError").textContent="Finish or stop the response before signing out.";return;}
@@ -919,7 +927,7 @@ async function leave(switching){
     const left=switching?null:await profile.logout?.();
     if(left?.kept&&!await ask("Sign out before everything is synced?","The server can’t be reached. What isn’t synced stays encrypted on this device and is sent the next time you sign in here.","Sign out"))return;
     if(profile.leave)await profile.leave();
-    await forget();
+    await forget();exits?.postMessage(profile.id);
     if(switching)try{sessionStorage.setItem("xeroyo.switching","1");}catch{}
     await stopAll();
   }catch(err){$("accountError").textContent=err.message;return;}

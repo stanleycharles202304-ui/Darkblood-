@@ -248,7 +248,7 @@ function session(row,key,{core,state,known,base,damaged=0,fresh=false},{changed,
   document.addEventListener("visibilitychange",wake);addEventListener("online",wake);
 
   const self={
-    state,shared:true,damaged,status:"Synced",on:{},call,sync,pending,
+    id,state,shared:true,damaged,status:"Synced",on:{},call,sync,pending,
     async remember(){await remember({endpoint,id,key});if(!trusted){trusted=true;await enqueue(keep);}},
     start(){sync();},
     async first(){await pull();await enqueue(keep);},
