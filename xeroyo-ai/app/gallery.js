@@ -2,8 +2,8 @@
 import {kit,hooks} from "./kit.js";
 const real=src=>/^data:image\/(jpeg|png|webp);base64,/.test(src);
 const all=()=>[...kit.chats()].sort((a,b)=>b.updated-a.updated).flatMap(c=>c.messages.flatMap(m=>[
-  ...(m.image&&real(m.image.url)?[{src:m.image.url,text:m.image.prompt,made:true,chat:c.id}]:[]),
-  ...(m.images||[]).filter(real).map(src=>({src,text:m.content||"",made:false,chat:c.id}))]).reverse());
+  ...(m.image&&real(m.image.url)?[{src:m.image.url,text:String(m.image.prompt||""),made:true,chat:c.id}]:[]),
+  ...(Array.isArray(m.images)?m.images:[]).filter(real).map(src=>({src,text:String(m.content||""),made:false,chat:c.id}))]).reverse());
 
 // ---------------------------------------------------------------- big view
 let view,strip,list=[],at=0;
@@ -42,9 +42,9 @@ function go(i,smooth=true){
   if(!list[i])return;
   at=i;label();strip.scrollTo({left:i*strip.clientWidth,behavior:smooth&&!matchMedia("(prefers-reduced-motion:reduce)").matches?"smooth":"instant"});
 }
-export function openPicture(src,from){
+export function openPicture(src,from,index){
   if(!view)build();
-  list=from||all();at=list.findIndex(p=>p.src===src);
+  list=from||all();at=index??list.findIndex(p=>p.src===src);
   if(at<0){list=[{src,text:""}];at=0;}
   strip.innerHTML=list.map(()=>`<div class="big-cell"><img alt=""></div>`).join("");
   if(!view.open)view.showModal();
@@ -59,7 +59,7 @@ function again(p){
   if(kit.busy())return kit.toast("Finish or stop the response first.");
   view.close();gallery?.close();
   if(p.chat!==kit.current()?.id)kit.newChat();
-  if(p.made&&p.text)kit.send("Make another picture of "+p.text.replace(/^(?:an?|the|another)?\s*(?:picture|image|photo)\s+of\s+/i,""));
+  if(p.made&&p.text)kit.send("Make another picture of "+p.text.replace(/^(?:an?|the|another)?\s*(?:picture|image|photo)\s+of\s+/i,""),{aside:true});
   else kit.send("Make a new picture like this one, with the same style and subject.",{images:[p.src]});
 }
 
@@ -71,7 +71,7 @@ export function openGallery(){
     gallery.body.onclick=e=>{
       const show=e.target.closest("[data-show]")?.dataset.show,shot=e.target.closest(".shot");
       if(show){filter=show;fill();}
-      if(shot)openPicture(rows[+shot.dataset.at].src,rows);
+      if(shot)openPicture(rows[+shot.dataset.at].src,rows,+shot.dataset.at);
       if(e.target.closest("[data-first]")){gallery.close();kit.fillPrompt("Make a picture of ");}
     };
     gallery.el.addEventListener("close",()=>{gallery.body.querySelector(".shots").replaceChildren();rows=[];});

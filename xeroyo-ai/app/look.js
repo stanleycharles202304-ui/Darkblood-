@@ -25,7 +25,7 @@ kit.fills.push(()=>{
 const opening=$("opening"),splash=$("splash");
 function opened(){
   if(!opening.hidden||!splash.isConnected)return;
-  watch.disconnect();splash.classList.add("gone");
+  watch.disconnect();$("retry")?.remove();splash.classList.add("gone");
   setTimeout(()=>splash.remove(),420);
 }
 const watch=new MutationObserver(opened);

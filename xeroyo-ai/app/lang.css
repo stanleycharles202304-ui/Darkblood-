@@ -3,7 +3,6 @@
 .lang-pick .icon{width:17px;height:17px;color:var(--muted)}
 .lang-pick .icon:last-child{width:14px;height:14px}
 .lang-pick span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.access-right{position:relative}
 #languageBtn{position:absolute;top:calc(var(--top) + 18px);inset-inline-end:22px;background:transparent;border-color:var(--line);font-weight:520;color:var(--secondary);z-index:2}
 #languagePicker .modal-content{display:flex;flex-direction:column;min-height:0}
 .lang-search{position:sticky;top:0;gap:10px;align-items:center;background:var(--field);border:1px solid var(--line-strong);border-radius:var(--r);padding:0 14px;min-height:46px;margin:6px 0 10px;z-index:1}
@@ -74,7 +73,16 @@
 #callLanguage{min-height:44px;padding:0 14px;border-radius:99px;border:1px solid #ffffff1f;background:#ffffff0d;color:var(--ink);font-size:.8125rem}
 #callSaid span+span{opacity:.5}
 
-@media(max-width:840px){#languageBtn{top:8px;inset-inline-end:14px}}
+/* Phones: on the photo, clear of the title */
+@media(max-width:760px),(max-height:510px){
+  .access-right{position:static;isolation:isolate}
+  #languageBtn{top:calc(var(--top) + 10px);inset-inline-end:12px;color:#f7f3ec;background:#0b0f1080;border-color:#ffffff40;padding-inline:11px}
+  #languageBtn .icon{color:inherit}
+  #languageBtn .icon:last-child{display:none}
+}
+@media(max-height:510px) and (min-width:761px){#languageBtn{inset-inline:auto auto;inset-inline-start:clamp(28px,4.4vw,72px)}}
+.keyboard .access-right{position:relative}.keyboard #languageBtn{color:var(--secondary);background:none;border-color:var(--line)}
+@media(max-width:350px){#languageBtn span{display:none}}
 @media(max-width:600px){.modal.wide{width:100%}}
 @media(max-width:480px){.voice-card{padding:10px;gap:9px}.voice-card>.icon{display:none}.lang-offer{flex-wrap:wrap}.lang-offer p{flex-basis:calc(100% - 40px)}.lang-offer .btn{flex:1}}
 @media(prefers-reduced-motion:reduce){.lang-offer,.playing .voice-face i,#translator.busy #trResult:empty:before{animation:none}.lang-progress i,#trSwap,#micBtn.on:before,#trMic.on:before{transition:none}}

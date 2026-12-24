@@ -179,7 +179,7 @@ hooks.instructions.push(({userMsg})=>(userMsg?.build?"The user wants a working p
 
 // ---------------------------------------------------------------- summarise a page
 function summarise(){
-  const view=kit.dialog({id:"summarise",title:"Summarise a page",icon:"globe",html:`<form novalidate><label for="pageLink">Link to an article, page, video or GitHub project</label><input id="pageLink" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://" required><p class="help" role="alert"></p></form>`});
+  const view=kit.dialog({id:"summarise",title:"Summarise a page",icon:"globe",html:`<form novalidate><label class="field-label" for="pageLink">Link to an article, page, video or GitHub project</label><input id="pageLink" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://" required><p class="help" role="alert"></p></form>`});
   const input=view.body.querySelector("input"),note=view.body.querySelector(".help"),form=view.body.querySelector("form");
   view.actions.hidden=false;view.actions.innerHTML='<button type="button" class="btn btn-primary">Summarise</button>';
   const go=()=>{

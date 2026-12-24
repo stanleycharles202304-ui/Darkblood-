@@ -68,7 +68,7 @@
 .meeting-old{display:grid;gap:10px;padding:14px;margin-bottom:14px;border:1px solid var(--accent);border-radius:var(--r)}
 .meeting-old span{display:flex;gap:8px;flex-wrap:wrap}
 .pe-tools{grid-auto-columns:minmax(max-content,1fr)}
-.plus-menu{width:min(300px,calc(100vw - 48px));max-height:min(70vh,560px);overflow-y:auto}
+.plus-menu{width:min(300px,calc(100vw - 48px));max-height:min(70vh,560px,calc(var(--viewport) - 200px));overflow-y:auto}
 .plus-menu button{height:auto;min-height:48px;padding-block:7px;flex:none}
 .plus-menu button .icon{flex:none}
 @media (max-width:640px){
@@ -81,3 +81,4 @@
   .pe-tools button{font-size:.78rem}
 }
 @media (prefers-reduced-motion:reduce){.live-dot,.file-open .spinner{animation:none}}
+#meeting p+.check{margin-top:14px}

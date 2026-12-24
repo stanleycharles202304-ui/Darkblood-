@@ -107,6 +107,7 @@ kbd{font:500 .6875rem/1.4 Inter,sans-serif;color:var(--muted)}
 #splash.gone{opacity:0;pointer-events:none}
 #splash.gone .logo{transform:scale(1.06);transition:transform .4s var(--ease)}
 #opening{position:absolute;inset:auto 0 calc(12vh + var(--bottom));text-align:center;color:var(--muted);font-size:.875rem;animation:reveal .5s .9s both}
+#retry{position:absolute;bottom:calc(12vh - 60px + var(--bottom))}
 [data-native] #splash .logo:before,[data-native] #splash .logo:after{animation:none}
 .skeleton{position:relative;overflow:hidden;background:var(--raised);border-radius:var(--r)}
 .skeleton:after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 20%,var(--hover) 50%,transparent 80%);transform:translateX(-100%);animation:sweep 1.6s infinite}
@@ -178,7 +179,7 @@ input[type=checkbox].switch:checked{background:var(--accent);border-color:var(--
 .item,.group>details>summary,#editIdentity>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:50px;padding:12px 16px;text-align:left;font-size:.9062rem;font-weight:530}
 .item:hover,.group>details>summary:hover{background:var(--hover)}
 .item:active:not(:disabled){transform:none}
-.item:focus-visible,.group summary:focus-visible{outline-offset:-3px;border-radius:var(--r-m)}
+button.item:focus-visible,a.item:focus-visible,.group summary:focus-visible{outline-offset:-3px;border-radius:var(--r-m)}
 .item:after,.group>details>summary:after,#editIdentity>summary:after{content:"";flex:none;width:16px;height:16px;background:var(--muted);-webkit-mask:var(--chevron) center/contain no-repeat;mask:var(--chevron) center/contain no-repeat;transition:transform .2s var(--ease)}
 details[open]>summary:after{transform:rotate(90deg)}
 .group>details>form{padding:0 16px 18px}
@@ -508,7 +509,7 @@ pre code{color:var(--code-text);font-size:.8125rem;line-height:1.7}
 .preview-grip{position:absolute;z-index:3;inset:0 auto 0 -6px;width:12px;cursor:col-resize;touch-action:none}
 .preview-grip:before{content:"";position:absolute;inset:0 5px;background:var(--accent);opacity:0;transition:opacity .16s}
 .preview-grip:is(:hover,:focus-visible):before,.sizing .preview-grip:before{opacity:1}
-.preview-grip:focus-visible{outline:0}
+.app .preview-grip:focus-visible{outline:0}
 /* With a preview open the chat gets the room of the sidebar, which then opens over it */
 @media(min-width:961px) and (max-width:1560px){
   .app:has(>#preview:not([hidden])) .sidebar{position:absolute;inset:0 auto 0 0;z-index:6;transform:translateX(-102%);visibility:hidden;transition:transform .26s var(--ease),visibility .26s}
@@ -546,7 +547,7 @@ pre code{color:var(--code-text);font-size:.8125rem;line-height:1.7}
 .modal-head .icon-btn{color:var(--muted)}
 .modal-head+.help{margin-top:0;font-size:.875rem;color:var(--secondary)}
 .tabs{gap:4px;margin:0 -8px 12px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
-.tabs button{position:relative;min-width:44px;font-weight:540;padding:0 11px;min-height:44px;font-size:.875rem;color:var(--muted);flex:none}
+.tabs button{position:relative;font-weight:540;padding:0 11px;min-height:44px;min-width:44px;font-size:.875rem;color:var(--muted);flex:none}
 .tabs button:hover{color:var(--ink)}
 .tabs button[aria-pressed=true]{color:var(--ink)}
 .tabs button[aria-pressed=true]:after{content:"";position:absolute;left:11px;right:11px;bottom:0;height:2px;border-radius:2px;background:var(--accent)}
@@ -679,7 +680,7 @@ math{font-size:1.12em}
   .showcase .logo{width:clamp(64px,10.5dvh,96px)}
   .hero-caption>:not(.wordmark){display:none}
   /* Creating an account needs the room for its fields */
-  .access:has(#confirmRow:not([hidden])) .showcase{height:clamp(112px,15dvh,150px)}
+  .access:has(#confirmRow:not([hidden])) .showcase{height:clamp(112px,15dvh,150px);align-items:flex-start}
   .access:has(#confirmRow:not([hidden])) .showcase .wordmark{flex-direction:row;gap:10px}
   .access:has(#confirmRow:not([hidden])) .showcase .logo{width:56px}
   .access:has(#confirmRow:not([hidden])) #authIntro{margin-bottom:10px}
@@ -705,6 +706,13 @@ math{font-size:1.12em}
   .welcome h1{font-size:clamp(1.75rem,8.6vw,2.375rem)}
   .home #centerDock{order:3;margin-top:auto;padding-top:16px}
   .home .fineprint{position:static;margin:8px 4px 0}
+  /* With attachments or a recording there is less room: the message box stays, the extras give way */
+  .attachments{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+  .attachments:not(:empty){padding-top:9px;margin-top:-4px}
+  .attachments>*{flex:none}
+  .home:has(.attachments>*,.live-bar)>#homeExtras{display:none}
+  .home:has(.attachments>*,.live-bar)>.cards{min-height:112px}
+  .home:has(.attachments>*,.live-bar)>.welcome{padding-top:clamp(14px,12vh,120px)}
   .cards{grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:10px;margin-top:0}
   .home>.cards{flex:1 1 0;min-height:172px;max-height:400px}
   .card{height:auto;min-height:0}
@@ -791,11 +799,21 @@ math{font-size:1.12em}
   .home .composer-row :is(#imageBtn,#codeBtn){display:inline-flex}
   .home #centerDock{margin-top:0;padding-top:0}
   #input{max-height:27dvh}
+  .home .plus-menu{bottom:calc(100% + 10px);top:auto;transform-origin:20px 100%}
+  .plus-menu{max-height:calc(var(--viewport) - 150px)}
+  /* The message box is one line */
+  .composer{display:flex;flex-wrap:wrap;align-items:center;padding:4px 8px}
+  .composer>:not(#input,.composer-row,.plus-menu){flex:1 0 100%}
+  .composer #input{flex:1 1 0;width:auto}
+  .composer-row{padding:0}.composer-row .grow{display:none}
   .fineprint{display:none}
   .side-label{margin-top:6px}
   .brand{margin-bottom:4px}
 }
 @media(max-height:510px) and (max-width:760px){.showcase{height:88px}}
+@media(max-width:350px){.swatches label{width:29px}}
+/* Room for the name of the project */
+@media(max-width:430px){.topbar:has(.project-chip:not([hidden])) #modelName{display:none}}
 html.keyboard{--bottom:0px}
 .keyboard .home>:is(#shortcuts,#codeIdeas,#inspiration),.keyboard .fineprint{display:none!important}
 .keyboard .main .home{justify-content:flex-end;padding-bottom:8px}
@@ -814,5 +832,5 @@ html.keyboard{--bottom:0px}
 .tile b{display:block;font-weight:600}.tile small{display:block;color:var(--muted);font-size:.8125rem;line-height:1.4;margin-top:3px}
 .plus-menu{bottom:calc(100% + 10px);left:0;top:auto;right:auto;z-index:20;min-width:270px;max-width:100%;max-height:min(58vh,460px);overflow:auto;overscroll-behavior:contain;transform-origin:20px 100%}
 .plus-menu button{height:auto;min-height:46px;padding-block:8px}
-@media(min-width:601px){.home .plus-menu{bottom:auto;top:calc(100% + 10px);transform-origin:20px 0;max-height:42vh}}
+@media(min-width:601px) and (min-height:511px){.home .plus-menu{bottom:auto;top:calc(100% + 10px);transform-origin:20px 0;max-height:42vh}}
 .plus-menu small{display:block;color:var(--muted);font-size:.7812rem}
