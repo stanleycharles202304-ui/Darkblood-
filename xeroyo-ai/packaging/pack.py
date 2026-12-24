@@ -19,8 +19,8 @@ def version_info():
         for c in children:out+=b'\0'*(-(6+len(out))%4)+c
         return struct.pack('<HHH',6+len(out),len(value) if length is None else length,kind)+out
     text=lambda k,v:block(k,(v+'\0').encode('utf-16le'),1,len(v)+1)
-    fixed=struct.pack('<13I',0xFEEF04BD,0x10000,3<<16|2,0,3<<16|2,0,0x3f,0,0x40004,1,0,0,0)
-    names=[text(k,v) for k,v in {'CompanyName':'Xeroyo','FileDescription':'Xeroyo AI','FileVersion':'3.2.0','InternalName':'Xeroyo AI','LegalCopyright':'Xeroyo. Contains Electron, Copyright (C) GitHub, Inc.','ProductName':'Xeroyo AI','ProductVersion':'3.2.0'}.items()]
+    fixed=struct.pack('<13I',0xFEEF04BD,0x10000,4<<16,0,4<<16,0,0x3f,0,0x40004,1,0,0,0)
+    names=[text(k,v) for k,v in {'CompanyName':'Xeroyo','FileDescription':'Xeroyo AI','FileVersion':'4.0.0','InternalName':'Xeroyo AI','LegalCopyright':'Xeroyo. Contains Electron, Copyright (C) GitHub, Inc.','ProductName':'Xeroyo AI','ProductVersion':'4.0.0'}.items()]
     return block('VS_VERSION_INFO',fixed,0,None,[block('StringFileInfo',children=[block('040904b0',children=names)]),block('VarFileInfo',children=[block('Translation',struct.pack('<HH',0x409,1200),0)])])
 def brand(exe,ico):
     """Puts our icon and name into the program, in the room that Electron's own icon and name take up there."""
@@ -86,7 +86,7 @@ with verified(sys.argv[2],'e3d546f619e6388a29f89ad808ce82e492e989bb9e82303a38f5a
     base=zipfile.ZipFile(BytesIO(outer.read('Xeroyo-AI-iOS.ipa')))
     assert not any('_CodeSignature/' in n for n in base.namelist())
     prefix='Payload/App.app/'
-    output=stage/'Xeroyo-AI-3.2.0-iOS-unsigned.ipa'
+    output=stage/'Xeroyo-AI-4.0.0-iOS-unsigned.ipa'
     with zipfile.ZipFile(output,'w',compression=zipfile.ZIP_DEFLATED) as out:
         for original in base.infolist():
             name=original.filename
@@ -98,7 +98,7 @@ with verified(sys.argv[2],'e3d546f619e6388a29f89ad808ce82e492e989bb9e82303a38f5a
             if name==prefix+'Info.plist':
                 meta=plistlib.loads(data)
                 assert meta['CFBundleIdentifier']=='ai.xeroyo.app'
-                meta.update(CFBundleShortVersionString='3.2.0',CFBundleVersion='320',
+                meta.update(CFBundleShortVersionString='4.0.0',CFBundleVersion='400',
                     NSMicrophoneUsageDescription='Xeroyo uses the microphone while you use the mic button, a voice call or record a meeting.',
                     NSSpeechRecognitionUsageDescription='Xeroyo turns your voice into text when you use the mic button or a voice call.')
                 phone=['XeroyoIcon20x20','XeroyoIcon29x29','XeroyoIcon40x40','XeroyoIcon60x60']

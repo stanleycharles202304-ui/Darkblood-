@@ -1,4 +1,4 @@
-# Xeroyo shared accounts · 3.2.0
+# Xeroyo shared accounts · 4.0.0
 
 This is the service for the Windows and iOS apps. The supplied builds have no public service configured. A device profile has no online password reset. Connect both apps to the same trusted HTTPS service before creating a shared account.
 
@@ -30,10 +30,10 @@ Configure the following on the host. Leave credentials out of source control, Do
 Generate the key once inside a private admin environment with `openssl rand -hex 32`. Back up the key separately from the database. Losing it makes stored chats unreadable. Use a SQLite-aware backup mechanism. Run `npm start` with these variables set or build the container from this directory. Container deployment with exported secret variables on the server can use the following commands.
 
 ```sh
-docker build -t xeroyo-sync:3.2.0 .
+docker build -t xeroyo-sync:4.0.0 .
 docker run -d --name xeroyo-sync --restart unless-stopped -p 127.0.0.1:8080:8080 \
   --mount source=xeroyo-data,target=/data -e PUBLIC_URL -e XEROYO_KEY \
-  -e MAIL_USER -e MAIL_APP_PASSWORD xeroyo-sync:3.2.0
+  -e MAIL_USER -e MAIL_APP_PASSWORD xeroyo-sync:4.0.0
 curl --fail -H 'Content-Type: application/json' --data '{}' "$PUBLIC_URL/health"
 ```
 

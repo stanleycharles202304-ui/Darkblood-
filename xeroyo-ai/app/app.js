@@ -943,7 +943,7 @@ async function leave(switching){
   $("settingsForm").reset();
   location.reload();
 };
-const VERSION=[3,2,0]; // Also shown in Account.
+const VERSION=[4,0,0]; // Also shown in Account.
 const repoURL="https://github.com/stanleycharles202304-ui/Darkblood-";
 $("checkUpdates").onclick=async()=>{
   const info=$("updateInfo");info.textContent="Checking GitHub releases…";$("checkUpdates").disabled=true;

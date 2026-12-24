@@ -1,13 +1,25 @@
-# Xeroyo AI 3.2.0
+# Xeroyo AI 4.0.0
 
 This update is based on the existing Darkblood- project. The shared interface and AI features live in app. Windows uses desktop, iPhone and iPad use ios-app, and shared accounts use server. The downloads are unsigned test builds.
+
+## New in 4.0.0
+
+- **One Xeroyo.** No modes and no model to choose. It decides itself when to search, code, paint or think longer. Behind the one name several free models take turns, so that one that is busy doesn't stop you.
+- **Deep think and Deep research**, moods and personalities, memories you can see and delete, help at once when a life is in danger.
+- **Files, links, video, sound and your screen.** PDF, Office, ZIP and code files, web pages, GitHub projects, meeting notes, and a picture editor.
+- **Chats.** Projects, pins, search, undo, sharing as a file, explain, translate, compare a second answer.
+- **Explore.** Study, chess, trivia, reminders, daily briefing, recipes, workouts, translator, your own tools.
+- **Every language**, two named voices, a new look with light and dark, loading screens and a new icon.
+- **Accounts** keep working without a connection, with two-step sign-in and several people on one device.
+
+Reminders ring while Xeroyo is open. The iPhone build has no background notifications; add a reminder to the calendar there.
 
 ## Before installing
 
 Extract the downloaded ZIP once. Before updating, open **Account → Export encrypted backup** on the device with your existing chats. Keep the file, original username and password safe. Keep the old installation until the history has been checked on the new one.
 
-- **Windows 10 or 11 x64**. Close Xeroyo and run Xeroyo-AI-3.2.0-Windows-x64-Setup.exe. The installer adds a desktop shortcut and a Start menu item for your user. No developer tools are required to run the installed app. Windows may flag an unsigned installer.
-- **iPhone or iPad**. Use Xeroyo-AI-3.2.0-iOS-unsigned.ipa with Sideloadly on your PC and your authorized signing setup. The native shell is arm64, minimum iOS 16. Build 320 uses ai.xeroyo.app before signing. Changes to the signing identity or bundle identifier may create a separate data container. Reminders appear while the app is open; notifications when it is closed need a build of ios-app made in Xcode, because the older shell has no notification plugin. Some native splash or icon artwork can come from the older compiled asset catalog.
+- **Windows 10 or 11 x64**. Close Xeroyo and run Xeroyo-AI-4.0.0-Windows-x64-Setup.exe. The installer adds a desktop shortcut and a Start menu item for your user. No developer tools are required to run the installed app. Windows may flag an unsigned installer.
+- **iPhone or iPad**. Use Xeroyo-AI-4.0.0-iOS-unsigned.ipa with Sideloadly on your PC and your authorized signing setup. The native shell is arm64, minimum iOS 16. Build 400 uses ai.xeroyo.app before signing. Changes to the signing identity or bundle identifier may create a separate data container. Reminders appear while the app is open; notifications when it is closed need a build of ios-app made in Xcode, because the older shell has no notification plugin. Some native splash or icon artwork can come from the older compiled asset catalog.
 - **Source**. The root CHECKSUMS.txt lists SHA-256 hashes for the unpacked Windows and iOS installers.
 
 ## Accounts and backups
@@ -32,7 +44,7 @@ Extract the downloaded ZIP once. Before updating, open **Account → Export encr
 - **Code.** Attach source files or ask for a program. A web page, game or tool comes as one complete file. Xeroyo runs it in a hidden isolated frame before it says that it is finished, and has the AI repair errors, up to twice. **Run** opens it: no network, no pop-ups and no access to your chats or files. High scores last until the preview closes. **Save project ZIP** exports the code. Code in other languages is not run, so test it yourself. In a browser, Run needs a connection to the site that hosts the app.
 - **Pictures.** Xeroyo plans the picture, paints it with Pollinations, looks at the result and paints once more if something you asked for is missing. The free service makes about one picture every 45 seconds per connection, so Xeroyo sometimes waits with a countdown. **Make a clip** creates a silent slideshow from up to six pictures.
 - **Voice calls.** Tap the sound-wave button next to the message box, then talk. Answers are spoken with the device's own voice and saved in the chat. Talk or tap the light to interrupt. On iPhone and iPad, Apple's recognizer turns speech into text. On Windows, short recordings go to Kilo and NVIDIA, who may keep them; Xeroyo asks before the first call. English works best there.
-- **Settings** hold Smart or Fast mode, answer length, web search, your own instructions, picture shape, voice and deleting all chats. If you cannot find something, ask Xeroyo where it is.
+- **Settings** hold language, look, answer length, web search, your own instructions, picture shape, voice and deleting all chats. If you cannot find something, ask Xeroyo where it is.
 - **Updates** check public GitHub releases. Installation is manual. The app cannot update the phone or PC operating system.
 
 ## Development and testing

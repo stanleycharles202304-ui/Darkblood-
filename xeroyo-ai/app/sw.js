@@ -1,5 +1,5 @@
 // Xeroyo service worker: keeps the app itself available offline.
-const VERSION = "xeroyo-v3.2.0";
+const VERSION = "xeroyo-v4.0.0";
 const SHELL = [
   "./",
   "app.js",
