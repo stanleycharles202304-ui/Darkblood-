@@ -93,7 +93,8 @@ export function splitNext(text){
   const at=text.lastIndexOf("<next>");
   if(at<0||text.length-at>900||!(/(?:^|\n)\s*$/.test(text.slice(Math.max(0,at-20),at))||/<\/next>\s*$/.test(text)))return {text,next:[]};
   if((text.slice(0,at).match(/^\s*```/gm)||[]).length%2)return {text,next:[]}; // It is code.
-  const list=text.slice(at+6).replace(/<\/?[next]{0,4}>?\s*$/,"").split(/[|\n]/).map(q=>q.replace(/^\s*(?:[-*]|\d+[.)])\s*/,"").replace(/[<>*_`]/g,"").trim()).filter(q=>q.length>3&&q.length<120);
+  // Some models put marks of their own between the questions, or forget the bars.
+  const list=text.slice(at+6).replace(/<\/?[next]{0,4}>?\s*$/,"").replace(/<\/?(?:[\w-]+:)?(?:parameter|tool_call|function|invoke)>?|<\/?[\w:|-]{1,30}>/g,"|").replace(/([?!])(?=\p{Lu})/gu,"$1|").split(/[|\n]/).map(q=>q.replace(/^\s*(?:[-*]|\d+[.)])\s*/,"").replace(/[<>*_`]/g,"").trim()).filter(q=>q.length>3&&q.length<120);
   return {text:text.slice(0,at).trimEnd(),next:[...new Set(list)].slice(0,3)};
 }
 // Separates the thinking of the AI from its answer, and puts the marks back around a page that came without them.

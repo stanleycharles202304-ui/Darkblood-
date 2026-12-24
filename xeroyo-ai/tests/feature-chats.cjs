@@ -102,7 +102,7 @@ const list=[
   assert(/zebra eats at noon/.test(text)&&text.length<40000);await p.context().close();
 }),
 ()=>check('Message actions: menu, rating that changes later answers, follow-ups, branch, compare',async()=>{
-  const {p,calls}=await open((b,n)=>/wants to compare/.test(b.messages[0].content)?'A second, very different answer.':n===1?'The sky is blue because of **scattering**.\n\n<next>Why is it red at night?|What about Mars?|Explain scattering</next>':'Answer '+n+'.');
+  const {p,calls}=await open((b,n)=>/wants to compare/.test(b.messages[0].content)?'A second, very different answer.':n===1?'The sky is blue because of **scattering**.\n\n<next>Why is it red at night?|</rfl:parameterWhat about Mars?Explain scattering</next>':'Answer '+n+'.');
   const text=await send(p,'why is the sky blue');assert.doesNotMatch(text,/next>|Mars/);assert.deepEqual(await p.locator('.next button').allTextContents(),['Why is it red at night?','What about Mars?','Explain scattering']);await shot(p,'pc-answer');
   await p.fill('#input','my draft');await p.locator('.next button').nth(1).evaluate(b=>{b.click();b.click();});await p.waitForTimeout(100);await idle(p);
   assert.equal(said(calls[1]),'What about Mars?');assert.equal(await p.inputValue('#input'),'my draft');assert.equal(await p.locator('.msg').count(),4);await p.fill('#input','');

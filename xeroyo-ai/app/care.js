@@ -302,5 +302,5 @@ const SAD=/\b(?:(?:i'?m|im|i am|i feel|feeling|been|so) (?:\w+ ){0,2}(?:sad|down
 export function mood(message){
   const text=plain(String(message||"").slice(0,1500)),letters=String(message||"").replace(/[^\p{L}]/gu,"");
   if(SAD.test(text))return "\n\nThey sound sad or hurt right now: be warm and gentle, no jokes, listen first.";
-  return ANGRY.test(text)||letters.length>14&&letters===letters.toUpperCase()&&letters!==letters.toLowerCase()?"\n\nThey sound angry or frustrated right now: stay calm and kind, don't defend yourself, fix the problem first, then a light joke only if it fits.":"";
+  return ANGRY.test(text)||letters.length>14&&letters===letters.toUpperCase()&&letters!==letters.toLowerCase()?"\n\nThey sound angry or frustrated right now: stay calm and kind, don't defend yourself, help with the problem first. Then cheer them up with one short, clever, really funny joke about the situation, in their own way of talking, never about them. Leave the joke out when it is about something serious such as illness, loss, violence or money trouble, or when jokes are not wanted.":"";
 }
