@@ -45,7 +45,7 @@ def mock(route):
  if req.url.startswith('https://image.pollinations.ai/'):
   return route.fulfill(body=img,headers=h,content_type='image/png')
  if req.url.startswith('https://api.github.com/'):
-  return route.fulfill(json={'tag_name':'v3.9.9'},headers=h)
+  return route.fulfill(json={'tag_name':'v9.9.9'},headers=h)
  print('UNEXPECTED',req.url[:100]);route.abort()
 g.route("**/*",mock)
 C=g.click;F=g.fill;L=g.locator
@@ -99,7 +99,7 @@ try:
  C('#newChatBtn');C('[data-prompt^="Make a picture"]');assert 'picture' in L('#input').input_value();send('Make a picture of a red robot');expect(L('.gen img')).to_have_attribute('src',re.compile('data:image/jpeg'));test('image saved locally')
  C('#newChatBtn');g.set_input_files('#fileInput','app/icons/favicon-32.png');L('.thumb').wait_for();send('read photo');assert 'image_url' in requests[-1][1];test('photo attachment')
  send('Make music');assert last()=='Hey Alex!',last()
- g.wait_for_timeout(200);C('#quickAccount');C('#checkUpdates');expect(L('#updateInfo')).to_contain_text('3.9.9');test('release check')
+ g.wait_for_timeout(200);C('#quickAccount');C('#checkUpdates');expect(L('#updateInfo')).to_contain_text('9.9.9');test('release check')
  C('#pwDetails summary');F('#oldPw',pw);F('#nextPw',newpw);F('#againPw',newpw);C('#changeBtn');L('#account').wait_for(state='hidden');test('password change')
  C('#quickAccount')
  with g.expect_download() as d:C('#backup')
