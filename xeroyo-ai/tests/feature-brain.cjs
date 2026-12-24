@@ -213,6 +213,25 @@ async function check(name,run){
   ()=>check('A quiet service gets company, and the first one to answer wins',async()=>{
     const {p,calls}=await open((m,b,n)=>n===1?new Promise(()=>{}):sse('Quick one'));
     const start=Date.now();assert.match(await send(p,'why is grass green'),/Quick one/);assert(Date.now()-start<5000);assert.equal(calls.length,2);await p.context().close();
+  }),
+  ()=>check('A service that only thinks gets company later, and the first one to write wins',async()=>{
+    const {p}=await open(()=>sse('x'));
+    const out=await p.evaluate(async()=>{
+      const {askSmart}=await import('./brain.js'),real=window.fetch,line=d=>new TextEncoder().encode('data: '+JSON.stringify({choices:[{delta:d}]})+'\n\n');
+      let n=0,thoughts=0,closed=false,text='';
+      window.fetch=async(_,o)=>{
+        const first=++n===1;
+        return new Response(new ReadableStream({start(c){
+          if(!first){c.enqueue(line({content:'Second one'}));c.enqueue(new TextEncoder().encode('data: [DONE]\n\n'));return c.close();}
+          const t=setInterval(()=>c.enqueue(line({reasoning:'hm'})),300);
+          o.signal.addEventListener('abort',()=>{clearInterval(t);closed=true;c.error(new DOMException('','AbortError'));});
+        }}),{headers:{'content-type':'text/event-stream'}});
+      };
+      const began=Date.now();
+      try{for await(const t of askSmart([{role:'user',content:'why'}],{signal:new AbortController().signal,onThinking:()=>thoughts++}))text+=t;}finally{window.fetch=real;}
+      return {text,n,closed,thoughts,ms:Date.now()-began};
+    });
+    assert.equal(out.text,'Second one');assert.equal(out.n,2);assert(out.closed);assert(out.thoughts>5);assert(out.ms>7000&&out.ms<11000,String(out.ms));await p.context().close();
   })];
   const only=process.env.ONLY;if(only)list.splice(0,list.length,...list.filter(f=>f.toString().includes(only)));
   await Promise.all([0,1,2,3].map(async()=>{while(list.length)await list.shift()();}));

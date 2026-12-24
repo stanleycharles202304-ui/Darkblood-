@@ -1,6 +1,13 @@
-# Xeroyo AI 4.0.0
+# Xeroyo AI 4.0.1
 
 This update is based on the existing Darkblood- project. The shared interface and AI features live in app. Windows uses desktop, iPhone and iPad use ios-app, and shared accounts use server. The downloads are unsigned test builds.
+
+## New in 4.0.1
+
+- One rule about saying no: only what could seriously hurt someone. No lectures and no list of guardrails.
+- When a model only thinks for a long time, a second one steps in and the first to answer wins.
+- No leftover marks under an answer. One more free model as a backup.
+- The account server runs on a small free host, with a setup that asks three questions.
 
 ## New in 4.0.0
 
@@ -18,8 +25,8 @@ Reminders ring while Xeroyo is open. The iPhone build has no background notifica
 
 Extract the downloaded ZIP once. Before updating, open **Account → Export encrypted backup** on the device with your existing chats. Keep the file, original username and password safe. Keep the old installation until the history has been checked on the new one.
 
-- **Windows 10 or 11 x64**. Close Xeroyo and run Xeroyo-AI-4.0.0-Windows-x64-Setup.exe. The installer adds a desktop shortcut and a Start menu item for your user. No developer tools are required to run the installed app. Windows may flag an unsigned installer.
-- **iPhone or iPad**. Use Xeroyo-AI-4.0.0-iOS-unsigned.ipa with Sideloadly on your PC and your authorized signing setup. The native shell is arm64, minimum iOS 16. Build 400 uses ai.xeroyo.app before signing. Changes to the signing identity or bundle identifier may create a separate data container. Reminders appear while the app is open; notifications when it is closed need a build of ios-app made in Xcode, because the older shell has no notification plugin. Some native splash or icon artwork can come from the older compiled asset catalog.
+- **Windows 10 or 11 x64**. Close Xeroyo and run Xeroyo-AI-4.0.1-Windows-x64-Setup.exe. The installer adds a desktop shortcut and a Start menu item for your user. No developer tools are required to run the installed app. Windows may flag an unsigned installer.
+- **iPhone or iPad**. Use Xeroyo-AI-4.0.1-iOS-unsigned.ipa with Sideloadly on your PC and your authorized signing setup. The native shell is arm64, minimum iOS 16. Build 400 uses ai.xeroyo.app before signing. Changes to the signing identity or bundle identifier may create a separate data container. Reminders appear while the app is open; notifications when it is closed need a build of ios-app made in Xcode, because the older shell has no notification plugin. Some native splash or icon artwork can come from the older compiled asset catalog.
 - **Source**. The root CHECKSUMS.txt lists SHA-256 hashes for the unpacked Windows and iOS installers.
 
 ## Accounts and backups

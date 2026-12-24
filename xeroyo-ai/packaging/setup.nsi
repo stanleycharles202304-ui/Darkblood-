@@ -7,14 +7,14 @@ Unicode true
 !define BIN "Xeroyo AI.exe"
 !define REGKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\XeroyoAI3"
 Name "${PRODUCT}"
-OutFile "Xeroyo-AI-4.0.0-Windows-x64-Setup.exe"
+OutFile "Xeroyo-AI-4.0.1-Windows-x64-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\Xeroyo AI 3"
 RequestExecutionLevel user
 SetCompressor /FINAL zlib
-VIProductVersion 4.0.0.0
+VIProductVersion 4.0.1.0
 VIAddVersionKey "ProductName" "Xeroyo AI"
-VIAddVersionKey "ProductVersion" "4.0.0"
-VIAddVersionKey "FileVersion" "4.0.0"
+VIAddVersionKey "ProductVersion" "4.0.1"
+VIAddVersionKey "FileVersion" "4.0.1"
 VIAddVersionKey "FileDescription" "Xeroyo AI for Windows"
 VIAddVersionKey "LegalCopyright" "Xeroyo"
 !define MUI_ICON "xeroyo.ico"
@@ -58,7 +58,7 @@ Section "Xeroyo AI"
   CreateShortcut "$SMPROGRAMS\Xeroyo AI.lnk" "$INSTDIR\${BIN}" "" "$INSTDIR\xeroyo-x.ico"
   WriteRegStr HKCU "${REGKEY}" "DisplayName" "Xeroyo AI 3"
   WriteRegStr HKCU "${REGKEY}" "Publisher" "Xeroyo"
-  WriteRegStr HKCU "${REGKEY}" "DisplayVersion" "4.0.0"
+  WriteRegStr HKCU "${REGKEY}" "DisplayVersion" "4.0.1"
   WriteRegStr HKCU "${REGKEY}" "DisplayIcon" "$INSTDIR\xeroyo-x.ico"
   WriteRegStr HKCU "${REGKEY}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${REGKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'

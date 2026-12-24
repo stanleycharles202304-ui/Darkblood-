@@ -90,7 +90,9 @@ DOMPurify.addHook("afterSanitizeAttributes", (node) => {
 const clean=html=>DOMPurify.sanitize(html,{ADD_ATTR:["target"],FORBID_TAGS:["style","form","input","img","video","audio","iframe","foreignObject"],FORBID_ATTR:["style","id","name"]});
 // The AI may end an answer with <next>question|question</next>. That is not part of the text: see messages.js.
 export function splitNext(text){
-  const at=text.lastIndexOf("<next>");
+  let at=text.lastIndexOf("<next>");
+  // Some models close each question on its own and write several in a row.
+  for(let back;at>0&&(back=text.lastIndexOf("<next>",at-1))>=0&&/^<next>[^\n]{0,300}<\/next>\s*$/.test(text.slice(back,at));)at=back;
   if(at<0||text.length-at>900||!(/(?:^|\n)\s*$/.test(text.slice(Math.max(0,at-20),at))||/<\/next>\s*$/.test(text)))return {text,next:[]};
   if((text.slice(0,at).match(/^\s*```/gm)||[]).length%2)return {text,next:[]}; // It is code.
   // Some models put marks of their own between the questions, or forget the bars.

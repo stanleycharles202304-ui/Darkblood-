@@ -196,6 +196,17 @@ await test('An account of an older server is cut into items once, and nothing is
   s.closeAllConnections();s.close();await once(s,'close');
  }
 });
+await test('A small host checks passwords one after another and takes one big upload at a time',async()=>{
+ const mails=[],s=createService({database:temp+'/small.db',secret,deliver:async m=>mails.push(m),base:"https://xeroyo.example",small:true});s.listen(0,'127.0.0.1');await once(s,'listening');
+ const send=(path,data,token='')=>fetch('http://127.0.0.1:'+s.address().port+path,{method:'POST',body:JSON.stringify(data),headers:{'content-type':'application/json',Authorization:'Bearer '+token}});
+ const who={email:'small@example.org',name:'Small'},pw=random();
+ await send('/start',who);const me=await(await send('/signup',{...who,password:pw,code:mails[0].code})).json();
+ const wrong=send('/login',{login:'Small',password:random()}),all=await Promise.all(Array.from({length:5},()=>send('/login',{login:'Small',password:pw})));
+ assert.equal((await wrong).status,403);assert.deepEqual(all.map(r=>r.status),[200,200,200,200,200]);
+ const put=[chat('big','Big','x'.repeat(13e6))],r=await send('/push',{rev:me.rev??0,put,drop:[]},me.token);
+ assert.equal(r.status,413);assert.match((await r.json()).error,/small account server/);
+ s.closeAllConnections();s.close();await once(s,'close');
+});
 }finally{
  server.closeAllConnections();server.close();await once(server,'close');
  const contents=readFileSync(temp+'/test.db');

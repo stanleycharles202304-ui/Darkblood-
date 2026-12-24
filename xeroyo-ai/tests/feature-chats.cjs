@@ -154,7 +154,7 @@ const list=[
   await p.click('#input');await p.keyboard.press('ArrowUp');await p.waitForSelector('.edit textarea');await p.context().close();
 }),
 ()=>check('Read replies aloud speaks each answer once it is ready, with a stop button',async()=>{
-  const {p}=await open(()=>'Hello **there**. '+'This is a sentence about the sea and the wind in the trees. '.repeat(12)+'\n\n<next>Tell me more|Another one</next>');
+  const {p}=await open(()=>'Hello **there**. '+'This is a sentence about the sea and the wind in the trees. '.repeat(12)+'\n\n<next>Tell me more</next>\n<next>Another one</next>');
   await send(p,'hi');assert.deepEqual(await p.evaluate(()=>said),[]);
   await kit(p,'kit=>{kit.settings.readReplies=true;}');await p.evaluate(()=>window.speakMs=400);await send(p,'again');
   await p.waitForSelector('#stopReading:visible');assert.match(await p.evaluate(()=>said[0]),/^Hello there\./);await p.click('#stopReading');const n=await p.evaluate(()=>said.length);await p.waitForTimeout(700);assert.equal(await p.evaluate(()=>said.length),n);assert.equal(await p.locator('#stopReading:visible').count(),0);

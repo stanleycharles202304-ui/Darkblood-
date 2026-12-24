@@ -114,7 +114,7 @@ async function check(name,run){
     assert.equal(await p.locator('.assistant code a').count(),0);
     assert.match(await p.innerText('.sources'),/site2\.example\.com/);
     const steps=await p.locator('.work-steps li').allTextContents();
-    assert.match(steps[0],/^Searched the web for “rocket launch/);assert(steps.some(s=>/^Read site1/.test(s)));
+    assert.match(steps[0],/^Searched the web for “rocket launch/);assert(steps.filter(s=>/^Read site[123]\.example\.com/.test(s)).length>=2,steps.join(' / ')); // It goes on when two of the three pages are there.
     assert(outside.some(u=>/freeserp/.test(u)));await p.context().close();
   }),
   ()=>check('With search off it never searches',async()=>{

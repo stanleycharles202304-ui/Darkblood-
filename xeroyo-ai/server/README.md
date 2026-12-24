@@ -1,4 +1,4 @@
-# Xeroyo shared accounts · 4.0.0
+# Xeroyo shared accounts · 4.0.1
 
 This is the service for the Windows and iOS apps. The supplied builds have no public service configured. A device profile has no online password reset. Connect both apps to the same trusted HTTPS service before creating a shared account.
 
@@ -30,14 +30,24 @@ Configure the following on the host. Leave credentials out of source control, Do
 Generate the key once inside a private admin environment with `openssl rand -hex 32`. Back up the key separately from the database. Losing it makes stored chats unreadable. Use a SQLite-aware backup mechanism. Run `npm start` with these variables set or build the container from this directory. Container deployment with exported secret variables on the server can use the following commands.
 
 ```sh
-docker build -t xeroyo-sync:4.0.0 .
+docker build -t xeroyo-sync:4.0.1 .
 docker run -d --name xeroyo-sync --restart unless-stopped -p 127.0.0.1:8080:8080 \
   --mount source=xeroyo-data,target=/data -e PUBLIC_URL -e XEROYO_KEY \
-  -e MAIL_USER -e MAIL_APP_PASSWORD xeroyo-sync:4.0.0
+  -e MAIL_USER -e MAIL_APP_PASSWORD xeroyo-sync:4.0.1
 curl --fail -H 'Content-Type: application/json' --data '{}' "$PUBLIC_URL/health"
 ```
 
 A successful health check reports the service name and mail configuration. Check actual delivery using a mailbox you control. The service cannot guarantee inbox placement. Native origins are app://xeroyo and capacitor://localhost. A browser app can use the same HTTPS origin with the proxy routing API requests to Node. Serve only the app folder as static files. Do not expose the server directory, request bodies, bearer tokens or unsubscribe URLs in logs.
+
+## A small free host
+
+`setup.mjs` and `start.mjs` run the server on a host without Docker and with about 256 MB of memory. They were written for alwaysdata and have not been run there yet. Its free plan is for personal use only, so move to another host before you offer Xeroyo to many people or earn money with it.
+
+1. In the host's terminal, get the `server` folder and install the mail package with `npm ci --omit=dev --ignore-scripts`. Node.js 24 is recommended.
+2. Run `node setup.mjs`. It asks for the web address, the Gmail address and its app password, checks them with Gmail, and saves them with a new key in `~/xeroyo-data`, readable only by you. Running it again keeps the key.
+3. Create a Node.js site whose command is `node` followed by the full path of `start.mjs`.
+
+With `XEROYO_SMALL=1`, which `start.mjs` sets, password checks wait for each other, one big upload runs at a time, and one chat can be about 7 MB instead of 18 MB. `start.mjs` also sets `TRUST_EDGE=1`, because the host's proxy puts the visitor's address in X-Real-IP.
 
 ## Connect and test
 

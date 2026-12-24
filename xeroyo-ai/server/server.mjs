@@ -73,7 +73,7 @@ export function network(ip){
   const all=tail===undefined?left:[...left,...Array(Math.max(0,8-left.length-right.length)).fill("0"),...right];
   return all.slice(0,4).map(x=>parseInt(x,16)||0).map(x=>x.toString(16)).join(":");
 }
-export function createService({database,secret,deliver,base,extraOrigins=[],now=Date.now,quota=200*1024*1024}){
+export function createService({database,secret,deliver,base,extraOrigins=[],now=Date.now,quota=200*1024*1024,small=false}){
  if(!/^[a-f0-9]{64}$/i.test(secret||""))throw Error("Set XEROYO_KEY to a persistent random 32-byte hex secret.");
  const db=new DatabaseSync(database);
  db.exec("PRAGMA foreign_keys=on; PRAGMA journal_mode=WAL; PRAGMA busy_timeout=4000;");
@@ -188,10 +188,16 @@ export function createService({database,secret,deliver,base,extraOrigins=[],now=
    run("UPDATE sessions SET expiry=? WHERE hash=? AND expiry<?",now()+30*86400000,hash(token),now()+29*86400000);
    return {u:user(id),token};
  }
- let busy=0;
+ let busy=0,turn=Promise.resolve();
  async function passwordKey(pw,salt){
-   if(busy>=3)fail(503,"The account server is busy. Retry in a moment.");
-   busy++;try{return await key(pw,salt);}finally{busy--;}
+   // One check needs 128 MB. A small host does them one after another, the others wait their turn.
+   if(busy>=(small?8:3))fail(503,"The account server is busy. Retry in a moment.");
+   busy++;
+   try{
+     if(!small)return await key(pw,salt);
+     const mine=turn.then(()=>key(pw,salt));turn=mine.catch(()=>{});
+     return await mine;
+   }finally{busy--;}
  }
  async function verify(u,p){
    if(typeof p!=="string"||p.length>256)fail(400,"Enter your password.");
@@ -407,14 +413,15 @@ export function createService({database,secret,deliver,base,extraOrigins=[],now=
        return res.end('<meta name="viewport" content="width=device-width,initial-scale=1"><title>Xeroyo account</title><main style="font:17px/1.5 system-ui;max-width:390px;margin:10vh auto;padding:22px"><h1>Xeroyo</h1>'+(done?'Recovery emails are off. You can turn them back on in Account.':'If you stop recovery emails, you can’t reset your password by email until you turn them back on in your account.<form method="post"><button style="margin-top:20px;padding:12px">Stop recovery emails</button></form>')+'</main>');
      }
      if(req.method!=="POST"||!req.headers["content-type"]?.startsWith("application/json"))fail(400,"Use JSON requests.");
-     const big=req.url==="/push",max=big?BODY:16384;
+     const big=req.url==="/push",max=big?(small?BODY/5:BODY):16384;
      // Only someone who is signed in may send a lot, and only a few at once, so strangers can't fill the memory.
-     if(big){const {id}=auth(req).u;if(large.length>=6||large.filter(x=>x===id).length>=3)fail(503,"The account server is busy. Retry in a moment.");large.push(counted=id);}
-     if(+req.headers["content-length"]>max)fail(413,"Request too large.");
+     if(big){const {id}=auth(req).u;if(large.length>=(small?1:6)||large.filter(x=>x===id).length>=3)fail(503,"The account server is busy. Retry in a moment.");large.push(counted=id);}
+     const tooBig=small&&big?"That chat is too big for this small account server. It stays on this device. Export a backup to keep a copy.":"Request too large.";
+     if(+req.headers["content-length"]>max)fail(413,tooBig);
      // A big chat may take minutes on a slow connection. Everything else is small.
      slow=setTimeout(()=>req.destroy(),big?600000:20000);
      let size=0;const chunks=[];
-     for await(const part of req){size+=part.length;if(size>max)fail(413,"Request too large.");chunks.push(part);}
+     for await(const part of req){size+=part.length;if(size>max)fail(413,tooBig);chunks.push(part);}
      clearTimeout(slow);
      let data;
      try{data=JSON.parse(Buffer.concat(chunks).toString("utf8"));}catch{fail(400,"Invalid request.");}
@@ -439,15 +446,16 @@ export function createService({database,secret,deliver,base,extraOrigins=[],now=
  };
  return server;
 }
-if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+export function main(host="127.0.0.1"){
  const env=process.env,base=(env.PUBLIC_URL||"").replace(/\/$/,"");
  if(!/^https:\/\/[a-z0-9.-]+(:[0-9]+)?$/i.test(base))throw Error("Set PUBLIC_URL to your HTTPS server origin.");
  const deliver=gmail(env.MAIL_USER,env.MAIL_APP_PASSWORD);
  if(!deliver)throw Error("Connect an authorized mail account using server environment secrets.");
- const srv=createService({database:env.XEROYO_DB||"xeroyo.db",secret:env.XEROYO_KEY,deliver,base,quota:(Number(env.XEROYO_QUOTA_MB)||200)*1024*1024});
+ const srv=createService({database:env.XEROYO_DB||"xeroyo.db",secret:env.XEROYO_KEY,deliver,base,quota:(Number(env.XEROYO_QUOTA_MB)||200)*1024*1024,small:env.XEROYO_SMALL==="1"});
  if(process.argv[2]==="two-step-off"){
    console.log(srv.twoStepOff(process.argv[3])?"Two-step sign-in is off for that account. All of its devices were signed out.":"No such account.");
    process.exit();
  }
- srv.listen(Number(env.PORT||8080),env.HOST||"127.0.0.1",()=>console.log("Xeroyo sync server ready."));
+ srv.listen(Number(env.PORT||8080),env.HOST||host,()=>console.log("Xeroyo sync server ready."));
 }
+if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))main();

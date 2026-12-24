@@ -9,6 +9,7 @@ const kilo=(model,more={})=>({url:KILO,model,...more});
 const ULTRA=kilo("nvidia/nemotron-3-ultra-550b-a55b:free",{context:1e6}), SOLAR=kilo("upstage/solar-mini-4-5-free",{context:524288}),
   PARTICLE=kilo("particle-ai/particle-1:free",{vision:true,context:1e6}), SUPER=kilo("nvidia/nemotron-3.5-super-vl:free",{vision:true,context:1e6}),
   LIGHT=kilo("nvidia/nemotron-3.5-lightning:free",{context:1e6}), FLINT=kilo("recursive/flint-v1.1:free",{context:262144}), AUTO=kilo("kilo-auto/free",{context:256000}),
+  INTELLECT=kilo("prime-intellect/intellect-4:free",{context:1e6}),
   OMNI=kilo("nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",{vision:true,context:256000}),
   ANY=kilo("openrouter/free",{vision:true,context:200000}),
   // Without an account OVHcloud takes two short prompts a minute, so it is only a last resort and gets the last message alone.
@@ -18,10 +19,10 @@ export const HOSTS="Kilo Gateway";
 // The best order for each kind of work, from timed tests: quick to answer, good at code, able to see, good at long thinking.
 // SOLAR answers within a second but got simple word problems wrong that AUTO solved, so it leads only in small talk and calls.
 const ORDER={
-  chat:[ULTRA,AUTO,PARTICLE,SOLAR,LIGHT,OMNI,SUPER,FLINT,QWEN],
+  chat:[ULTRA,AUTO,PARTICLE,SOLAR,INTELLECT,LIGHT,OMNI,SUPER,FLINT,QWEN],
   fast:[SOLAR,ULTRA,PARTICLE,LIGHT,AUTO,OMNI,QWEN],
-  code:[ULTRA,AUTO,SOLAR,LIGHT,SUPER,PARTICLE,FLINT,QWEN],
-  think:[ULTRA,AUTO,PARTICLE,SUPER,SOLAR,FLINT,QWEN],
+  code:[ULTRA,AUTO,INTELLECT,SOLAR,LIGHT,SUPER,PARTICLE,FLINT,QWEN],
+  think:[ULTRA,AUTO,INTELLECT,PARTICLE,SUPER,SOLAR,FLINT,QWEN],
   vision:[PARTICLE,QWEN,SUPER,ANY,OMNI],
   visionCode:[SUPER,PARTICLE,OMNI,ANY]
 };
@@ -34,6 +35,8 @@ const ENOUGH="(Note from the app, not from the person: nothing more can be looke
 const LEAK=/<\|tool_|<\/?tool_call>|<function=|<\uff5ctool|\[TOOL_CALLS\]/;
 // A service that is silent for this long gets company: the next one is asked too, and the first to answer wins.
 const COMPANY_MS=3000, COMPANY_CODE_MS=5000;
+// One that only thinks gets company later. A hard problem may take its time.
+const PONDER_MS=8000, PONDER_CODE_MS=22000, PONDER_LONG_MS=60000;
 const MORE=40; // Parts of one answer. Each is up to about 65,000 tokens.
 const CONTINUE="Your last message was cut off. Continue from the exact character where it stopped. Do not repeat anything, do not add an introduction and do not reopen a code block that is already open.";
 const stopped=()=>new DOMException("Stopped","AbortError");
@@ -142,7 +145,7 @@ export async function* askSmart(messages,{signal,code=false,fast=false,vision=fa
   let part="",any=false,more=0,halves=0,rounds=0,mine=null,again=0,looked=0,gave=0;
   const canLook=()=>rounds<ROUNDS&&(!looked||Date.now()-looked<TOOLS_MS);
 
-  // Starts with the first service that shows life. Returns {service,reply,first,end} or null when none is left.
+  // Starts with the first service that writes or wants to look something up. Returns {service,reply,first,end} or null when none is left.
   async function open(request){
     const offered=canLook()?specs:[];
     gave=offered.length;
@@ -153,14 +156,16 @@ export async function* askSmart(messages,{signal,code=false,fast=false,vision=fa
       if(!problems.includes("message too long"))problems.push("message too long");
       return s.longest;
     });
-    const live=new Set(),calm=(code||vision||think?COMPANY_CODE_MS:COMPANY_MS)+size/8;
+    const live=new Set(),calm=(code||vision||think?COMPANY_CODE_MS:COMPANY_MS)+size/8,
+      ponder=(think?PONDER_LONG_MS:code?PONDER_CODE_MS:PONDER_MS)+size/8;
+    const step=run=>{run.first=run.reply.next().then(value=>({run,value}),error=>({run,error}));};
     const add=()=>{
       const service=queue.shift();
       if(!service)return;
       const own=new AbortController(),end=()=>own.abort();
       signal.addEventListener("abort",end,{once:true});
-      const reply=attempt(service,request,offered,own.signal,patience+Math.min(size,150000),thought),run={service,reply,end,began:Date.now()};
-      run.first=reply.next().then(value=>({run,value}),error=>({run,error}));
+      const reply=attempt(service,request,offered,own.signal,patience+Math.min(size,150000),thought),run={service,reply,end,began:Date.now(),thinks:false};
+      step(run);
       live.add(run);
     };
     try{
@@ -170,10 +175,14 @@ export async function* askSmart(messages,{signal,code=false,fast=false,vision=fa
         if(!live.size)return null;
         let timer;
         const waits=[...live].map(r=>r.first);
-        if(live.size<2&&queue.length)waits.push(new Promise(done=>{timer=setTimeout(done,calm,null);}));
+        if(live.size<2&&queue.length){
+          const [only]=live;
+          waits.push(new Promise(done=>{timer=setTimeout(done,Math.max(0,only.began+(only.thinks?ponder:calm)-Date.now()),null);}));
+        }
         const got=await Promise.race(waits);
         clearTimeout(timer);
         if(!got){add();continue;}
+        if(!got.error&&!got.value.done&&got.value.value.thinking){got.run.thinks=true;onThinking();step(got.run);continue;}
         live.delete(got.run);
         if(got.error){
           if(signal.aborted)throw stopped();
@@ -181,7 +190,7 @@ export async function* askSmart(messages,{signal,code=false,fast=false,vision=fa
           continue;
         }
         // Whoever was asked first and is still silent rests for a moment.
-        for(const slow of live)if(slow.began<got.run.began)resting.set(slow.service.model,Date.now()+20000);
+        for(const slow of live)if(slow.began<got.run.began&&!slow.thinks)resting.set(slow.service.model,Date.now()+20000);
         return {...got.run,first:got.value};
       }
     }finally{for(const r of live)r.end();}
@@ -189,7 +198,7 @@ export async function* askSmart(messages,{signal,code=false,fast=false,vision=fa
   function drop(service,error){
     if(!(error instanceof Skip))throw error;
     failed.add(service);problems.push(error.message);
-    if(error.message!=="message too long")resting.set(service.model,Date.now()+60000);
+    if(error.message!=="message too long")resting.set(service.model,Date.now()+(/^error 4(?:04|10)$/.test(error.message)?600000:60000)); // 404: the service has taken it away.
   }
 
   for(;;){
