@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Host page for generated code. It is a real file because a srcdoc, blob: or data: frame would inherit
+     the app's own policy, which blocks inline scripts. This policy allows inline code and nothing from the
+     network. The frame's sandbox attribute (see index.html) gives it an origin of its own. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preview</title>
+<script>
+(()=>{
+  "use strict";
+  // Refuse to run anywhere except inside an isolated frame.
+  if(parent===window||self.origin!=="null")return;
+  const app=parent,later=setTimeout.bind(window),seen=new Set();
+  let port=null,send=()=>{};
+  function report(text){
+    text=String(text).slice(0,300);
+    if(seen.size>=20||seen.has(text))return;
+    seen.add(text);send({issue:text});
+  }
+
+  // An isolated page has no storage. These stand-ins live in memory. The app holds a copy as plain text
+  // while the preview is open, so that a high score survives location.reload().
+  const stores={};let changed=false;
+  function keep(){
+    if(changed)return;
+    changed=true;
+    queueMicrotask(()=>{changed=false;send({keep:JSON.stringify({localStorage:[...stores.localStorage],sessionStorage:[...stores.sessionStorage]})});});
+  }
+  function storage(kind){
+    const data=stores[kind]=new Map();
+    const api={
+      getItem:k=>data.get(String(k))??null,
+      setItem(k,v){data.set(String(k),String(v));keep();},
+      removeItem(k){data.delete(String(k));keep();},
+      clear(){data.clear();keep();},
+      key:i=>[...data.keys()][i]??null
+    };
+    return new Proxy(api,{
+      get:(t,k)=>k==="length"?data.size:typeof k==="symbol"||k in t?t[k]:data.get(k),
+      set(t,k,v){api.setItem(k,v);return true;},
+      has:(t,k)=>k in t||data.has(k),
+      deleteProperty(t,k){api.removeItem(k);return true;},
+      ownKeys:()=>[...data.keys()],
+      getOwnPropertyDescriptor:(t,k)=>data.has(k)?{value:data.get(k),writable:true,enumerable:true,configurable:true}:undefined
+    });
+  }
+  for(const kind of ["localStorage","sessionStorage"])
+    Object.defineProperty(window,kind,{value:storage(kind),configurable:true});
+  const cookies=new Map();
+  Object.defineProperty(document,"cookie",{configurable:true,
+    get:()=>[...cookies].map(x=>x.join("=")).join("; "),
+    set(text){const [k,...v]=String(text).split(";")[0].split("=");cookies.set(k.trim(),v.join("=").trim());}});
+  // Peer connections are not covered by connect-src, and the iPhone message handlers are not for this page.
+  for(const x of ["RTCPeerConnection","webkitRTCPeerConnection","webkit"])
+    if(x in window)try{Object.defineProperty(window,x,{value:undefined});}catch{}
+  // A nested frame would get fresh copies of those, and frame-src does not cover srcdoc. Remove such frames.
+  const guard=root=>new MutationObserver(()=>{
+    for(const x of root.querySelectorAll("iframe,frame")){x.remove();report("Frames inside the page do not work in the preview.");}
+  }).observe(root,{childList:true,subtree:true});
+  const attach=Element.prototype.attachShadow;
+  Element.prototype.attachShadow=function(options){const root=attach.call(this,options);guard(root);return root;};
+
+  // Pop-ups are off in the sandbox, so show alerts inside the page. Nothing can block the app.
+  let card=null,asked=0;
+  function show(text){
+    card?.remove();
+    const host=card=document.createElement("div");
+    host.style.cssText="all:initial;position:fixed;z-index:2147483647;left:0;right:0;top:12px;display:flex;justify-content:center;pointer-events:none";
+    const root=host.attachShadow({mode:"closed"}),box=document.createElement("div"),label=document.createElement("span"),ok=document.createElement("button");
+    box.setAttribute("role","alert");
+    box.style.cssText="pointer-events:auto;display:flex;gap:14px;align-items:center;max-width:min(86vw,420px);padding:12px 12px 12px 18px;border-radius:14px;background:#20222c;color:#f4f5fb;font:15px/1.4 system-ui,sans-serif;box-shadow:0 8px 32px #0007;white-space:pre-wrap;overflow-wrap:anywhere";
+    ok.style.cssText="flex:none;border:0;border-radius:9px;min-height:36px;padding:0 14px;background:#c5cfff;color:#14151c;font:600 14px system-ui,sans-serif";
+    label.textContent=String(text).slice(0,1000);ok.textContent="OK";
+    // Do not take the keyboard from a game.
+    ok.onpointerdown=e=>e.preventDefault();ok.onclick=()=>host.remove();
+    box.append(label,ok);root.append(box);
+    (document.body||document.documentElement)?.append(host);
+    later(()=>host.remove(),8000);
+  }
+  // while(confirm()) or while(prompt()) would never end without a real pop-up.
+  function limit(){
+    if(!asked++)later(()=>{asked=0;},0);
+    if(asked>20)throw Error("The page asked with pop-ups again and again. Pop-up questions do not work in the preview.");
+  }
+  window.alert=(text="")=>show(text);
+  window.confirm=(text="")=>{limit();show(text+"\n(Answered OK automatically)");return true;};
+  window.prompt=(text="",value=null)=>{
+    limit();report("Pop-up questions do not work in the preview. A text box on the page will. Question: "+text);
+    return value===null?null:String(value);
+  };
+
+  function watch(){
+    addEventListener("error",e=>{
+      // Line numbers are left out: they are wrong in a document that was written by a script.
+      if(e.message)report(e.message.replace(/^Uncaught /,"").replace("Failed to execute 'write' on 'Document': ",""));
+    });
+    addEventListener("unhandledrejection",e=>report(e.reason?.message||e.reason||"A promise failed"));
+    addEventListener("securitypolicyviolation",e=>{
+      if(e.effectiveDirective==="form-action")return report("The preview is offline, so the form was not sent.");
+      let what=e.blockedURI;
+      try{what=new URL(what).host||what;}catch{}
+      report("The preview is offline, so it did not load "+(what||"a file")+".");
+    });
+    addEventListener("click",follow);addEventListener("auxclick",follow);
+  }
+  function follow(e){
+    const link=e.composedPath().find(x=>x.localName==="a"&&x.href);
+    if(!link||e.defaultPrevented)return;
+    const to=String(link.href.baseVal??link.href);
+    if(/^javascript:/i.test(to)||to.split("#")[0]===location.href.split("#")[0])return;
+    e.preventDefault();report("Links to other pages do not open in the preview.");
+  }
+
+  // The page check plays a little: it presses Start, tries the buttons and keys, and notices a game that is lost
+  // before anyone could do something. All of it happens inside this isolated page.
+  const wait=ms=>new Promise(done=>later(done,ms)),drawn=new Map();
+  const OVER=/\b(?:game over|you (?:lose|lost|died|crashed)|try again\?|has perdido|perdiste|fin del juego|perdu|fim de jogo|verloren)\b/i;
+  const START=/^\W*(?:start|play|begin|new game|let'?s (?:go|play)|go|tap to (?:start|play)|press (?:start|play)|jugar|empezar|iniciar|comenzar|jouer|commencer|jogar|começar|spielen|starten|los|speel)\b/i;
+  function recordText(){
+    // Browsers slow down animation in a frame that nobody sees, down to one picture a second. A timer keeps the game at its real speed.
+    const at=setTimeout.bind(window),off=clearTimeout.bind(window);
+    window.requestAnimationFrame=draw=>at(()=>draw(performance.now()),16);window.cancelAnimationFrame=id=>off(id);
+    const pen=CanvasRenderingContext2D.prototype,write=pen.fillText;
+    pen.fillText=function(text,...rest){try{drawn.set(String(text).slice(0,80),performance.now());}catch{}return write.call(this,text,...rest);};
+  }
+  const shown=el=>{
+    const box=el.getBoundingClientRect(),style=getComputedStyle(el);
+    return box.width>3&&box.height>3&&style.visibility!=="hidden"&&style.display!=="none"&&+style.opacity>.05&&!el.disabled;
+  };
+  const controls=()=>[...document.querySelectorAll("button,[role=button],[onclick],input[type=button],input[type=submit],.btn,.button")].filter(shown);
+  const isOver=()=>[...drawn].some(([text,at])=>performance.now()-at<400&&OVER.test(text))||
+    [...document.querySelectorAll("h1,h2,h3,h4,p,div,span,b,strong")].some(el=>el.childElementCount<4&&el.textContent.length<120&&OVER.test(el.textContent)&&shown(el)&&!START.test(el.textContent)&&visibleUp(el));
+  function visibleUp(el){for(let n=el;n&&n!==document.documentElement;n=n.parentElement)if(+getComputedStyle(n).opacity<.05)return false;return true;}
+  function press(el){
+    const box=el.getBoundingClientRect(),at={bubbles:true,cancelable:true,composed:true,view:window,clientX:box.left+box.width/2,clientY:box.top+box.height/2,button:0,pointerId:1,isPrimary:true};
+    for(const [Kind,type] of [[window.PointerEvent,"pointerdown"],[MouseEvent,"mousedown"],[window.PointerEvent,"pointerup"],[MouseEvent,"mouseup"]])if(Kind)el.dispatchEvent(new Kind(type,at));
+    el.click?.();
+  }
+  const CODES={" ":["Space",32],Enter:["Enter",13],ArrowUp:["ArrowUp",38],ArrowRight:["ArrowRight",39],ArrowDown:["ArrowDown",40],ArrowLeft:["ArrowLeft",37]};
+  async function key(name){
+    const [code,keyCode]=CODES[name],target=document.activeElement||document.body||document;
+    for(const type of ["keydown","keyup"]){
+      const e=new KeyboardEvent(type,{key:name,code,bubbles:true,cancelable:true});
+      Object.defineProperty(e,"keyCode",{value:keyCode});Object.defineProperty(e,"which",{value:keyCode});
+      target.dispatchEvent(e);if(type==="keydown")await wait(40);
+    }
+  }
+  async function play(){
+    const canvas=document.querySelector("canvas"),label=el=>(el.value||el.textContent||el.getAttribute("aria-label")||"").trim();
+    const wasOver=isOver(),start=controls().find(el=>START.test(label(el)));
+    if(start||canvas){
+      if(start)press(start);else await key("Enter");
+      // Nobody steers for a moment. A fair game does not end in that time.
+      for(let i=0;i<14;i++){
+        await wait(200);
+        if(!wasOver&&isOver()){report("The game was already over "+((i+1)*.2).toFixed(1)+" seconds after it started, before the player could do anything. On a narrow phone screen the edge is close. After Start nothing may move or hurt the player until their first key press, tap or swipe.");return;}
+      }
+      for(const name of ["ArrowUp","ArrowRight","ArrowDown","ArrowLeft"," "]){await key(name);await wait(60);}
+      await wait(200);
+      if(canvas)return;
+    }
+    // An app or tool: fill in the fields, then try its first buttons.
+    for(const field of [...document.querySelectorAll("input,textarea,select")].filter(shown).slice(0,6)){
+      const type=field.type;
+      if(field.localName==="select"||/^(?:checkbox|radio|file|button|submit|range|color|hidden|reset)$/.test(type)||field.value)continue;
+      field.value={number:"5",date:"2026-05-05",time:"10:00",email:"sam@example.com"}[type]||"Test 5";
+      for(const name of ["input","change"])field.dispatchEvent(new Event(name,{bubbles:true}));
+    }
+    for(const el of controls().filter(el=>el!==start).slice(0,14)){if(el.isConnected&&shown(el)){press(el);await wait(30);}}
+    await wait(200);
+  }
+
+  addEventListener("message",e=>{
+    if(e.source!==app||port||!e.ports[0]||typeof e.data?.html!=="string")return;
+    port=e.ports[0];send=port.postMessage.bind(port);
+    port.onmessage=e=>e.data==="play"?play().catch(()=>{}).then(()=>send({played:true})):send({here:true});
+    if(e.data.test)recordText();
+    try{const saved=JSON.parse(e.data.kept);for(const kind in stores)for(const [k,v] of saved[kind])stores[kind].set(k,v);}catch{}
+    guard(document);
+    // open() clears the listeners on this window but keeps the policy above and the stand-ins.
+    document.open();watch();document.write(e.data.html);document.close();
+  });
+  addEventListener("load",()=>app.postMessage({xeroyoPreview:"ready"},"*"));
+})();
+</script>
+</head>
+<body></body>
+</html>

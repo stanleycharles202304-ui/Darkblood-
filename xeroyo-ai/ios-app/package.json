@@ -1,0 +1,18 @@
+{
+  "name": "xeroyo-ios",
+  "version": "4.0.1",
+  "private": true,
+  "description": "Xeroyo AI for iPhone and iPad",
+  "scripts": {
+    "prepare-app": "node scripts/copy-app.js",
+    "sync": "npm run prepare-app && cap sync ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
+    "@capacitor/local-notifications": "^9.0.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.0"
+  }
+}

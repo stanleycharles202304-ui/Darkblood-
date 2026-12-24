@@ -1,0 +1,20 @@
+{
+  "name": "xeroyo-sync",
+  "version": "4.0.1",
+  "description": "Private Xeroyo account and sync server",
+  "main": "server.mjs",
+  "scripts": {
+    "test": "node --test service.test.mjs",
+    "start": "node server.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "nodemailer": "10.6.10"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

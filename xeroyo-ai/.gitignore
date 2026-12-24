@@ -1,0 +1,17 @@
+desktop/app/
+desktop/dist/
+ios-app/build/
+ios-app/www/
+ios-app/Payload/
+ios-app/ios/App/App/public/
+ios-app/ios/App/App/capacitor.config.json
+ios-app/ios/App/App/config.xml
+ios-app/ios/App/CapApp-SPM/symlinks/
+ios-app/ios/capacitor-cordova-ios-plugins/
+node_modules/
+*.ipa
+*.exe
+*.xeroyo
+.env*
+__pycache__/
+test-output/
